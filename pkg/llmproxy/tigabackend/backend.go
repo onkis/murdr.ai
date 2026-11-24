@@ -1,0 +1,262 @@
+// Package tigabackend implements llmproxy.Backend against the tiga-bot
+// Postgres/Redis stack: HMAC agent tokens, org and agent credit limits,
+// per-agent Tiga API key scrubbing, and TokenUseTrack usage accounting.
+package tigabackend
+
+import (
+	"context"
+	"crypto/hmac"
+	"errors"
+	"fmt"
+	"log"
+	"sort"
+	"strings"
+	"time"
+
+	"tiga-bot/pkg/ai"
+	"tiga-bot/pkg/creditusage"
+	"tiga-bot/pkg/database"
+	"tiga-bot/pkg/llmproxy"
+	"tiga-bot/pkg/model"
+	"tiga-bot/pkg/util"
+
+	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+)
+
+const (
+	authCacheTTL    = 30 * time.Second
+	authCachePrefix = "llmproxy:auth:"
+)
+
+// Backend is the Postgres/Redis-backed llmproxy.Backend.
+type Backend struct{}
+
+// New returns the server backend. It reads database.DB and database.REDIS at
+// request time, so it can be constructed before the database is connected.
+func New() *Backend { return &Backend{} }
+
+var _ llmproxy.Backend = (*Backend)(nil)
+
+// Authenticate verifies a bearer token, checks the org-level kill switch, and
+// returns the resolved agent context. Positive results are cached in Redis for
+// 30s to avoid DB hits during streamed conversations.
+//
+// Revocation lag: rotating an agent's nonce or flipping the org-level
+// llm_proxy_disabled flag takes effect within 30s of the next request. For
+// urgent revocation, operators can DEL the cache key (prefix llmproxy:auth:)
+// directly.
+func (b *Backend) Authenticate(ctx context.Context, raw string) (llmproxy.AgentCtx, error) {
+	if raw == "" {
+		return llmproxy.AgentCtx{}, errors.New("missing api key")
+	}
+	secret, err := tokenSecret()
+	if err != nil {
+		return llmproxy.AgentCtx{}, err
+	}
+	agentID, nonce, err := parseToken(secret, raw)
+	if err != nil {
+		return llmproxy.AgentCtx{}, fmt.Errorf("token: %w", err)
+	}
+
+	// Fast path — cached positive verification.
+	cacheKey := authCachePrefix + raw[:min(len(raw), 48)]
+	if cached, cerr := database.REDIS.Get(ctx, cacheKey).Result(); cerr == nil {
+		var ac llmproxy.AgentCtx
+		if unmarshalAgentCtx(cached, &ac) == nil {
+			return ac, nil
+		}
+	} else if !errors.Is(cerr, redis.Nil) {
+		// Redis hiccup — fall through to DB.
+	}
+
+	var cfg model.AgentConfig
+	if dberr := database.DB.Where("id = ?", agentID).First(&cfg).Error; dberr != nil {
+		return llmproxy.AgentCtx{}, fmt.Errorf("load agent: %w", dberr)
+	}
+	// IMPORTANT: nonce is on cfg.ProxyTokenNonce (top-level), not inside Settings.
+	if len(cfg.ProxyTokenNonce) == 0 || !hmac.Equal(cfg.ProxyTokenNonce, nonce) {
+		return llmproxy.AgentCtx{}, errors.New("nonce mismatch")
+	}
+
+	var org model.Org
+	if dberr := database.DB.Where("id = ?", cfg.OrgId).First(&org).Error; dberr != nil {
+		return llmproxy.AgentCtx{}, fmt.Errorf("load org: %w", dberr)
+	}
+	if org.LLMProxyDisabled {
+		return llmproxy.AgentCtx{}, errors.New("llm_proxy_disabled")
+	}
+
+	ac := llmproxy.AgentCtx{AgentID: agentID, OrgID: cfg.OrgId, UserID: cfg.UserId}
+	// Best-effort: a failed write just means the next request hits the DB.
+	_ = database.REDIS.Set(ctx, cacheKey, marshalAgentCtx(ac), authCacheTTL).Err()
+	return ac, nil
+}
+
+func marshalAgentCtx(a llmproxy.AgentCtx) string {
+	return a.AgentID.String() + "|" + a.OrgID.String() + "|" + a.UserID.String()
+}
+
+func unmarshalAgentCtx(s string, out *llmproxy.AgentCtx) error {
+	parts := strings.SplitN(s, "|", 4)
+	if len(parts) != 3 {
+		return errors.New("bad cache format")
+	}
+	var err error
+	if out.AgentID, err = uuid.Parse(parts[0]); err != nil {
+		return err
+	}
+	if out.OrgID, err = uuid.Parse(parts[1]); err != nil {
+		return err
+	}
+	out.UserID, err = uuid.Parse(parts[2])
+	return err
+}
+
+// OverLimit returns true if the org or the agent has exhausted its credit
+// budget, or the agent's owner has been disabled. Mirrors pkg/ai's ErrOrgHasReachedCreditLimit gate. The only
+// difference: no feature-specific bypass (no EMAIL_REPLY exception).
+func (b *Backend) OverLimit(ctx context.Context, ac llmproxy.AgentCtx) (bool, error) {
+	/* 💂 Validation(s) */
+	if ac.OrgID == uuid.Nil {
+		return false, errors.New("orgId is nil | backend.go#OverLimit")
+	}
+
+	// Check the org-wide limit first — cheapest check, and if the whole org
+	// is over budget there's no need to look at the individual agent.
+	isOrgOverLimit, orgErr := util.HasOrgReachedSpendingLimit(ctx, database.DB, database.REDIS, ac.OrgID)
+	if orgErr != nil {
+		return false, orgErr
+	}
+	if isOrgOverLimit {
+		return true, nil
+	}
+
+	// Org is fine, so load this specific agent to check its own daily/
+	// weekly/absolute limits.
+	agent := model.AgentConfig{}
+	if getAgentErr := database.DB.Where("id = ?", ac.AgentID).First(&agent).Error; getAgentErr != nil {
+		return false, getAgentErr
+	}
+	// A disabled owner's agents may not spend: no live role, reject.
+	if _, ownerLive, roleErr := model.FindLiveRole(ctx, database.DB, database.REDIS, agent.UserId, agent.OrgId); roleErr != nil {
+		return false, roleErr
+	} else if !ownerLive {
+		return true, nil
+	}
+
+	limitReached, _, limitErr := agent.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+	if limitErr != nil {
+		return false, limitErr
+	}
+	if limitReached {
+		return true, nil
+	}
+
+	// Agent spend also counts toward its owner's personal credit limit.
+	userLimitErr := model.CheckUserSpendingLimitForOwner(ctx, database.DB, database.REDIS, agent.OrgId, agent.UserId, ai.AI_FEATURE_OPENHANDS_AGENT)
+	if errors.Is(userLimitErr, creditusage.ErrUserHasReachedCreditLimit) {
+		return true, nil
+	}
+	return false, userLimitErr
+}
+
+// LoadSecrets resolves the secrets the sandbox for ac holds: the proxy
+// bearer token the request carries, and the agent's Tiga API key. Both the
+// agent config and the api_keys row are looked up under ac.OrgID, so a key
+// owned by another organization is never loaded (and so never restored into
+// a reply). A missing, deleted, or foreign Tiga key is a normal state; any
+// other DB failure is returned so the caller fails closed (never proxy
+// unscrubbed). Values are never logged.
+func (b *Backend) LoadSecrets(ctx context.Context, ac llmproxy.AgentCtx, bearer string) ([]llmproxy.Secret, error) {
+	var out []llmproxy.Secret
+	add := func(name, value string) {
+		s, ok := llmproxy.NewSecret(name, value)
+		if !ok {
+			if value != "" {
+				log.Printf("llmproxy: secret %s not scrubbable; skipping (agent=%s)", name, ac.AgentID)
+			}
+			return
+		}
+		out = append(out, s)
+	}
+	add("PROXY_TOKEN", bearer)
+
+	var cfg model.AgentConfig
+	err := database.DB.WithContext(ctx).
+		Where("id = ?", ac.AgentID).
+		Where("org_id = ?", ac.OrgID).
+		First(&cfg).Error
+	if err != nil {
+		return nil, fmt.Errorf("load agent: %w", err)
+	}
+	if cfg.Settings.TigaApiKeyId != "" {
+		orgDB := database.DB.WithContext(ctx).
+			Where("org_id = ?", ac.OrgID)
+		key, err := cfg.Settings.TigaAPIKey(orgDB)
+		switch {
+		case err == nil:
+			add("TIGA_API_KEY", key)
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			log.Printf("llmproxy: tiga api key row missing (agent=%s); not scrubbing it", ac.AgentID)
+		default:
+			return nil, fmt.Errorf("load tiga key: %w", err)
+		}
+	}
+	// The user secrets of the agent (Customize > Secrets). The USER_ prefix
+	// keeps their placeholders apart from the built-in ones above. A secret
+	// that cannot be decrypted or scrubbed fails the request: never proxy
+	// unscrubbed. The secrets endpoint rejects unscrubbable values, so this
+	// is only a backstop.
+	userSecrets, failed := cfg.Settings.DecryptedSecrets()
+	if len(failed) > 0 {
+		return nil, fmt.Errorf("decrypt agent secrets %s", strings.Join(failed, ", "))
+	}
+	for name, value := range userSecrets {
+		s, ok := llmproxy.NewSecret("USER_"+name, value)
+		if !ok {
+			failed = append(failed, name)
+			continue
+		}
+		out = append(out, s)
+	}
+	if len(failed) > 0 {
+		sort.Strings(failed)
+		return nil, fmt.Errorf("agent secrets not scrubbable %s", strings.Join(failed, ", "))
+	}
+	return out, nil
+}
+
+// RecordUsage builds a TokenUseTrack from a Usage and hands it to
+// ai.TrackTokenUse. Errors are logged, not returned — the request has already
+// succeeded from the caller's perspective.
+func (b *Backend) RecordUsage(ctx context.Context, ac llmproxy.AgentCtx, u llmproxy.Usage) {
+	/* 💂 Validation(s) */
+	if ctx == nil {
+		log.Println("ctx is nil | backend.go#RecordUsage")
+		return
+	}
+	if ac.OrgID == uuid.Nil {
+		log.Println("orgID is nil | backend.go#RecordUsage")
+		return
+	}
+
+	credits := ai.CalculateCreditCost(u.Model, u.PromptTokens, u.CompletionTokens)
+
+	if trackErr := ai.TrackTokenUse(ctx, database.DB, model.TokenUseTrack{
+		AgentId: uuid.NullUUID{
+			UUID:  ac.AgentID,
+			Valid: true,
+		},
+		Model:            u.Model,
+		OrgId:            ac.OrgID,
+		Feature:          ai.AI_FEATURE_OPENHANDS_AGENT,
+		PromptTokens:     u.PromptTokens,
+		CompletionTokens: u.CompletionTokens,
+		TotalTokens:      u.TotalTokens,
+		CreditsUsed:      credits,
+	}); trackErr != nil {
+		log.Println("problem tracking token use | backend.go#RecordUsage", trackErr)
+	}
+}

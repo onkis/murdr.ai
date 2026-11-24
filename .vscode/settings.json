@@ -1,0 +1,17 @@
+{
+    "editor.codeActionsOnSave": {
+        "source.fixAll.eslint": "explicit"
+    },
+    "eslint.probe": [
+        "javascript",
+        "typescript",
+        "html",
+        "vue"
+    ],
+    "editor.formatOnSave": true,
+    "eslint.format.enable": true,
+    "files.exclude": {
+        "build/**": true
+    },
+    "makefile.configureOnOpen": false
+}

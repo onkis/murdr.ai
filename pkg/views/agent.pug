@@ -1,0 +1,68 @@
+html
+	head
+		title tiga-bot
+		meta(charset="utf-8")
+		meta(name='viewport' content='width=device-width, initial-scale=1, user-scalable=no')
+
+		//- Favicon
+		link(rel="icon" type="image/png" href="/static/favicon.png")
+
+		//- Font
+		link(href="https://fonts.googleapis.com/css2?family=Genos:wght@500..700" rel="stylesheet")
+
+		//- Tailwind CSS
+		link(rel="stylesheet" href="/static/dist/agent/main.css" type="text/css")
+		link(rel="stylesheet" href="/static/dist/app.css" type="text/css")
+		script(type='text/javascript').
+			(function start(win){
+				function parsecu(){
+					let userString = decodeURIComponent("{{.currentUser}}")
+					win.CurrentUser = JSON.parse(userString)
+				}
+				parsecu();
+			})(window)
+	body.overflow-hidden
+		#app
+			style.
+					@keyframes scaleUp {
+							0% {
+									transform: scale(1);
+							}
+							70% {
+									transform: scale(1.5);
+							}
+							100% {
+									transform: scale(1);
+							}
+					}
+
+					.zoom-in {
+							animation: scaleUp 3.5s ease infinite;
+					}
+
+					.tgg-text {
+							line-height: 100px;
+							background: #6E3DF8;
+							background: linear-gradient(to right, #6E3DF8 0%, #19C4FF 75%, #E336FF 105%);
+							-webkit-background-clip: text;
+							-webkit-text-fill-color: transparent;
+
+							font-family: "Genos", sans-serif;
+							font-weight: 700;
+					}
+			.w-full.h-screen.flex.flex-col.justify-center.relative.bg-gray-50
+					.w-full.text-center
+							.zoom-in.flex.items-center.justify-center.gap-x-4
+									img(
+											src="/static/new_logo.png"
+											alt="tiga-bot"
+											class="w-20 h-auto"
+									)
+									span.text-8xl.font-bold.tgg-text
+											| tiga-bot
+
+				.absolute.bottom-0.right-0.left-0.bg-blue-500.flex.items-center.text-xs.text-white.px-4(
+					class="h-8"
+				) {{.buildId}}
+
+		script(type='module' src='/static/dist/agent/main.js')

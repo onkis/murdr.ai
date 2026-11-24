@@ -1,0 +1,22 @@
+# Secrets and local state never enter an image.
+.env
+.env.*
+.git
+docs/
+tmp/*
+bin/*
+**/node_modules/
+# Built front-end assets: Dockerfile.server rebuilds them, so a stale local
+# bundle can never be embedded.
+pkg/static/files/dist/
+infra/*
+# Re-include only the files the agent image COPYs (see infra/agent-base.Dockerfile).
+!infra/agent-base.entrypoint.sh
+!infra/agent-tools.md
+# The opencode binary from `make build-opencode`. Both lines are needed: `infra/*`
+# excludes the dist/ directory itself, and Docker never walks into an excluded
+# directory, so re-including the file alone would not be enough.
+!infra/dist
+infra/dist/*
+!infra/dist/opencode-linux-x64
+!infra/dist/opencode-linux-arm64

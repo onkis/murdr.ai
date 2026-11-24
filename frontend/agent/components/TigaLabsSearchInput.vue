@@ -1,0 +1,83 @@
+<template lang="pug">
+.relative.rounded-lg.shadow-sm.min-w-8.h-min(
+	:class=`[
+		shouldJustifyRight && "ml-auto"
+	]`
+)
+	input#search.block.w-full.rounded-lg.border-0.pl-4.pr-10.text-gray-900.ring-1.ring-inset.ring-gray-300.py-2(
+		v-model="searchTerm"
+		:placeholder='placeholder'
+
+		class='placeholder:text-gray-400 focus:ring-1 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6 md:text-base'
+		ref="SearchInput"
+	)
+	.pointer-events-none.absolute.inset-y-0.right-0.flex.items-center.pr-3
+		MagnifyingGlassIcon.h-5.w-5.text-gray-400(aria-hidden='true')
+</template>
+
+<script>
+import { debounce } from "lodash"
+import { MagnifyingGlassIcon } from "@heroicons/vue/24/outline"
+
+export default {
+	components: { MagnifyingGlassIcon },
+	emits: ["update:modelValue"],
+	props: {
+		modelValue: {
+			type: String,
+			default: ""
+		},
+		placeholder: {
+			type: String,
+			default: "Search..."
+		},
+		debounceDelay: {
+			type: Number,
+			default: 500
+		},
+		shouldJustifyRight: {
+			type: Boolean,
+			default: true
+		}
+	},
+	data () {
+		return {
+			debouncedUpdate: null,
+			searchTerm: ""
+		}
+	},
+	created () {
+		this.debouncedUpdate = debounce(this.emitUpdate, this.debounceDelay)
+	},
+	watch: {
+		searchTerm: {
+			handler: function (newVal) {
+				if (!this.debouncedUpdate) { return }
+				this.debouncedUpdate(newVal)
+			},
+			immediate: true
+		},
+		modelValue: {
+			handler (newValue) {
+				this.searchTerm = newValue
+			},
+			immediate: true
+		}
+	},
+	methods: {
+		emitUpdate (newVal) {
+			this.$emit("update:modelValue", newVal)
+		},
+		_setInputDomValue (text) {
+			const el = this.$refs.SearchInput
+			if (el) {
+				el.value = text
+				this.searchTerm = text
+			}
+		}
+	}
+}
+</script>
+
+<style>
+</style>

@@ -1,0 +1,115 @@
+extends login_layout.pug
+
+block content
+  main.flex.min-h-screen.w-full.items-center.justify-center.px-4.py-8.font-sans.text-slate-950(class="sm:px-6")
+    .grid.w-full.max-w-5xl.overflow-hidden.rounded-3xl.bg-white.shadow-2xl(
+      class="shadow-slate-900/10 md:min-h-[660px] md:grid-cols-[32%_68%]"
+    )
+      section.relative.overflow-hidden.bg-blue-600.px-8.py-10.text-white(
+        class="sm:px-12 md:flex md:flex-col md:justify-between md:px-11 md:py-12"
+      )
+        .pointer-events-none.absolute.-left-28.-top-24.rounded-full.border(
+          class="h-[340px] w-[340px] border-white/10"
+        )
+        .pointer-events-none.absolute.-bottom-20.-right-16.rounded-full(
+          class="h-[220px] w-[220px] bg-white/[0.04]"
+        )
+        a.relative.text-2xl.font-extrabold.tracking-tight.text-white.no-underline(
+          href="/"
+          aria-label="Tiga AI home"
+        )
+          | Tiga
+          span(class="text-white/70") .ai
+
+        h2.relative.mt-12.text-3xl.font-bold.leading-tight.tracking-tight(class="md:mt-0") Welcome back
+
+        p.relative.mt-10(class="text-[13px] text-white/70 md:mt-0") Password-free sign in.
+
+      section.flex.items-center.justify-center.px-7.py-12(class="sm:px-12 md:px-14")
+        .w-full(class="max-w-[400px]")
+          header
+            h1.font-bold.leading-tight.tracking-tight(class="text-[26px]") Sign in to tiga-bot
+            p.mt-2.leading-6.text-gray-500(class="text-[14.5px]") Continue with your work account or use an email code.
+
+          | {{ if or .google_enabled .microsoft_enabled }}
+          nav.mt-7.space-y-3(aria-label="Single sign-on options")
+            | {{ if .google_enabled }}
+            a.flex.w-full.items-center.justify-center.gap-3.border.border-gray-300.bg-white.px-5.font-semibold.text-gray-800.no-underline.transition(
+              href="/auth/oidc/google?intent=login"
+              class="h-[50px] rounded-[10px] text-[15.5px] hover:border-gray-400 hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+            )
+              img.h-5.w-5(src="/static/google-signin.svg" alt="" aria-hidden="true")
+              span Continue with Google
+            | {{ end }}
+            | {{ if .microsoft_enabled }}
+            a.flex.w-full.items-center.justify-center.gap-3.border.border-gray-300.bg-white.px-5.font-semibold.text-gray-800.no-underline.transition(
+              href="/auth/oidc/microsoft?intent=login"
+              class="h-[50px] rounded-[10px] text-[15.5px] hover:border-gray-400 hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+            )
+              img.h-5.w-5(src="/static/microsoft-signin.svg" alt="" aria-hidden="true")
+              span Continue with Microsoft
+            | {{ end }}
+
+          .flex.items-center.gap-4.py-5(aria-hidden="true")
+            .h-px.flex-1.bg-gray-200
+            span.text-xs.font-semibold.tracking-wider.text-gray-400 OR USE YOUR EMAIL
+            .h-px.flex-1.bg-gray-200
+          | {{ end }}
+          | {{ if not (or .google_enabled .microsoft_enabled) }}
+          .h-7(aria-hidden="true")
+          | {{ end }}
+
+          #OidcLoginError.mb-3.hidden.rounded-lg.border.border-red-200.bg-red-50.p-3.text-sm.font-medium.text-red-700(role="alert")
+
+          form(action="/auth/login" method="POST")
+            label.block
+              span.sr-only Work email
+              input#email.w-full.border-gray-300.px-4.shadow-none(
+                autocomplete="email"
+                class="h-[50px] rounded-[10px] text-[15.5px] placeholder:text-gray-400 focus:border-blue-600 focus:ring-blue-600"
+                name="email"
+                required=""
+                type="email"
+                placeholder="you@company.com"
+                value="{{.email_address_used}}"
+              )
+
+            | {{ if .user_not_found }}
+            #LoginError.mt-3.rounded-lg.border.border-red-200.bg-red-50.p-3.text-sm.font-medium.text-red-700(role="alert") No user found for “{{.email_address_used}}”.
+            | {{ else if .roles_not_found }}
+            #LoginError.mt-3.rounded-lg.border.border-red-200.bg-red-50.p-3.text-sm.font-medium.text-red-700(role="alert") No organization roles found for “{{.email_address_used}}”.
+            | {{ else if .send_failed }}
+            #LoginError.mt-3.rounded-lg.border.border-red-200.bg-red-50.p-3.text-sm.font-medium.text-red-700(role="alert") We couldn’t send your login code. Please try again in a moment.
+            | {{ end }}
+
+            button.mt-5.flex.w-full.items-center.justify-center.bg-blue-600.px-5.font-bold.text-white.transition(
+              type="submit"
+              class="h-[52px] rounded-[10px] text-[15.5px] shadow-[0_1px_2px_rgba(0,0,0,0.12),0_8px_20px_rgba(37,99,235,0.22)] hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-600/20"
+            ) Send login code
+
+          //- p.mt-7.text-gray-500(class="text-[13.5px]")
+          //-   | Don’t have an account? #[a.font-semibold.text-blue-600(href="/signup" class="hover:underline") Sign up]
+
+  script.
+    const oidcErrorMessages = Object.freeze({
+      access_denied: "Sign-in was cancelled. You can try again or use your work email.",
+      account_conflict: "An account already uses that email. Log in with your email code before linking this provider.",
+      account_not_found: "No Tiga account is linked to that provider. Log in with your email code before linking it.",
+      google_workspace_required: "Use a Google Workspace account. Personal Gmail accounts aren’t supported.",
+      invalid_identity: "We couldn’t verify that work account. Please try again or use your work email.",
+      microsoft_organization_required: "Use a Microsoft work or school account. Personal Microsoft accounts aren’t supported.",
+      provider_error: "We couldn’t complete provider sign-in. Please try again or use your work email.",
+      provider_unavailable: "That sign-in provider is temporarily unavailable. Please try again or use your work email.",
+      session_expired: "Your sign-in session expired. Please try again."
+    })
+    const oidcErrorParams = new URLSearchParams(window.location.search)
+    const oidcErrorCode = oidcErrorParams.get("auth_error") || oidcErrorParams.get("oidc_error")
+    const oidcErrorMessage = Object.hasOwn(oidcErrorMessages, oidcErrorCode) ? oidcErrorMessages[oidcErrorCode] : ""
+    if (oidcErrorMessage) {
+      const oidcErrorElement = document.querySelector("#OidcLoginError")
+      oidcErrorElement.textContent = oidcErrorMessage
+      oidcErrorElement.classList.remove("hidden")
+    }
+    document.querySelector("#email")?.addEventListener("input", () => {
+      document.querySelectorAll("#LoginError, #OidcLoginError").forEach(element => element.remove())
+    })

@@ -1,0 +1,31 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Start Web Debug",
+      "console": "internalConsole",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/cmd/server/server.go",
+      "args": [],
+      // "envFile": "${workspaceFolder}/.env",
+      "cwd": "${workspaceFolder}",
+      "showLog": true
+    },
+    {
+      "name": "Start Service Debug",
+      "console": "internalConsole",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/cmd/service/service.go",
+      "args": [],
+      // "envFile": "${workspaceFolder}/.env",
+      "cwd": "${workspaceFolder}",
+      "showLog": true
+    }
+  ]
+}
+//https://reuvenharrison.medium.com/using-visual-studio-code-to-debug-a-go-program-with-environment-variables-523fea268271
+//https://github.com/golang/vscode-go/blob/master/docs/debugging.md

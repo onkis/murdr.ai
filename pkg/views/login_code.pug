@@ -1,0 +1,110 @@
+extends login_layout.pug
+
+block content
+  main.flex.min-h-screen.w-full.items-center.justify-center.px-4.py-8.font-sans.text-slate-950(class="sm:px-6")
+    .grid.w-full.max-w-5xl.overflow-hidden.rounded-3xl.bg-white.shadow-2xl(
+      class="shadow-slate-900/10 md:min-h-[660px] md:grid-cols-[32%_68%]"
+    )
+      section.relative.overflow-hidden.bg-blue-600.px-8.py-10.text-white(
+        class="sm:px-12 md:flex md:flex-col md:justify-between md:px-11 md:py-12"
+      )
+        .pointer-events-none.absolute.-left-28.-top-24.rounded-full.border(
+          class="h-[340px] w-[340px] border-white/10"
+        )
+        .pointer-events-none.absolute.-bottom-20.-right-16.rounded-full(
+          class="h-[220px] w-[220px] bg-white/[0.04]"
+        )
+        a.relative.text-2xl.font-extrabold.tracking-tight.text-white.no-underline(
+          href="/"
+          aria-label="Tiga AI home"
+        )
+          | Tiga
+          span(class="text-white/70") .ai
+
+        h2.relative.mt-12.text-3xl.font-bold.leading-tight.tracking-tight(class="md:mt-0") Check your inbox
+
+        p.relative.mt-10(class="text-[13px] text-white/70 md:mt-0") Codes expire after 10 minutes.
+
+      section.flex.items-center.justify-center.px-7.py-12(class="sm:px-12 md:px-14")
+        .w-full(class="max-w-[400px]")
+          header
+            h1.font-bold.leading-tight.tracking-tight(class="text-[26px]") Enter your login code
+            p.mt-2.leading-6.text-gray-500(class="text-[14.5px]") Enter the verification code we sent to your inbox.
+
+          form#CodeForm.mt-7(action="/auth/enter-code" autocomplete="off" method="POST")
+            fieldset
+              legend.sr-only Login code
+              .grid.grid-cols-6.gap-2.px-8
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="one-time-code" aria-label="Login code character 1" class="focus:border-blue-600 focus:ring-blue-600")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 2" class="focus:border-blue-600 focus:ring-blue-600")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 3" class="focus:border-blue-600 focus:ring-blue-600")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 4" class="focus:border-blue-600 focus:ring-blue-600")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 5" class="focus:border-blue-600 focus:ring-blue-600")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 6" class="focus:border-blue-600 focus:ring-blue-600")
+              input#code(type="hidden" name="code")
+
+            button.mt-5.flex.w-full.items-center.justify-center.bg-blue-600.px-5.font-bold.text-white.transition(
+              type="submit"
+              class="h-[52px] rounded-[10px] text-[15.5px] shadow-[0_1px_2px_rgba(0,0,0,0.12),0_8px_20px_rgba(37,99,235,0.22)] hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-600/20"
+            ) Log in
+
+          p.mt-7.text-gray-500(class="text-[13.5px]")
+            | Used the wrong email? #[a.font-semibold.text-blue-600(href="/login" class="hover:underline") Start over]
+
+  script.
+    const form = document.querySelector("#CodeForm")
+    const inputs = Array.from(document.querySelectorAll(".code-character"))
+    const code = document.querySelector("#code")
+    let isSubmitting = false
+
+    const updateCode = () => {
+      code.value = inputs.map(input => input.value).join("")
+      if (code.value.length === inputs.length && !isSubmitting) {
+        isSubmitting = true
+        form.requestSubmit()
+      }
+    }
+
+    const fillCode = (startIndex, value) => {
+      const characters = value.replace(/\s/g, "").toUpperCase().slice(0, 6 - startIndex).split("")
+      characters.forEach((character, offset) => {
+        inputs[startIndex + offset].value = character
+      })
+      updateCode()
+      inputs[Math.min(startIndex + characters.length, 5)]?.focus()
+    }
+
+    inputs.forEach((input, index) => {
+      input.addEventListener("input", event => {
+        const value = event.target.value.replace(/\s/g, "").toUpperCase()
+        if (value.length > 1) {
+          fillCode(index, value)
+          return
+        }
+        event.target.value = value
+        updateCode()
+        if (value && index < 5) inputs[index + 1].focus()
+      })
+
+      input.addEventListener("keydown", event => {
+        if (event.key === "Backspace" && !input.value && index > 0) {
+          inputs[index - 1].value = ""
+          inputs[index - 1].focus()
+          updateCode()
+        } else if (event.key === "ArrowLeft" && index > 0) {
+          inputs[index - 1].focus()
+        } else if (event.key === "ArrowRight" && index < 5) {
+          inputs[index + 1].focus()
+        }
+      })
+
+      input.addEventListener("paste", event => {
+        event.preventDefault()
+        fillCode(index, event.clipboardData.getData("text"))
+      })
+    })
+
+    form.addEventListener("submit", () => {
+      isSubmitting = true
+      code.value = inputs.map(input => input.value).join("")
+    })

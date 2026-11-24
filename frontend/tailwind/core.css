@@ -1,0 +1,162 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@property --gradient-angle {
+  syntax: "<angle>";
+  initial-value: 90deg;
+  inherits: false;
+}
+
+:root {
+  --gradient-angle: 90deg;
+  --clr-1: #1d4ed8;
+  --clr-2: #b634ed;
+  --clr-3: #ec4899;
+  --faded-blue: rgba(0, 60, 255, 0.6);
+  --form-focus: 0px 0px 0px 2px var(--faded-blue);
+  --dot-color: rgba(37, 99, 235, 1);
+  --dot-fade-color-0: rgba(37, 99, 235, 0);
+  --dot-fade-color-1: rgba(37, 99, 235, 0.1429);
+  --dot-fade-color-2: rgba(37, 99, 235, 0.2857);
+  --dot-fade-color-3: rgba(37, 99, 235, 0.4286);
+  --dot-fade-color-4: rgba(37, 99, 235, 0.5714);
+  --dot-fade-color-5: rgba(37, 99, 235, 0.7143);
+  --dot-fade-color-6: rgba(37, 99, 235, 0.8571);
+}
+
+
+@layer components {
+
+  /* Standard <a> styles */
+  a.tg-link {
+    @apply font-medium text-blue-600 text-sm transition-all duration-300 hover:underline hover:text-blue-800;
+  }
+
+  .tg-table-pill {
+    @apply items-center gap-x-1 px-1 rounded w-fit border font-medium truncate;
+  }
+
+  .tg-btn {
+    @apply rounded-md w-fit px-2 py-1.5 border transition-all duration-300 disabled:opacity-75 disabled:cursor-not-allowed;
+  }
+
+  .tg-sticky-header {
+    @apply sticky z-10 w-full flex flex-col gap-y-3 bg-slate-50 shadow top-0 px-6 py-4 md:px-6 lg:px-4;
+  }
+
+  .tg-page-container {
+    @apply px-6 py-4 md:px-6 lg:px-4;
+  }
+}
+
+
+
+/* Custom CSS */
+
+/* HIDE SCROLL BAR IF NOT ACTIVE + OVERLAY (WHICH TAKES NO X-AXIS PIXELS) */
+/* #MainContentScrollable {
+  overflow-y: overlay;
+}
+
+#MainContentScrollable:hover, #MainContentScrollable:active, #MainContentScrollable:focus {
+  overflow-y: overlay;
+} */
+
+.main-nav.active-menu {
+  border-left-width: 4px;
+  border-color: #3056D3;
+  color: #3056D3;
+  background-color: #F4F7FF;
+}
+
+.pageActiveSubMenu {
+  color: rgb(29 78 216 / 100%);
+  border-color: rgb(29 78 216 / 100%);
+}
+
+/* Hide scrollbar for Chrome, Safari and Opera */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  /* IE and Edge */
+  scrollbar-width: none;
+  /* Firefox */
+}
+
+/* Scrollbar Overlay */
+.thin-scrollbar::-webkit-scrollbar {
+  width: 1px;
+  height: 1px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0);
+  border-radius: 1px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background: #4b5563;
+  border-radius: 1px;
+}
+
+.remove-content-editable-focus-border[contenteditable]:focus {
+  outline: 0px solid transparent;
+}
+
+/* QUILLJS THEME OVERRIDES - START */
+.ql-editor {
+  transition: padding-left 0.2s ease-out;
+}
+
+.ql-editor.ql-blank[contenteditable="true"] {
+  padding-left: 0 !important;
+}
+
+.ql-editor.ql-blank::before {
+  left: 0;
+  font-style: normal;
+}
+
+/* 
+.ql-toolbar {
+  border-radius: 1rem 1rem 0 0;
+} */
+
+.ql-editor {
+  background: #ffffff;
+  border-radius: 0 0 1rem 1rem;
+}
+
+.ql-container {
+  border-radius: 0 0 1rem 1rem;
+}
+
+.ql-active,
+.ql-picker-label,
+.ql-picker-options {
+  border-radius: .25rem;
+}
+
+/* QUILLJS USERTASK VERSION */
+
+.user-task .ql-container,
+.user-task .ql-editor {
+  border-radius: 0 !important;
+  border: none !important;
+}
+
+.user-task .ql-editor {
+  margin-top: 1rem !important;
+  min-height: 50px !important;
+  padding: 0 .25rem !important;
+}
+
+.user-task .ql-toolbar {
+  border-radius: .5rem !important;
+}
+
+/* QUILLJS THEME OVERRIDES - END */

@@ -1,0 +1,18 @@
+[
+	{
+		"adapter": "Delve",
+		"label": "Start Web Debug",
+		"request": "launch",
+		"program": "$ZED_WORKTREE_ROOT/cmd/server/server.go",
+		"cwd": "$ZED_WORKTREE_ROOT",
+		"mode": "debug"
+	},
+	{
+		"adapter": "Delve",
+		"label": "Start Service Debug",
+		"request": "launch",
+		"program": "$ZED_WORKTREE_ROOT/cmd/service/service.go",
+		"cwd": "$ZED_WORKTREE_ROOT",
+		"mode": "debug"
+	}
+]

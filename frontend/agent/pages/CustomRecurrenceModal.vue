@@ -1,0 +1,202 @@
+<template lang="pug">
+ModalWrapper(
+	:modal-open="open"
+	@close-dialog="close"
+	panel-size-classes="my-8 w-full max-w-md"
+)
+	.flex.flex-col.gap-y-6.p-2
+		h2.text-lg.font-bold.text-gray-800 Custom recurrence
+
+		.grid.items-center.gap-x-4.gap-y-4(
+			class="grid-cols-[5.75rem_minmax(0,1fr)]"
+		)
+			label.text-sm.text-gray-600 Repeat every
+			.flex.items-center.gap-x-3
+				input.w-16.rounded-md.border-0.bg-gray-100.px-3.py-2.text-sm.text-gray-800(
+					v-model.number="form.interval"
+					type="number"
+					min="1"
+					aria-label="Repeat interval"
+				)
+				SelectDropdown.flex-auto(
+					v-model="form.custom_frequency"
+					:options="frequencyOptions"
+					:no-min-width="true"
+					:use-fixed="true"
+				)
+
+			label.self-start.pt-1.text-sm.text-gray-600(
+				v-if="form.custom_frequency === 'weekly'"
+			) Repeat on
+			.flex.items-center.justify-between(
+				v-if="form.custom_frequency === 'weekly'"
+			)
+				TgButton.h-7.w-7(
+					v-for="day in days"
+					:key="day.value"
+					:type="form.days_of_week.includes(day.value) ? 'primary' : 'standard'"
+					:aria-label="day.long"
+					class="!rounded-full !px-1 !py-0 text-xs"
+					@click="toggleDay(day.value)"
+				) {{ day.short }}
+
+			label.text-sm.text-gray-600(
+				v-if="form.custom_frequency === 'monthly'"
+			) Repeat on
+			SelectDropdown(
+				v-if="form.custom_frequency === 'monthly'"
+				v-model="form.monthly_mode"
+				:options="monthlyOptions"
+				:no-min-width="true"
+				:use-fixed="true"
+			)
+
+			label.self-start.pt-1.text-sm.text-gray-600 Ends
+			.flex.flex-col.gap-y-3
+				label.flex.items-center.gap-x-3.text-sm.text-gray-600
+					input.h-5.w-5.border-gray-500.text-blue-600(
+						type="radio"
+						value="never"
+						v-model="form.end_type"
+					)
+					span Never
+				label.flex.items-center.gap-x-3.text-sm.text-gray-600
+					input.h-5.w-5.border-gray-500.text-blue-600(
+						type="radio"
+						value="on_date"
+						v-model="form.end_type"
+					)
+					span.w-16 On
+					input.flex-auto.rounded-md.border-0.bg-gray-100.px-3.py-2.text-sm(
+						type="date"
+						v-model="form.end_date"
+						:disabled="form.end_type !== 'on_date'"
+					)
+				label.flex.items-center.gap-x-3.text-sm.text-gray-600
+					input.h-5.w-5.border-gray-500.text-blue-600(
+						type="radio"
+						value="after_count"
+						v-model="form.end_type"
+					)
+					span.w-16 After
+					.flex.flex-auto.items-center.rounded-md.bg-gray-100
+						input.w-16.border-0.bg-transparent.px-3.py-2.text-sm(
+							type="number"
+							min="1"
+							v-model.number="form.occurrence_limit"
+							:disabled="form.end_type !== 'after_count'"
+						)
+						span.text-sm.text-gray-400 occurrences
+
+		.flex.justify-end.gap-x-3.pt-1
+			TgButton(
+				type="standard"
+				@click="close"
+			) Cancel
+			TgButton(
+				type="primary"
+				:disabled="!isValid"
+				@click="apply"
+			) Done
+</template>
+
+<script>
+import ModalWrapper from "../components/ModalWrapper.vue"
+import SelectDropdown from "../components/SelectDropdown.vue"
+import TgButton from "../components/tg_base/TgButton.vue"
+
+const DAYS = [
+	{ value: 0, short: "S", long: "Sunday" },
+	{ value: 1, short: "M", long: "Monday" },
+	{ value: 2, short: "T", long: "Tuesday" },
+	{ value: 3, short: "W", long: "Wednesday" },
+	{ value: 4, short: "T", long: "Thursday" },
+	{ value: 5, short: "F", long: "Friday" },
+	{ value: 6, short: "S", long: "Saturday" }
+]
+
+export default {
+	components: { ModalWrapper, SelectDropdown, TgButton },
+	props: {
+		recurrence: {
+			type: Object,
+			required: true
+		},
+		startDate: {
+			type: String,
+			required: true
+		}
+	},
+	emits: ["applied", "closed"],
+	data () {
+		const start = new Date(`${this.startDate}T12:00:00`)
+		return {
+			open: true,
+			days: DAYS,
+			frequencyOptions: [
+				{ value: "hourly", name: "hour" },
+				{ value: "daily", name: "day" },
+				{ value: "weekly", name: "week" },
+				{ value: "monthly", name: "month" },
+				{ value: "yearly", name: "year" }
+			],
+			startDay: start.getDate(),
+			startWeekday: start.getDay(),
+			form: {
+				custom_frequency: this.recurrence.custom_frequency || "weekly",
+				interval: Number(this.recurrence.interval || 1),
+				days_of_week: [...(this.recurrence.days_of_week || [start.getDay()])],
+				monthly_mode: this.recurrence.monthly_mode || "day_of_month",
+				monthly_ordinal: Number(this.recurrence.monthly_ordinal || Math.ceil(start.getDate() / 7)),
+				end_type: this.recurrence.end_type || "never",
+				end_date: this.recurrence.end_date || "",
+				occurrence_limit: Number(this.recurrence.occurrence_limit || 10)
+			}
+		}
+	},
+	computed: {
+		monthlyOptions () {
+			return [
+				{ value: "day_of_month", name: `Day ${this.startDay}` },
+				{ value: "weekday", name: `The ${this.ordinalLabel} ${this.weekdayLabel}` }
+			]
+		},
+		isValid () {
+			if (this.form.interval < 1) { return false }
+			if (this.form.custom_frequency === "weekly" && !this.form.days_of_week.length) { return false }
+			if (this.form.end_type === "on_date" && !this.form.end_date) { return false }
+			if (this.form.end_type === "after_count" && this.form.occurrence_limit < 1) { return false }
+			return true
+		},
+		weekdayLabel () {
+			return DAYS.find((day) => day.value === this.startWeekday)?.long || ""
+		},
+		ordinalLabel () {
+			return ["first", "second", "third", "fourth", "fifth"][this.form.monthly_ordinal - 1] || "last"
+		}
+	},
+	methods: {
+		toggleDay (day) {
+			if (this.form.days_of_week.includes(day)) {
+				this.form.days_of_week = this.form.days_of_week.filter((value) => value !== day)
+			} else {
+				this.form.days_of_week = [...this.form.days_of_week, day].sort((a, b) => a - b)
+			}
+		},
+		apply () {
+			if (!this.isValid) { return }
+			this.$emit("applied", {
+				...this.form,
+				days_of_week: [...this.form.days_of_week],
+				day_of_month: this.startDay,
+				monthly_weekday: this.startWeekday
+			})
+		},
+		async close () {
+			this.open = false
+			await this.$wait(500)
+			this.$emit("closed")
+		}
+	}
+}
+</script>

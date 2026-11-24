@@ -1,0 +1,31 @@
+frontend/node_modules/*
+**/node_modules/**
+/pkg/static/files/dist/*
+*.DS_Store
+*.fiber.gz
+# Fiber v3 static Compress also caches Brotli and Zstd copies next to the files (DEV).
+*.fiber.br
+*.fiber.zst
+.env
+/tmp/*
+/server
+/service
+build/*
+cmd/server/__debug_bin*
+__debug*
+scratch.go
+CLAUDE.md
+docs/*
+*-workspace/
+.nvmrc
+
+# Built opencode fork binary (~200MB). Produced by `make build-opencode`;
+# COPYed by infra/agent-base.Dockerfile. Must never enter git history.
+infra/dist/
+
+# Run logs. In DEV, SendLoginCodeForEmail prints "DEV login code for <email>:
+# <code>", so logs carry live-format login codes and addresses.
+*.log
+
+# Local binaries: the LLM proxy from `make build-llmproxy`, and `air` for live reload.
+bin/

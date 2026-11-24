@@ -1,0 +1,59 @@
+# AGENTS.md
+
+Context for AI code review on this repository (tiga-bot — a self-hosted harness for a team's custom agents, which run in gVisor sandboxes on the instance's own Docker engine).
+
+## Architecture
+
+Go backend split into two processes sharing one PostgreSQL database and one Redis instance:
+
+- **Web server** (`cmd/server`) — Fiber HTTP server serving the agents Vue app (`frontend/agent`), Pug pages (`pkg/views`), the REST API and the LLM proxy (`/llm-proxy/*`, `pkg/llmproxy` with `tigabackend`).
+- **Background service** (`cmd/service`) — runs `model.AutoMigrate`, then the agent workers (`pkg/blaxelagent`), the scheduled-task runner (`pkg/agentscheduler`) and the cron jobs (`pkg/cronjobs`).
+- `cmd/admin` holds instance commands (`admin bootstrap`); `cmd/llmproxy` is an optional standalone proxy with static tokens.
+
+Request flow: Fiber middleware (`pkg/router/router.go`) → `middleware.RequiresUser` reads the session cookie and populates `c.Locals` with `user_id`, `org_id` and the role booleans → role middleware (`RequiresUserIsAdmin`, agent-admin checks) gates routes → handlers in `pkg/handlers/` query `database.DB` (package-level `*gorm.DB`).
+
+Agent sandboxes call back to `/api/v1/agent/*` with their per-agent key in the `X-Tiga-Auth` header (`middleware.RequireApiKey`, restricted to the agent routes) and reach the LLM proxy with a token derived from `LLM_PROXY_TOKEN_SECRET`. Under docker compose a sandbox calls the server directly at `http://tiga-server:3000` over its own network; a server run outside compose is reached over the public URLs `HOST` and `LLM_PROXY_PUBLIC_URL` instead.
+
+Async work flows through `pkg/queue/`: producers call `queue.PushJob(channelName, ...)`; consumers call `queue.Worker(channelName, pollInterval, numWorkers, workFunc)`, which claims rows via `SELECT ... FOR UPDATE SKIP LOCKED`. Workers must return `nil` (success), an error (failed), or `queue.ErrTryLater` (reset to pending for retry) — anything else is a bug.
+
+## Tenancy and visibility — the most important thing to check
+
+An instance has one team (one `orgs` row), but every query on org-owned data still scopes by `org_id` from the session or the agent key. **A query on org-owned data that is missing an `org_id` filter is a data leak — flag it as a high-severity bug, not a style nit.** Within the team, agents follow ownership and visibility rules (owner, agent admins, working-group sharing); a handler that skips those checks is also a high-severity bug.
+
+Credit limits (per-user, per-agent, and the org's max credit budget) are checked as a running-sum crossing; a spend path that bypasses them is a bug.
+
+## Sandboxes — do not regress
+
+Sandbox lifecycle is in `pkg/blaxelagent/dockersandbox.go` (the package name is historical; Blaxel's cloud is no longer used, only its open-source `sandbox-api` daemon inside the image and its Go SDK as that daemon's HTTP client).
+
+- **One network per sandbox.** `sandbox-api` has no authentication, so its network is its only guard. A change that puts two sandboxes on one network, or publishes port 8080 on anything but the engine's loopback, lets one agent run commands in another — flag it as high severity.
+- **Fixed addresses** for the server, the service and the sandbox on each network, and the server's address passed to the sandbox as an extra hosts entry. Docker's name lookup does not work under gVisor, and Docker reassigns dynamic addresses after a restart.
+- **DNS** is written by the image entrypoint from `SANDBOX_DNS` on every start; Docker rewrites `resolv.conf` each time.
+- **The `runsc` runtime is registered with `--overlay2=none`** (`infra/gvisor/install.sh`); without it a sandbox loses its files when it stops.
+- **`restart=always`** on every sandbox, and the server and service rejoin sandbox networks at startup (`ReconcileSandboxNetworks`), because `docker compose up` replaces their containers.
+- **The reaper only deletes this instance's sandboxes** (the `tiga.instance` label) and nothing when the list of names in use cannot be read.
+- A process that `sandbox-api` no longer knows means the sandbox restarted (under gVisor, usually the memory limit); `finalizeExit` records that as a failed run.
+
+Also: sandbox processes run with `Timeout=0`; `waitHealthy` is a fast retry, not a slow poll; BYOK base URLs go through `normalizeBYOKBaseURL`; the warm pool syncs image IDs. The web search tool id must stay `tiga_websearch` (opencode hides `websearch`).
+
+## Style conventions to enforce
+
+- **gorm chains:** each `.Where()` call on its own line, chained via `.` at line-end:
+  ```go
+  db.
+    Where("org_id = ?", orgId).
+    Where("created_at >= ?", startDate)
+  ```
+  `.Where()` calls should not share logic between them (an inline condition folding two filters into one `.Where()` is a style issue) — except where genuinely needed for complex logic, which is fine.
+
+## General review priorities
+
+- Don't flag missing error handling/validation for cases that can't occur — trust internal code and framework guarantees; only validate at real system boundaries (user input, external APIs, sandbox callbacks).
+- Prefer flagging correctness bugs, tenancy/visibility gaps, credit-limit bypasses and job-queue return-value misuse over style nits.
+- A new handler belongs in its own file under `pkg/handlers/` with its route registered in `pkg/router/router.go` — flag handlers added elsewhere or left unregistered.
+- A new background worker should: define a channel constant in `pkg/queue/queue.go`, call `queue.Worker(...)` from its package, and be launched as a goroutine in `cmd/service/service.go`.
+
+## Tests
+
+- Go: `make test` (sequential; Postgres test DB on :5444, Redis on :63333 — `make test-db` starts them). Sandbox integration tests need `-tags=sandbox_integration`, a prepared engine and the agent image (`make test-sandbox-integration`).
+- Front end: `make test-js` (vitest in `frontend/agent`).

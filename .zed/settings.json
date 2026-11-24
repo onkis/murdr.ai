@@ -1,0 +1,75 @@
+{
+	// Editor settings
+	"format_on_save": "on",
+
+	// Language-specific settings
+	"languages": {
+		"JavaScript": {
+			"formatter": [],
+			"code_actions_on_format": {
+				"source.fixAll.eslint": true
+			},
+			"language_servers": ["eslint"],
+			"preferred_line_length": 120,
+			"soft_wrap": "preferred_line_length"
+		},
+		"TypeScript": {
+			"formatter": [],
+			"code_actions_on_format": {
+				"source.fixAll.eslint": true
+			},
+			"language_servers": ["eslint"],
+			"preferred_line_length": 120,
+			"soft_wrap": "preferred_line_length"
+		},
+		"Vue.js": {
+			"formatter": [],
+			"code_actions_on_format": {
+				"source.fixAll.eslint": true
+			},
+			"language_servers": ["volar", "eslint"],
+			"preferred_line_length": 120,
+			"soft_wrap": "preferred_line_length"
+		},
+		"HTML": {
+			"formatter": [],
+			"code_actions_on_format": {
+				"source.fixAll.eslint": true
+			}
+		}
+	},
+
+	// Disable automatic semicolon insertion and trailing commas
+	"prettier": {
+		"semi": false,
+		"trailingComma": "none"
+	},
+
+	// LSP settings for ESLint
+	"lsp": {
+		"eslint": {
+			"settings": {
+				"probe": ["javascript", "typescript", "html", "vue"],
+				"format": true,
+				"workingDirectory": {
+					"mode": "auto"
+				},
+				"workingDirectories": [{ "pattern": "frontend/**" }],
+				"options": {
+					"extensions": [".js", ".vue", ".html"],
+					"resolvePluginsRelativeTo": "./frontend"
+				},
+				"validate": ["javascript", "vue", "html"]
+			}
+		}
+	},
+
+	// File exclusions
+	"file_scan_exclusions": ["build/**"],
+
+	// Debugger settings
+	"debugger": {
+		"dock": "bottom",
+		"save_breakpoints": true
+	}
+}

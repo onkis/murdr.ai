@@ -1,0 +1,21 @@
+html
+  head
+    title
+      | {{ .title }}
+    meta(charset="utf-8")
+    meta(
+      name='viewport'
+      content='width=device-width, initial-scale=1, user-scalable=no'
+    )
+
+    link(rel="icon" type="image/png" href="/static/favicon.png")
+
+    link(rel="stylesheet" href="/static/dist/app.css" type="text/css")
+
+    link(href="https://fonts.googleapis.com/css2?family=Genos:wght@500..700" rel="stylesheet")
+
+  body.bg-gray-100(
+    style="background: url('/static/b1_cp.png') top center / cover no-repeat; min-height: 100vh;"
+    alt=''
+  )
+    block content
