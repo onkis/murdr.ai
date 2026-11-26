@@ -164,6 +164,32 @@ A sandbox keeps the image it was created from. To roll a new opencode build into
 
 ## Development
 
+### The stack with live reload
+
+```bash
+make dev                          # the stack, with the server and service under air
+make logs                         # follow the server and service logs from another terminal
+```
+
+`make dev` runs the same four containers as `make up`, on the same engine, but the server and the service run from your source tree (`docker-compose.dev.yml`). Save a Go file and [air](https://github.com/air-verse/air) rebuilds and restarts that binary inside its container, in a few seconds. The containers stay up, so Postgres, Redis and the sandbox networks are left alone, and sandboxes reach the server the same way as in production. The first start compiles every dependency and takes a minute or two; later starts reuse the build cache.
+
+The containers run with `RUN_ENV=DEV`:
+
+- Open `http://localhost:3000`. No https URL or tunnel is needed, and `HOST` is set to that address (override it with `DEV_HOST`).
+- Login codes are printed in the server log instead of emailed.
+- Pug views are read from disk, and the CSS and the Vue app are rebuilt on each page load, so a front-end change needs only a browser reload.
+- To create the first admin, set `BOOTSTRAP_*` in `.env` or run `docker compose exec server go run ./cmd/admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"`.
+
+Things to know:
+
+- The source tree is mounted read-only and air polls it for changes, because file events do not cross from macOS into the Lima VM.
+- Files in `pkg/static/files` are copied into the container before each Go build, so a new image or icon shows up after the next rebuild (`docker compose restart server` forces one).
+- The container has its own Linux `node_modules`, built into the dev image. After changing `frontend/package-lock.json`, run `make dev` again to rebuild it.
+- A change to `.env` or to `infra/dev/air-*.toml` needs `make dev` again or `docker compose restart server service`.
+- `make dev` and `make up` share containers and data. Running one replaces the other's server and service; `make down` stops either.
+
+### The binaries on the host
+
 Run the binaries on the host with live reload:
 
 ```bash

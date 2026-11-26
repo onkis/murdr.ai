@@ -54,6 +54,24 @@ up: sandbox-host-up
 down:
 	$(ENGINE)docker compose down
 
+# Development stack: the same four containers, but the server and the service
+# run from the mounted source tree under air (docker-compose.dev.yml). Saving a
+# Go file rebuilds and restarts that binary inside its container in a few
+# seconds; Postgres, Redis and the sandboxes are left alone. RUN_ENV is DEV, so
+# sign in at http://localhost:3000 and read the login code from the server log.
+# frontend/node_modules must exist as a mount point; a volume covers it.
+DEV_COMPOSE = $(ENGINE)docker compose -f docker-compose.yml -f docker-compose.dev.yml
+
+.PHONY: dev
+dev: sandbox-host-up
+	@mkdir -p frontend/node_modules
+	$(DEV_COMPOSE) up --build
+
+# Follows the server and service logs of a running stack (either mode).
+.PHONY: logs
+logs:
+	$(ENGINE)docker compose logs -f --tail 100 server service
+
 # Test database and Redis for `make test` (Postgres on :5444, Redis on :63333).
 .PHONY: test-db
 test-db:

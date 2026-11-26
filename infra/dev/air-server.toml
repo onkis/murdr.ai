@@ -1,0 +1,30 @@
+# air config for the server container of `make dev` (docker-compose.dev.yml).
+# It differs from the host config in two ways. The repository is mounted
+# read-only, so everything air writes goes to /tmp/air. And file events do not
+# cross the mount from macOS into the Lima VM, so air polls instead.
+root = "."
+tmp_dir = "/tmp/air"
+
+[build]
+  bin = "/tmp/air/server"
+  full_bin = "/tmp/air/server"
+  cmd = "go build -o /tmp/air/server ./cmd/server"
+  # Refreshes the static-files and node_modules volumes.
+  pre_cmd = ["sh infra/dev/server-prebuild.sh"]
+  delay = 500 # ms
+  # Go only: in DEV the server reads views from disk and rebuilds CSS and JS on request.
+  include_ext = ["go"]
+  exclude_dir = ["tmp", "vendor", "frontend", "node_modules", "pkg/views", "pkg/static/files", "docs", "infra", "bin", ".git"]
+  exclude_regex = ["_test.go"]
+  poll = true
+  poll_interval = 500 # ms
+  kill_delay = 500 # ms
+  log = "air-build-errors.log"
+  stop_on_error = true
+
+[misc]
+  clean_on_exit = false
+
+[screen]
+  clear_on_rebuild = false
+  keep_scroll = true
