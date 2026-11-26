@@ -10,7 +10,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.116.0
 	github.com/aws/aws-sdk-go-v2/service/ses v1.43.0
 	github.com/aws/smithy-go v1.28.10
-	github.com/blaxel-ai/sdk-go v0.33.2
+	github.com/blaxel-ai/sdk-go v0.26.4
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/docker/go-connections v0.8.2
@@ -113,3 +113,6 @@ require (
 	gorm.io/driver/mysql v1.6.0 // indirect
 	gotest.tools/v3 v3.5.2 // indirect
 )
+
+// v0.33.2 does not compile: run.go uses types the release does not define.
+exclude github.com/blaxel-ai/sdk-go v0.33.2
