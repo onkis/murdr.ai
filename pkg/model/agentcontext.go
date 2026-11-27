@@ -27,7 +27,7 @@ var agentContextSlugCollapse = regexp.MustCompile(`[^a-z0-9]+`)
 
 // AgentContext is an org-scoped library of reusable content blocks (skills,
 // system prompt sections) available to agents within that org — the DB-backed
-// counterpart to the hardcoded blaxelagent.SystemPlugins() catalog.
+// counterpart to the hardcoded agentruntime.SystemPlugins() catalog.
 type AgentContext struct {
 	ID uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
 
@@ -135,7 +135,7 @@ func (c AgentConfig) GetAdditionalCoreInstructions(db *gorm.DB) ([]string, error
 
 // OrphanedSkillSlugs returns slugs in c.LoadedSkillSlugs no longer attached via
 // agent_context_to_agent_configs — i.e. sandbox skills that should be removed.
-// Pure DB query; blaxelagent.CleanupOrphanedSkills does the actual sandbox
+// Pure DB query; agentruntime.CleanupOrphanedSkills does the actual sandbox
 // deletion (kept out of this package to avoid an import cycle).
 func (c AgentConfig) OrphanedSkillSlugs(db *gorm.DB) ([]string, error) {
 	if len(c.LoadedSkillSlugs) == 0 {

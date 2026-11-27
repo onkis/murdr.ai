@@ -1,20 +1,19 @@
-# sandbox-api is the daemon the server talks to inside every sandbox: it serves
-# /process and /filesystem on port 8080 (see infra/agent-base.entrypoint.sh). It is
-# Blaxel's open-source (MIT) daemon and needs no Blaxel account. Built from source
-# at a pinned commit because the published image is amd64-only, and sandboxes run
-# on the engine's own architecture (arm64 in the Lima VM on Apple Silicon).
-# Bump SANDBOX_API_COMMIT to update; re-run `make test-sandbox-integration` after.
+# sandboxd is the daemon the server talks to inside every sandbox: it runs
+# commands and reads and writes files, on port 8080 (see
+# infra/agent-base.entrypoint.sh). It is built from this repository
+# (cmd/sandboxd, pkg/sandboxd) and uses only the Go standard library, so the
+# build downloads nothing. Re-run `make test-sandbox-integration` after changing it.
 #
 # The stage runs on the build machine's own architecture and cross-compiles for
 # the image's, so a multi-arch build does not compile Go under emulation.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS sandbox-api
-ARG SANDBOX_API_COMMIT=feb8541a51f71bd40a373b0374dd4ed811dbdf7d
+FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS sandboxd
 ARG TARGETARCH
-RUN git init -q /src && cd /src \
-    && git remote add origin https://github.com/blaxel-ai/sandbox \
-    && git fetch -q --depth 1 origin "$SANDBOX_API_COMMIT" \
-    && git checkout -q FETCH_HEAD \
-    && cd sandbox-api && CGO_ENABLED=0 GOARCH="$TARGETARCH" go build -o /sandbox-api .
+ARG SANDBOXD_VERSION=dev
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY cmd/sandboxd ./cmd/sandboxd
+COPY pkg/sandboxd ./pkg/sandboxd
+RUN CGO_ENABLED=0 GOARCH="$TARGETARCH" go build -ldflags "-X main.version=$SANDBOXD_VERSION" -o /sandboxd ./cmd/sandboxd
 
 # The opencode binary for the image's architecture. Docker calls the
 # architectures amd64 and arm64; bun, which builds opencode, calls them x64 and
@@ -88,7 +87,7 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 # https://opencode.ai/install. The fork's `run --format json` follows the child
 # sessions the `task` tool creates and tags each event with its own sessionID, so
 # sub-agent work reaches the message feed instead of showing as dead air.
-# pkg/blaxelagent/blaxelrun.go's classifySession relies on that tagging.
+# pkg/agentruntime/opencoderun.go's classifySession relies on that tagging.
 #
 # opencode ships as one static bun binary, so a COPY is the whole install — no
 # installer script, no network fetch, no version drift. The binary comes from
@@ -97,7 +96,7 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 # gets them and pushes them into the sandboxes that already exist. The build fails
 # here if infra/dist/ is missing.
 #
-# The path must stay in sync with opencodeRunCmd in pkg/blaxelagent/blaxelrun.go.
+# The path must stay in sync with opencodeRunCmd in pkg/agentruntime/opencoderun.go.
 # Nothing invokes opencode through PATH, so /root/.opencode/bin is deliberately
 # not added to PATH — the absolute path is the only reference.
 #
@@ -161,7 +160,7 @@ RUN curl -fsSL https://install.openhands.dev/install.sh | sh
 
 
 # Workspace directory for runner processes. The sandboxWorkDir constant in
-# pkg/blaxelagent must match this path.
+# pkg/agentruntime must match this path.
 RUN mkdir -p /home/workspace
 
 # Tool manifest so runners reach for the baked tools instead of improvising.
@@ -172,15 +171,18 @@ COPY infra/agent-tools.md /home/workspace/AGENTS.md
 COPY infra/agent-tools.md /home/workspace/CLAUDE.md
 
 # Claude Code and OpenCode (>= v1.0.190) both discover personal skills under
-# ~/.claude/skills. Plugins (pkg/blaxelagent installGenericPluginCmd) and
+# ~/.claude/skills. Plugins (pkg/agentruntime installGenericPluginCmd) and
 # AgentContext skills (writeAgentContextSkillToSandbox) are written there, so
 # the directory exists from the start.
 RUN mkdir -p /root/.claude/skills
 
-# sandbox-api (built in the first stage) listens on :8080; the server reaches it
+# sandboxd (built in the first stage) listens on :8080; the server reaches it
 # at http://<sandbox name>:8080 over the sandbox's own network. It has no
 # authentication, so that network is the only thing that may reach it.
-COPY --from=sandbox-api --chmod=755 /sandbox-api /usr/local/bin/sandbox-api
+# The label tells the server which API the image's daemon speaks
+# (pkg/sandboxd/api ImageLabel); the server refuses an image without it.
+COPY --from=sandboxd --chmod=755 /sandboxd /usr/local/bin/sandboxd
+LABEL tiga.sandboxd.api="1"
 COPY --chmod=755 infra/agent-base.entrypoint.sh /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]

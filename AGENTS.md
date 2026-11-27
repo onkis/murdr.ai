@@ -7,7 +7,7 @@ Context for AI code review on this repository (tiga-bot — a self-hosted harnes
 Go backend split into two processes sharing one PostgreSQL database and one Redis instance:
 
 - **Web server** (`cmd/server`) — Fiber HTTP server serving the agents Vue app (`frontend/agent`), Pug pages (`pkg/views`), the REST API and the LLM proxy (`/llm-proxy/*`, `pkg/llmproxy` with `tigabackend`).
-- **Background service** (`cmd/service`) — runs `model.AutoMigrate`, then the agent workers (`pkg/blaxelagent`), the scheduled-task runner (`pkg/agentscheduler`) and the cron jobs (`pkg/cronjobs`).
+- **Background service** (`cmd/service`) — runs `model.AutoMigrate`, then the agent workers (`pkg/agentruntime`), the scheduled-task runner (`pkg/agentscheduler`) and the cron jobs (`pkg/cronjobs`).
 - `cmd/admin` holds instance commands (`admin bootstrap`); `cmd/llmproxy` is an optional standalone proxy with static tokens.
 
 Request flow: Fiber middleware (`pkg/router/router.go`) → `middleware.RequiresUser` reads the session cookie and populates `c.Locals` with `user_id`, `org_id` and the role booleans → role middleware (`RequiresUserIsAdmin`, agent-admin checks) gates routes → handlers in `pkg/handlers/` query `database.DB` (package-level `*gorm.DB`).
@@ -24,15 +24,17 @@ Credit limits (per-user, per-agent, and the org's max credit budget) are checked
 
 ## Sandboxes — do not regress
 
-Sandbox lifecycle is in `pkg/blaxelagent/dockersandbox.go` (the package name is historical; Blaxel's cloud is no longer used, only its open-source `sandbox-api` daemon inside the image and its Go SDK as that daemon's HTTP client).
+Sandbox lifecycle is in `pkg/agentruntime/dockersandbox.go`. Inside every sandbox runs `sandboxd` (`cmd/sandboxd`, `pkg/sandboxd`), our own daemon: it runs commands and reads and writes files for the server. The server's client for it is `pkg/agentruntime/sandboxclient.go`, a thin layer on resty. `pkg/sandboxd/api` holds the wire types both sides import; change the API there, and bump `APIVersion` and the image label (`tiga.sandboxd.api` in `infra/agent-base.Dockerfile`) when a change is not backward compatible.
 
-- **One network per sandbox.** `sandbox-api` has no authentication, so its network is its only guard. A change that puts two sandboxes on one network, or publishes port 8080 on anything but the engine's loopback, lets one agent run commands in another — flag it as high severity.
+- **One network per sandbox.** `sandboxd` has no authentication, so its network is its only guard. A change that puts two sandboxes on one network, or publishes port 8080 on anything but the engine's loopback, lets one agent run commands in another — flag it as high severity.
 - **Fixed addresses** for the server, the service and the sandbox on each network, and the server's address passed to the sandbox as an extra hosts entry. Docker's name lookup does not work under gVisor, and Docker reassigns dynamic addresses after a restart.
 - **DNS** is written by the image entrypoint from `SANDBOX_DNS` on every start; Docker rewrites `resolv.conf` each time.
 - **The `runsc` runtime is registered with `--overlay2=none`** (`infra/gvisor/install.sh`); without it a sandbox loses its files when it stops.
 - **`restart=always`** on every sandbox, and the server and service rejoin sandbox networks at startup (`ReconcileSandboxNetworks`), because `docker compose up` replaces their containers.
 - **The reaper only deletes this instance's sandboxes** (the `tiga.instance` label) and nothing when the list of names in use cannot be read.
-- A process that `sandbox-api` no longer knows means the sandbox restarted (under gVisor, usually the memory limit); `finalizeExit` records that as a failed run.
+- A process that `sandboxd` no longer knows means the sandbox restarted (under gVisor, usually the memory limit); `finalizeExit` records that as a failed run. `sandboxd` keeps a finished process for a day for this reason.
+- **A sandbox keeps the image it was created from**, and so the `sandboxd` it was created with. The server refuses an image without the `tiga.sandboxd.api` label, and the service replaces sandboxes that lack it at start (`RecreateLegacySandboxes`); their files are lost.
+- **`sandboxd` uses only the Go standard library**, so the image build downloads nothing for it. Keep it that way.
 
 Also: sandbox processes run with `Timeout=0`; `waitHealthy` is a fast retry, not a slow poll; BYOK base URLs go through `normalizeBYOKBaseURL`; the warm pool syncs image IDs. The web search tool id must stay `tiga_websearch` (opencode hides `websearch`).
 

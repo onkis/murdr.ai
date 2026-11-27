@@ -6,7 +6,7 @@ import (
 	"log"
 	"strings"
 
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/middleware"
 	"tiga-bot/pkg/model"
@@ -443,7 +443,7 @@ func syncAgentContextToAssignedAgents(actx *model.AgentContext) {
 	if len(agentConfigIds) == 0 {
 		return
 	}
-	if err := blaxelagent.PushAgentContextSyncJob(actx.ID, agentConfigIds); err != nil {
+	if err := agentruntime.PushAgentContextSyncJob(actx.ID, agentConfigIds); err != nil {
 		log.Printf("agentcontext: failed to enqueue sync for context=%s: %v", actx.ID, err)
 	}
 }
@@ -547,7 +547,7 @@ func BulkAddAgentContextToAgentConfigs(c fiber.Ctx) error {
 	// Only skills get written into a sandbox; a system_prompt context is
 	// applied to an agent some other way.
 	if agentContext.Type == model.AgentContextTypeSkill {
-		if err := blaxelagent.PushAgentContextSyncJob(body.AgentContextId, validAgentIds); err != nil {
+		if err := agentruntime.PushAgentContextSyncJob(body.AgentContextId, validAgentIds); err != nil {
 			// Bridge rows are already committed — log and let a later edit/retry re-sync rather than failing the request.
 			log.Printf("agentcontext: failed to enqueue sync for context=%s: %v", body.AgentContextId, err)
 		}
@@ -619,7 +619,7 @@ func BulkRemoveAgentContextFromAgentConfigs(c fiber.Ctx) error {
 	}
 
 	if agentContext.Type == model.AgentContextTypeSkill {
-		if err := blaxelagent.PushAgentContextSyncJob(body.AgentContextId, validAgentIds); err != nil {
+		if err := agentruntime.PushAgentContextSyncJob(body.AgentContextId, validAgentIds); err != nil {
 			// Bridge rows already removed — log and let a later retry re-sync.
 			log.Printf("agentcontext: failed to enqueue cleanup sync for context=%s: %v", body.AgentContextId, err)
 		}

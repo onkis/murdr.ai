@@ -3,7 +3,7 @@ package handlers
 import (
 	"errors"
 	"log"
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/llmproxy"
 	"tiga-bot/pkg/model"
@@ -12,8 +12,8 @@ import (
 )
 
 // syncSecretsFile writes the secrets of an agent into its sandbox .env file.
-// Tests replace it so that they do not need a Blaxel sandbox.
-var syncSecretsFile = blaxelagent.SyncSecretsFile
+// Tests replace it so that they do not need a sandbox.
+var syncSecretsFile = agentruntime.SyncSecretsFile
 
 // setSecretRequest is the body of PUT /agents/:id/secrets/:name.
 // A missing value keeps the current value and changes only the description.

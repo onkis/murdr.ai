@@ -25,7 +25,7 @@ export const OPENHANDS_MODELS = [
 ]
 
 // OpenCode provider/model identifiers; written into opencode.json's provider
-// override at run time (see pkg/blaxelagent/blaxelrun.go::buildOpencodeConfig).
+// override at run time (see pkg/agentruntime/opencoderun.go::buildOpencodeConfig).
 // In Tiga (proxy) mode the provider segment picks the route: /llm-proxy/anthropic,
 // /llm-proxy/openai, or /llm-proxy/xai. The bare model name must have a matching
 // pricing row in pkg/ai/ai.go and, for Bedrock-backed providers, a Bedrock ID in pkg/llmproxy.
@@ -95,8 +95,8 @@ export function groupModelsByProvider (models) {
 
 // Mirrors the Go status enum in pkg/model/agentconfig.go (OH_AGENT_STATUS_*).
 // NOTFOUND (0) means "row exists, no live sandbox"; DELETING / TERMINATED /
-// DEACTIVATED mirror Blaxel's teardown and termination states, and ERRORED
-// is reserved for a hard Blaxel FAILED.
+// DEACTIVATED mirror the sandbox's teardown and termination states, and ERRORED
+// is reserved for a hard sandbox failure.
 export const STATUS = {
 	NOTFOUND: 0,
 	STARTING: 1,

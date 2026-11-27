@@ -11,8 +11,7 @@ if [ -n "$SANDBOX_DNS" ]; then
     done
 fi
 
-/usr/local/bin/sandbox-api &
-SANDBOX_PID=$!
-while ! nc -z 127.0.0.1 8080; do sleep 0.1; done
-echo "sandbox-api ready on :8080"
-wait $SANDBOX_PID
+# sandboxd is the container's main process: when it ends, the container ends
+# and Docker restarts it. Docker's init (the sandbox is created with one)
+# reaps the processes that commands leave behind.
+exec /usr/local/bin/sandboxd

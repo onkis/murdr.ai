@@ -47,11 +47,11 @@ func creditWindowLocation() *time.Location {
 //
 // NOTFOUND is the zero value so a freshly-inserted row defaults to
 // "row exists, no live sandbox" — it's set both at creation (before a
-// Blaxel sandbox is provisioned) and whenever a live status refresh finds
+// sandbox is provisioned) and whenever a live status refresh finds
 // no sandbox behind the agent. The DELETING / TERMINATED / DEACTIVATED
-// values mirror Blaxel's teardown and termination states; ERRORED is now
-// reserved for a hard Blaxel FAILED. See MapSandboxStatus in
-// pkg/blaxelagent/provision.go for the Blaxel→Tiga mapping.
+// values mirror the sandbox's teardown and termination states; ERRORED is now
+// reserved for a hard sandbox failure. See MapSandboxStatus in
+// pkg/agentruntime/provision.go for the mapping.
 const (
 	OH_AGENT_STATUS_NOTFOUND    = 0
 	OH_AGENT_STATUS_STARTING    = 1
@@ -92,7 +92,7 @@ type AgentConfig struct {
 	WorkingGroup *AgentWorkingGroupSummary `gorm:"-" json:"working_group"`
 
 	// SetupStage and SetupError describe a new agent's sandbox setup, for API
-	// responses only (the handlers fill them from blaxelagent.SandboxSetupStatus).
+	// responses only (the handlers fill them from agentruntime.SandboxSetupStatus).
 	// SetupStage is the current step while the sandbox is being created;
 	// SetupError is why that failed. gorm:"-": never stored on this row.
 	SetupStage string `gorm:"-" json:"setup_stage"`
@@ -197,12 +197,12 @@ type AgentSettings struct {
 	// submitted. Always "opencode" in the current implementation.
 	Runner string `json:"runner,omitempty"`
 
-	// Blaxel sandbox identity. Populated by ProvisionSandbox at agent
+	// Sandbox identity. Populated by ProvisionSandbox at agent
 	// creation; users do not set this directly.
 	SandboxName string `json:"sandbox_name,omitempty"`
 
-	// Image used when creating the Blaxel sandbox. Empty falls back to
-	// the default opencode image in pkg/blaxelagent.
+	// Image used when creating the sandbox. Empty falls back to
+	// the default opencode image in pkg/agentruntime.
 	ContainerImage string `json:"container_image,omitempty"`
 
 	// Deprecated: no longer used. The sandbox image is pre-baked; tiga-bot
@@ -210,7 +210,7 @@ type AgentSettings struct {
 	BootstrapCommand string `json:"bootstrap_command,omitempty"`
 
 	// Memory in MB. Currently unused by provisioning, which hardcodes a
-	// default. Blaxel derives CPU and tmpfs sizing from the sandbox memory.
+	// default. CPU and tmpfs sizing follow from the sandbox memory.
 	MemoryMB int64 `json:"memory_mb"`
 
 	// Identifier of the api_keys row issued for this agent's Tiga API
@@ -222,7 +222,7 @@ type AgentSettings struct {
 
 	// Subagents holds the explicit choice of the user for each opencode
 	// subagent, keyed by subagent name. A missing key means the agent uses the
-	// default of the subagent registry in pkg/blaxelagent. Recording only the
+	// default of the subagent registry in pkg/agentruntime. Recording only the
 	// explicit choices lets a new subagent ship with its own default and
 	// without a migration.
 	Subagents map[string]bool `json:"subagents,omitempty"`

@@ -6,7 +6,7 @@ import (
 	"io"
 	"testing"
 
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/testhelper"
@@ -17,9 +17,9 @@ import (
 )
 
 func TestApiAgentDelegations(t *testing.T) {
-	original := blaxelagent.ThreadRunnerKicker
-	blaxelagent.ThreadRunnerKicker = func(uuid.UUID) {}
-	t.Cleanup(func() { blaxelagent.ThreadRunnerKicker = original })
+	original := agentruntime.ThreadRunnerKicker
+	agentruntime.ThreadRunnerKicker = func(uuid.UUID) {}
+	t.Cleanup(func() { agentruntime.ThreadRunnerKicker = original })
 
 	setup, err := setupApiTest()
 	require.NoError(t, err)
@@ -62,7 +62,7 @@ func TestApiAgentDelegations(t *testing.T) {
 
 	code, body := call(leadKey.Key, map[string]string{"agent": "API Spec", "task": "Build it", "thread_id": thread.ID.String()})
 	require.Equal(t, 200, code, string(body))
-	var created blaxelagent.DelegationCreated
+	var created agentruntime.DelegationCreated
 	require.NoError(t, json.Unmarshal(body, &created))
 	assert.Equal(t, "queued", created.Status)
 	assert.Equal(t, "API Spec", created.Specialist.Name)

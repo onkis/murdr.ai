@@ -4,7 +4,7 @@ import (
 	"errors"
 	"log"
 
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 
 	"github.com/gofiber/fiber/v3"
@@ -33,11 +33,11 @@ func ApiCreateAgentDelegation(c fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "thread_id must be this conversation's id (TIGA_THREAD_ID)"})
 	}
-	created, err := blaxelagent.CreateDelegation(c.Context(), database.DB, blaxelagent.DelegationRequest{
+	created, err := agentruntime.CreateDelegation(c.Context(), database.DB, agentruntime.DelegationRequest{
 		LeadAgentId: cfg.ID, ThreadId: threadId,
 		Agent: req.Agent, Task: req.Task, ExpectedOutput: req.ExpectedOutput,
 	})
-	var de *blaxelagent.DelegationError
+	var de *agentruntime.DelegationError
 	if errors.As(err, &de) {
 		return c.Status(de.Status).JSON(fiber.Map{"error": de.Message})
 	}

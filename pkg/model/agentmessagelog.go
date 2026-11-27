@@ -108,10 +108,10 @@ type AgentMessageLog struct {
 	// SourceMetadata describes where this row originated. For web-originated
 	// rows it stays empty ('{}'). A system-queued prompt names its origin, e.g.
 	// {source:"delegation_task", delegation_task_id} for a delegated task (see
-	// pkg/blaxelagent/delegation.go); the thread runner dispatches on it.
+	// pkg/agentruntime/delegation.go); the thread runner dispatches on it.
 	SourceMetadata datatypes.JSON `gorm:"type:jsonb;default:'{}';not null" json:"source_metadata"`
 
-	// RunnerProcName is the Blaxel sandbox process name this run executes
+	// RunnerProcName is the sandbox process name this run executes
 	// under ("scratch-opencode-<uuid8>"). Set on the parent user_prompt row
 	// immediately before Process.New while the launch advisory lock is held,
 	// so a restarted server can find the still-running (or finished) process

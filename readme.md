@@ -147,7 +147,7 @@ There is no automated end-to-end test of a real install. After setting one up, c
 
 - Each sandbox is a container run by gVisor, which puts its own kernel between the agent's code and the host kernel.
 - Each sandbox has its own network. The server and the service join every sandbox network; sandboxes cannot reach each other.
-- A sandbox reaches the internet, the server's API and the LLM proxy. The daemon inside it that the server drives has no password of its own, so that private network is what protects it.
+- A sandbox reaches the internet, the server's API and the LLM proxy. `sandboxd`, the daemon inside it that the server drives, has no password of its own, so that private network is what protects it.
 - The server and the service hold the Docker socket, which is full control of the engine. Do not share the engine with unrelated workloads.
 - When a sandbox hits its 4 GB memory limit, gVisor stops and restarts the whole sandbox. Its files are kept; a run in progress fails with a message saying so.
 - `SANDBOX_RUNTIME=runc` in `.env` runs sandboxes as plain containers, without gVisor. That is a weaker boundary; use it only where gVisor cannot run.
@@ -157,6 +157,12 @@ There is no automated end-to-end test of a real install. After setting one up, c
 `.env.example` lists every variable the code reads, grouped as required, optional, and development/test, with what each one does. Docker Compose sets `RUN_ENV`, `PG_CONN`, `REDIS`, `PORT` and `SERVICE_PORT` for the containers itself.
 
 `docker compose --profile llmproxy up` also starts `cmd/llmproxy`, a standalone LLM proxy with a static bearer token (`LLM_PROXY_TOKEN`). Agents do not need it; the server's proxy at `$HOST/llm-proxy` is the one they use.
+
+## The daemon inside a sandbox
+
+Every sandbox runs `sandboxd` (`cmd/sandboxd`), which the server uses to run commands and to read and write files there. It is built from this repository into the agent image, and the image carries a `tiga.sandboxd.api` label that says which version of its API it speaks.
+
+A sandbox keeps the image it was created from. After an update of tiga-bot that changes that API, rebuild the image with `make build-agent-image` before starting the stack. The server refuses to create a sandbox from an image without the right label. At start, the service replaces existing sandboxes whose image lacks it with new ones from the current image: **the files in a replaced sandbox are lost**. A sandbox whose own image is still the old one is left in place, and its runs fail with a message that names the image, until the image is rebuilt.
 
 ## Updating opencode in existing sandboxes
 
@@ -212,7 +218,7 @@ make test-js                      # front-end tests (vitest)
 make test-sandbox-integration     # real sandboxes; needs `make sandbox-host` and the agent image
 ```
 
-Repository layout: `cmd/` (server, service, admin, llmproxy), `pkg/` (Go packages; `pkg/blaxelagent` is the sandbox runtime; the name is historical), `frontend/agent` (the Vue app), `pkg/views` (Pug pages), `infra/` (the agent image and the gVisor installer).
+Repository layout: `cmd/` (server, service, admin, llmproxy, and sandboxd, which is built into the agent image), `pkg/` (Go packages; `pkg/agentruntime` runs agents and their sandboxes, `pkg/sandboxd` is the daemon inside each sandbox), `frontend/agent` (the Vue app), `pkg/views` (Pug pages), `infra/` (the agent image and the gVisor installer).
 
 ## License
 

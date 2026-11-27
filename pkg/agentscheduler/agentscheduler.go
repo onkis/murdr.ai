@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/queue"
@@ -29,7 +29,7 @@ const (
 	// prodMaxInFlightScheduledRuns caps the scheduled runs in flight at once.
 	// RunTaskRun no longer blocks a queue worker for the length of a run, so the
 	// worker count is no longer that bound. Each in-flight run holds one
-	// goroutine and one long-lived Blaxel log stream, so the cap has to be
+	// goroutine and one long-lived sandbox log stream, so the cap has to be
 	// explicit. See admitScheduledRun for how it is counted.
 	prodMaxInFlightScheduledRuns = 25
 	devMaxInFlightScheduledRuns  = 2
@@ -44,7 +44,7 @@ const (
 	// a slow one cannot starve the sweeps that follow it.
 	reconcileSweepTimeout = 2 * time.Minute
 	// killConfirmTimeout bounds one kill attempt made while confirming that a
-	// run's sandbox process is gone. BlaxelClient.KillProcess retries behind
+	// run's sandbox process is gone. SandboxClient.KillProcess retries behind
 	// withWorkloadRetry on a five-minute budget bounded only by its context, so
 	// without a shorter deadline a single unreachable sandbox would consume a
 	// whole sweep and the runs behind it would never be read. An attempt that
@@ -56,7 +56,7 @@ const (
 	runFinalizeTimeout = 15 * time.Second
 	reconcileBatchSize = 100
 	// maxScheduledRunDuration is a leak-stopper, not a product limit. A
-	// scheduled run passes no Blaxel process timeout, so without this a wedged
+	// scheduled run passes no process timeout, so without this a wedged
 	// opencode process keeps its run in an active status forever and
 	// EnqueueDueRuns stops enqueueing every task on that agent. Raise it freely;
 	// nothing else depends on the value.
@@ -120,7 +120,7 @@ func scheduledRunCap() int {
 // once the run row reaches RUNNING, or on any path that abandons the launch.
 //
 // The gate counts the scheduled runs already RUNNING in the database rather
-// than only the runs this process started. blaxelagent.RecoverStuckRuns
+// than only the runs this process started. agentruntime.RecoverStuckRuns
 // reattaches to every sandbox process that survived a restart without passing
 // through here, and those processes outlive the goroutines that stream them: a
 // process-local counter resets on restart while the work does not. Counting
@@ -517,7 +517,7 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 	releaseScheduledRun()
 	reserved = false
 
-	blaxelagent.PublishEvent(ctx, threadID, messageID)
+	agentruntime.PublishEvent(ctx, threadID, messageID)
 
 	prompt := strings.TrimSpace(task.Prompt) + scheduledTaskExecutionContract
 
@@ -530,16 +530,16 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 	// ReconcileRunningRunsInterval closes the run out, and RecoverStuckRuns
 	// reattaches to the sandbox process after a restart via runner_proc_name.
 	//
-	// WithProcessTimeout(0) removes Blaxel's server-side auto-kill.
+	// WithProcessTimeout(0) removes sandboxd's time limit for the process.
 	// FailOverdueRuns is what bounds a run that never ends.
 	//
 	// context.Background() rather than ctx: this goroutine outlives the job, so
 	// it must not inherit a context the caller can cancel. Same reasoning as
 	// SubmitOpenHandsMessage in pkg/handlers/openhands.go.
 	go func(launched model.AgentScheduledTaskRun, agentID, threadID, messageID uuid.UUID, prompt string) {
-		err := blaxelagent.RunOpencodeMessage(context.Background(), db,
+		err := agentruntime.RunOpencodeMessage(context.Background(), db,
 			agentID, threadID, messageID, prompt,
-			blaxelagent.WithProcessTimeout(0))
+			agentruntime.WithProcessTimeout(0))
 		if err == nil {
 			return
 		}
@@ -568,7 +568,7 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 		// RunOpencodeMessage can return an error with opencode still running:
 		// it starts the process, then attaches to its log stream, and a failure
 		// to attach returns without stopping anything. Scheduled runs pass
-		// WithProcessTimeout(0), so Blaxel will not kill it either, and the
+		// WithProcessTimeout(0), so sandboxd will not kill it either, and the
 		// process outlives the run indefinitely — in a sandbox the next
 		// scheduled task will reuse.
 		//
@@ -878,7 +878,7 @@ func ReconcileRunningRuns(ctx context.Context, db *gorm.DB) error {
 // EnqueueDueRuns start a new run beside an opencode process that is still
 // executing: two agents would then share one sandbox, duplicating whatever
 // outbound work the task does and rewriting each other's opencode config (see
-// prepareBlaxelEnv). A run left active is retried on the next sweep and is
+// prepareSandboxEnv). A run left active is retried on the next sweep and is
 // visible in the run list; a duplicated send is neither.
 //
 // Setting the run terminal only after the kill also keeps
@@ -955,15 +955,15 @@ func stopOverdueRun(ctx context.Context, db *gorm.DB, run *model.AgentScheduledT
 	killCtx, cancel := context.WithTimeout(ctx, killConfirmTimeout)
 	defer cancel()
 
-	err := blaxelagent.StopRun(killCtx, db, *run.ThreadId)
+	err := agentruntime.StopRun(killCtx, db, *run.ThreadId)
 	switch {
-	case errors.Is(err, blaxelagent.ErrRunProcessUnknown):
+	case errors.Is(err, agentruntime.ErrRunProcessUnknown):
 		log.Printf("agent scheduler: overdue run %s (thread %s) has no stored process name; cannot confirm it stopped",
 			run.ID, *run.ThreadId)
 		return false
-	case errors.Is(err, blaxelagent.ErrNoActiveRun):
+	case errors.Is(err, agentruntime.ErrNoActiveRun):
 		return confirmRunProcessStopped(ctx, db, run)
-	case err == nil, errors.Is(err, blaxelagent.ErrSessionNotRunning):
+	case err == nil, errors.Is(err, agentruntime.ErrSessionNotRunning):
 		return true
 	default:
 		log.Printf("agent scheduler: stop overdue run %s (thread %s): %v", run.ID, *run.ThreadId, err)
@@ -979,8 +979,8 @@ func stopOverdueRun(ctx context.Context, db *gorm.DB, run *model.AgentScheduledT
 // row, so the moment the row is terminal the next scheduled task launches into
 // the same sandbox. Starting one beside an opencode process that is still
 // executing duplicates whatever outbound work the task does and rewrites the
-// config the live process is reading (see prepareBlaxelEnv). A scheduled run
-// passes WithProcessTimeout(0), so Blaxel will not end that process either --
+// config the live process is reading (see prepareSandboxEnv). A scheduled run
+// passes WithProcessTimeout(0), so sandboxd will not end that process either --
 // an unconfirmed kill has to leave the run active.
 //
 // It kills through the process recorded on this run's own message rather than
@@ -999,20 +999,20 @@ func confirmRunProcessStopped(ctx context.Context, db *gorm.DB, run *model.Agent
 	killCtx, cancel := context.WithTimeout(ctx, killConfirmTimeout)
 	defer cancel()
 
-	switch err := blaxelagent.KillRunProcess(killCtx, db, *run.MessageId); {
+	switch err := agentruntime.KillRunProcess(killCtx, db, *run.MessageId); {
 	case err == nil:
 		// Killed, already exited, or the agent holds no sandbox at all.
 		return true
-	case errors.Is(err, blaxelagent.ErrRunLaunchPending):
+	case errors.Is(err, agentruntime.ErrRunLaunchPending):
 		// Process.New still owns this name. A not-found response cannot prove
 		// anything until the launcher returns and releases its advisory lock.
 		return false
-	case errors.Is(err, blaxelagent.ErrRunProcessUnknown):
+	case errors.Is(err, agentruntime.ErrRunProcessUnknown):
 		// The process name is stored before the process starts, so an empty
 		// name means opencode never started. Nothing to leak.
 		return true
-	case errors.Is(err, blaxelagent.ErrSandboxNotFound),
-		errors.Is(err, blaxelagent.ErrSessionNotRunning):
+	case errors.Is(err, agentruntime.ErrSandboxNotFound),
+		errors.Is(err, agentruntime.ErrSessionNotRunning):
 		// The sandbox is gone and took any process it held with it.
 		return true
 	default:
@@ -1288,7 +1288,7 @@ func finishRun(ctx context.Context, db *gorm.DB, run *model.AgentScheduledTaskRu
 	run.CompletedAt = &now
 	run.ErrorDetail = detail
 	if outcomeEvent != nil {
-		blaxelagent.PublishEvent(ctx, outcomeEvent.AgentConvoThreadId, outcomeEvent.ID)
+		agentruntime.PublishEvent(ctx, outcomeEvent.AgentConvoThreadId, outcomeEvent.ID)
 	}
 	return nil
 }

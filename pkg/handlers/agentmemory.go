@@ -5,7 +5,7 @@ import (
 	"log"
 	"strings"
 
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/middleware"
 	"tiga-bot/pkg/model"
@@ -39,8 +39,8 @@ func ListAgentMemories(c fiber.Ctx) error {
 		return err
 	}
 
-	if files, ferr := blaxelagent.ListMemoryFiles(c.RequestCtx(), cfg); ferr != nil {
-		if !errors.Is(ferr, blaxelagent.ErrSessionNotRunning) {
+	if files, ferr := agentruntime.ListMemoryFiles(c.RequestCtx(), cfg); ferr != nil {
+		if !errors.Is(ferr, agentruntime.ErrSessionNotRunning) {
 			log.Printf("agent memory list %s: skipping sync: %v", cfg.ID, ferr)
 		}
 	} else if serr := SyncAgentMemoriesFromDisk(cfg, files); serr != nil {
@@ -73,10 +73,10 @@ func CreateAgentMemory(c fiber.Ctx) error {
 	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Failed to parse request body")
 	}
-	if err := blaxelagent.ValidateMemoryName(req.Name); err != nil {
+	if err := agentruntime.ValidateMemoryName(req.Name); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString(err.Error())
 	}
-	if err := blaxelagent.ValidateMemoryData(req.Data); err != nil {
+	if err := agentruntime.ValidateMemoryData(req.Data); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString(err.Error())
 	}
 
@@ -94,8 +94,8 @@ func CreateAgentMemory(c fiber.Ctx) error {
 	// File first: if the DB create below fails we leave at worst a stray file
 	// the next sync imports, never a row falsely claiming a file exists.
 	if enabled {
-		if werr := blaxelagent.WriteMemoryFile(c.RequestCtx(), cfg, req.Name, req.Data); werr != nil &&
-			!errors.Is(werr, blaxelagent.ErrSessionNotRunning) {
+		if werr := agentruntime.WriteMemoryFile(c.RequestCtx(), cfg, req.Name, req.Data); werr != nil &&
+			!errors.Is(werr, agentruntime.ErrSessionNotRunning) {
 			log.Printf("agent memory create %s: write %q: %v", cfg.ID, req.Name, werr)
 		}
 	}
@@ -159,7 +159,7 @@ func UpdateAgentMemory(c fiber.Ctx) error {
 
 	oldName := mem.Name
 	if req.Name != nil && *req.Name != oldName {
-		if err := blaxelagent.ValidateMemoryName(*req.Name); err != nil {
+		if err := agentruntime.ValidateMemoryName(*req.Name); err != nil {
 			return c.Status(fiber.StatusBadRequest).SendString(err.Error())
 		}
 		var count int64
@@ -174,7 +174,7 @@ func UpdateAgentMemory(c fiber.Ctx) error {
 		mem.Name = *req.Name
 	}
 	if req.Data != nil {
-		if err := blaxelagent.ValidateMemoryData(*req.Data); err != nil {
+		if err := agentruntime.ValidateMemoryData(*req.Data); err != nil {
 			return c.Status(fiber.StatusBadRequest).SendString(err.Error())
 		}
 		mem.Data = *req.Data
@@ -186,17 +186,17 @@ func UpdateAgentMemory(c fiber.Ctx) error {
 	// Reconcile the sandbox to the desired end-state. Two idempotent rules
 	// cover rename, disable, re-enable, and disabled-rename combinations.
 	logFileErr := func(op, name string, ferr error) {
-		if ferr != nil && !errors.Is(ferr, blaxelagent.ErrSessionNotRunning) {
+		if ferr != nil && !errors.Is(ferr, agentruntime.ErrSessionNotRunning) {
 			log.Printf("agent memory update %s: %s %q: %v", cfg.ID, op, name, ferr)
 		}
 	}
 	if mem.Name != oldName {
-		logFileErr("delete", oldName, blaxelagent.DeleteMemoryFile(c.RequestCtx(), cfg, oldName))
+		logFileErr("delete", oldName, agentruntime.DeleteMemoryFile(c.RequestCtx(), cfg, oldName))
 	}
 	if mem.IsEnabled {
-		logFileErr("write", mem.Name, blaxelagent.WriteMemoryFile(c.RequestCtx(), cfg, mem.Name, mem.Data))
+		logFileErr("write", mem.Name, agentruntime.WriteMemoryFile(c.RequestCtx(), cfg, mem.Name, mem.Data))
 	} else {
-		logFileErr("delete", mem.Name, blaxelagent.DeleteMemoryFile(c.RequestCtx(), cfg, mem.Name))
+		logFileErr("delete", mem.Name, agentruntime.DeleteMemoryFile(c.RequestCtx(), cfg, mem.Name))
 	}
 
 	if err := database.DB.Save(mem).Error; err != nil {
@@ -212,8 +212,8 @@ func UpdateAgentMemory(c fiber.Ctx) error {
 // found in the agent's sandbox. Disk wins: files refresh or create enabled
 // rows (owned by the agent's user/org), and rows with no backing file are
 // flipped to disabled with their Data retained so re-enabling can write the
-// file back. Exported so tests can drive it without a Blaxel sandbox.
-func SyncAgentMemoriesFromDisk(cfg *model.AgentConfig, files []blaxelagent.MemoryFile) error {
+// file back. Exported so tests can drive it without a sandbox.
+func SyncAgentMemoriesFromDisk(cfg *model.AgentConfig, files []agentruntime.MemoryFile) error {
 	var rows []model.AgentMemory
 	if err := database.DB.Where("agent_id = ?", cfg.ID).Find(&rows).Error; err != nil {
 		return err
@@ -227,7 +227,7 @@ func SyncAgentMemoriesFromDisk(cfg *model.AgentConfig, files []blaxelagent.Memor
 	for _, f := range files {
 		// A hostile agent controls its own sandbox filenames; never import a
 		// name the PUT route couldn't round-trip.
-		if err := blaxelagent.ValidateMemoryName(f.Name); err != nil {
+		if err := agentruntime.ValidateMemoryName(f.Name); err != nil {
 			log.Printf("agent memory sync %s: skipping file %q: %v", cfg.ID, f.Name, err)
 			continue
 		}

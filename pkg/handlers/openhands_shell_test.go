@@ -17,7 +17,7 @@ import (
 )
 
 // TestRunOpenHandsAgentShellCommand covers the request checks that run
-// before a command reaches Blaxel.
+// before a command reaches the sandbox.
 func TestRunOpenHandsAgentShellCommand(t *testing.T) {
 	setup, err := testhelper.SetupOrgAndUsersForTesting()
 	require.NoError(t, err)

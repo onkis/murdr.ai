@@ -553,7 +553,7 @@ func seedSchedulerRun(t *testing.T, task model.AgentScheduledTask, status string
 // seedSchedulerThreadAndMessage creates the thread and parent user_prompt row
 // that createThreadAndPrompt would have created, and points the run at them.
 // runnerProcName stays empty so StopRun reports ErrNoActiveRun instead of
-// reaching for a Blaxel client that tests do not have.
+// reaching for a sandbox client that tests do not have.
 func seedSchedulerThreadAndMessage(t *testing.T, cfg model.AgentConfig, run *model.AgentScheduledTaskRun, msgStatus string) model.AgentMessageLog {
 	t.Helper()
 	thread := model.AgentConvoThread{AgentConfigId: cfg.ID, Title: "Scheduled: streaming"}
@@ -886,7 +886,7 @@ func TestScheduledAndManualEnqueueSerializeOnAgent(t *testing.T) {
 // An overdue run whose process cannot be confirmed stopped must keep its agent,
 // or EnqueueDueRuns would start a second run in the same sandbox beside an
 // opencode process that is still executing. Soft-deleting the AgentConfig makes
-// StopRun fail deterministically without needing a Blaxel sandbox.
+// StopRun fail deterministically without needing a sandbox.
 func TestFailOverdueRunsKeepsTheAgentUntilTheKillIsConfirmed(t *testing.T) {
 	ctx := context.Background()
 	setup, err := testhelper.SetupOrgAndUsersForTesting()
@@ -1042,7 +1042,7 @@ func TestReconcileRunningRunsHoldsTheAgentWhenTheKillFails(t *testing.T) {
 	// A stored proc name means opencode started, so the kill has to be
 	// confirmed rather than assumed. Pointing the message at a deleted agent
 	// row makes KillRunProcess fail at its config lookup, which stands in for
-	// an unreachable sandbox without needing a Blaxel client. The run keeps the
+	// an unreachable sandbox without needing a sandbox client. The run keeps the
 	// live agent in agent_config_id, so the producer's per-agent guard is what
 	// the assertions below measure.
 	unreachable := seedSchedulerAgent(t, org.ID, user.ID, model.OH_AGENT_STATUS_RUNNING, "sandbox-unreachable")

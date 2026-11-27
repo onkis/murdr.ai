@@ -17,7 +17,7 @@ type AgentMemory struct {
 
 	IsEnabled bool `gorm:"type:boolean;" json:"is_enabled"`
 
-	Name string `gorm:"type:text;" json:"name"` //this is the name of the file stored in the blaxel container. since this can be nested it can include a / "outreach/messages.md"
+	Name string `gorm:"type:text;" json:"name"` //this is the name of the file stored in the sandbox. since this can be nested it can include a / "outreach/messages.md"
 
 	Data string `gorm:"type:text;" json:"data"` //the contents of the .md memory file
 

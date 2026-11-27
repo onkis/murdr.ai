@@ -30,12 +30,12 @@ func TestServiceStartsQueueConsumers(t *testing.T) {
 		return true
 	})
 	for _, want := range []string{
-		"blaxelagent.SandboxMaintenanceWorker", // queue.SANDBOX_MAINTENANCE: /api/admin/update-opencode, /api/admin/update-sandbox-software
-		"blaxelagent.TmpCleanWorker",           // queue.SANDBOX_TMP_CLEAN: cron + /api/admin/clean-sandbox-tmp
-		"blaxelagent.PoolDigestSyncWorker",     // queue.SANDBOX_POOL_DIGEST_SYNC: cron
-		"blaxelagent.AgentContextSyncWorker",   // queue.AGENT_CONTEXT_SYNC
-		"blaxelagent.SandboxReaperWorker",      // deletes sandboxes nothing refers to; nothing else does
-		"agentscheduler.Worker",                // scheduled-task runs and notifications
+		"agentruntime.SandboxMaintenanceWorker", // queue.SANDBOX_MAINTENANCE: /api/admin/update-opencode, /api/admin/update-sandbox-software
+		"agentruntime.TmpCleanWorker",           // queue.SANDBOX_TMP_CLEAN: cron + /api/admin/clean-sandbox-tmp
+		"agentruntime.PoolDigestSyncWorker",     // queue.SANDBOX_POOL_DIGEST_SYNC: cron
+		"agentruntime.AgentContextSyncWorker",   // queue.AGENT_CONTEXT_SYNC
+		"agentruntime.SandboxReaperWorker",      // deletes sandboxes nothing refers to; nothing else does
+		"agentscheduler.Worker",                 // scheduled-task runs and notifications
 	} {
 		if !started[want] {
 			t.Errorf("cmd/service does not start %s", want)

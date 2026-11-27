@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/handlers"
 	"tiga-bot/pkg/model"
@@ -95,7 +95,7 @@ func TestSyncAgentMemoriesFromDisk(t *testing.T) {
 	seedAgentMemory(t, cfg, "b.md", "keep me", true)
 	seedAgentMemory(t, cfg, "c.md", "disabled data", false)
 
-	files := []blaxelagent.MemoryFile{
+	files := []agentruntime.MemoryFile{
 		{Name: "a.md", Data: "new a"},
 		{Name: "d.md", Data: "brand new"},
 	}
@@ -129,7 +129,7 @@ func TestSyncAgentMemoriesFromDisk_ReEnable(t *testing.T) {
 
 	seedAgentMemory(t, cfg, "c.md", "stale", false)
 
-	files := []blaxelagent.MemoryFile{{Name: "c.md", Data: "fresh from disk"}}
+	files := []agentruntime.MemoryFile{{Name: "c.md", Data: "fresh from disk"}}
 	require.NoError(t, handlers.SyncAgentMemoriesFromDisk(&cfg, files))
 
 	rows := loadMemoryRows(t, cfg.ID)
@@ -148,7 +148,7 @@ func TestSyncAgentMemoriesFromDisk_SoftDeletedRow(t *testing.T) {
 	dead := seedAgentMemory(t, cfg, "gone.md", "old life", true)
 	require.NoError(t, database.DB.Delete(&dead).Error)
 
-	files := []blaxelagent.MemoryFile{{Name: "gone.md", Data: "second life"}}
+	files := []agentruntime.MemoryFile{{Name: "gone.md", Data: "second life"}}
 	require.NoError(t, handlers.SyncAgentMemoriesFromDisk(&cfg, files))
 
 	rows := loadMemoryRows(t, cfg.ID)
@@ -164,7 +164,7 @@ func TestSyncAgentMemoriesFromDisk_InvalidNames(t *testing.T) {
 	require.NoError(t, err)
 	cfg := seedOpenHandsAgentWithKey(t, setup.Org.ID, setup.Users[0].ID)
 
-	files := []blaxelagent.MemoryFile{
+	files := []agentruntime.MemoryFile{
 		{Name: "../escape.md", Data: "nope"},
 		{Name: ".hidden.md", Data: "nope"},
 		{Name: "ok.md", Data: "yes"},

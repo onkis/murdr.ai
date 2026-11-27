@@ -64,7 +64,7 @@ Transition(
 import { nextTick } from "vue"
 import { XMarkIcon } from "@heroicons/vue/24/outline"
 
-// AgentShellSheet runs one shell command in the agent's Blaxel container.
+// AgentShellSheet runs one shell command in the agent's sandbox.
 // The result is kept only in component state; nothing is stored server-side.
 export default {
 

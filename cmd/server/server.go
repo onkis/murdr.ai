@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"time"
 
@@ -34,7 +34,7 @@ func main() {
 	func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		blaxelagent.ReconcileSandboxNetworks(ctx)
+		agentruntime.ReconcileSandboxNetworks(ctx)
 	}()
 
 	// First run: create the org and admin from BOOTSTRAP_ADMIN_EMAIL (no-op

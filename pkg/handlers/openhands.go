@@ -19,7 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/middleware"
 	"tiga-bot/pkg/model"
@@ -65,7 +65,7 @@ func CreateOpenHandsAgent(c fiber.Ctx) error {
 	}
 
 	if req.Settings.APIKey != "" {
-		if err := blaxelagent.ValidateProviderKey(c.RequestCtx(), req.Settings); err != nil {
+		if err := agentruntime.ValidateProviderKey(c.RequestCtx(), req.Settings); err != nil {
 			return c.Status(fiber.StatusBadRequest).SendString(err.Error())
 		}
 	}
@@ -143,7 +143,7 @@ func createOpenHandsAgentForUser(
 	// While sandboxes are turned off (local/dev/test) nothing is created and the
 	// agent keeps NOTFOUND with no sandbox name. An error leaves the agent
 	// ERRORED with no sandbox name rather than a dangling reference.
-	warm, pending, err := blaxelagent.StartSandbox(ctx, db, &config, func(serr error) {
+	warm, pending, err := agentruntime.StartSandbox(ctx, db, &config, func(serr error) {
 		finishSandboxSetup(db, config.ID, serr)
 	})
 	switch {
@@ -156,7 +156,7 @@ func createOpenHandsAgentForUser(
 		config.Status = model.OH_AGENT_STATUS_RUNNING
 	case pending:
 		config.Status = model.OH_AGENT_STATUS_STARTING
-		config.SetupStage = blaxelagent.SetupStagePreparing
+		config.SetupStage = agentruntime.SetupStagePreparing
 	}
 
 	if err := db.Save(&config).Error; err != nil {
@@ -485,12 +485,12 @@ func GetOpenHandsAgent(c fiber.Ctx) error {
 	// While the sandbox is still being created in the background, the engine has
 	// no container yet (or one that is not ready), so a live refresh would wrongly
 	// report NOTFOUND or RUNNING. Report the setup step and keep the stored status.
-	setup, hasSetup := blaxelagent.SandboxSetupStatus(cfg.ID)
+	setup, hasSetup := agentruntime.SandboxSetupStatus(cfg.ID)
 	if hasSetup {
 		cfg.SetupStage, cfg.SetupError = setup.Stage, setup.Error
 	}
 	if cfg.Settings.SandboxName != "" && !(hasSetup && setup.Active) {
-		if live := blaxelagent.LiveStatus(c.RequestCtx(), cfg.Settings.SandboxName); live >= 0 && live != cfg.Status {
+		if live := agentruntime.LiveStatus(c.RequestCtx(), cfg.Settings.SandboxName); live >= 0 && live != cfg.Status {
 			cfg.Status = live
 			if uerr := database.DB.Model(cfg).Update("status", live).Error; uerr != nil {
 				log.Printf("openhands get: refresh status %s: %v", cfg.ID, uerr)
@@ -570,7 +570,7 @@ func UpdateOpenHandsAgent(c fiber.Ctx) error {
 		// Re-validate only when the resulting key is non-empty AND it
 		// actually changed. Renaming the agent shouldn't hit the provider.
 		if cfg.Settings.APIKey != "" && cfg.Settings.APIKey != prevKey {
-			if verr := blaxelagent.ValidateProviderKey(c.RequestCtx(), cfg.Settings); verr != nil {
+			if verr := agentruntime.ValidateProviderKey(c.RequestCtx(), cfg.Settings); verr != nil {
 				return c.Status(fiber.StatusBadRequest).SendString(verr.Error())
 			}
 		}
@@ -582,7 +582,7 @@ func UpdateOpenHandsAgent(c fiber.Ctx) error {
 }
 
 // DeleteOpenHandsAgent soft-deletes an OpenHands agent config and deletes its
-// Blaxel sandbox so the container doesn't leak.
+// sandbox so the container doesn't leak.
 func DeleteOpenHandsAgent(c fiber.Ctx) error {
 	cfg, err := loadOwnedAgent(c)
 	if err != nil {
@@ -600,7 +600,7 @@ func DeleteOpenHandsAgent(c fiber.Ctx) error {
 // paths clean up the same way.
 func deleteAgentConfigCascade(ctx context.Context, cfg *model.AgentConfig) error {
 	if cfg.Settings.SandboxName != "" {
-		if derr := blaxelagent.DeleteSandbox(ctx, cfg.Settings.SandboxName); derr != nil {
+		if derr := agentruntime.DeleteSandbox(ctx, cfg.Settings.SandboxName); derr != nil {
 			log.Printf("openhands delete: delete sandbox %s: %v (continuing)", cfg.Settings.SandboxName, derr)
 		}
 	}
@@ -855,7 +855,7 @@ func BulkSetAgentsModel(c fiber.Ctx) error {
 	// The same key/model pair is about to be written onto every targeted
 	// agent, so validate it once here rather than once per agent below.
 	if apiKeyValue != "" {
-		if verr := blaxelagent.ValidateProviderKey(c.RequestCtx(), model.AgentSettings{
+		if verr := agentruntime.ValidateProviderKey(c.RequestCtx(), model.AgentSettings{
 			Model:   modelValue,
 			APIKey:  apiKeyValue,
 			BaseURL: baseURLValue,
@@ -1130,7 +1130,7 @@ func ListOpenHandsAgentSkills(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(blaxelagent.MergedSkills(cfg))
+	return c.JSON(agentruntime.MergedSkills(cfg))
 }
 
 // setEnabledRequest is the body of each toggle in the Customize tab.
@@ -1145,12 +1145,12 @@ func ListOpenHandsAgentSubagents(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(blaxelagent.MergedSubagents(cfg))
+	return c.JSON(agentruntime.MergedSubagents(cfg))
 }
 
 // SetOpenHandsAgentSubagentEnabled turns one subagent on or off for an agent.
 // A subagent is configuration rather than an installed file, so this handler
-// needs no sandbox: prepareBlaxelEnv rewrites opencode.json and AGENTS.md
+// needs no sandbox: prepareSandboxEnv rewrites opencode.json and AGENTS.md
 // before every message, and the choice applies to the next message even while
 // the agent is stopped.
 func SetOpenHandsAgentSubagentEnabled(c fiber.Ctx) error {
@@ -1162,13 +1162,13 @@ func SetOpenHandsAgentSubagentEnabled(c fiber.Ctx) error {
 	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Failed to parse request body")
 	}
-	if !blaxelagent.SetSubagentEnabled(cfg, c.Params("name"), req.IsEnabled) {
+	if !agentruntime.SetSubagentEnabled(cfg, c.Params("name"), req.IsEnabled) {
 		return c.Status(fiber.StatusNotFound).SendString("Unknown sub-agent")
 	}
 	if err := database.DB.Save(cfg).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("Failed to save sub-agent state")
 	}
-	return c.JSON(blaxelagent.MergedSubagents(cfg))
+	return c.JSON(agentruntime.MergedSubagents(cfg))
 }
 
 // SetOpenHandsAgentSkillEnabled toggles a plugin on or off for an agent: it
@@ -1187,18 +1187,18 @@ func SetOpenHandsAgentSkillEnabled(c fiber.Ctx) error {
 	if cfg.Settings.SandboxName == "" {
 		return c.Status(fiber.StatusConflict).SendString("Agent is not running")
 	}
-	plugin, ok := blaxelagent.ResolvePlugin(cfg, c.Params("slug"))
+	plugin, ok := agentruntime.ResolvePlugin(cfg, c.Params("slug"))
 	if !ok {
 		return c.Status(fiber.StatusNotFound).SendString("Unknown skill")
 	}
 
 	if req.IsEnabled {
-		if err := blaxelagent.InstallPlugin(c.RequestCtx(), cfg.ID, plugin); err != nil {
+		if err := agentruntime.InstallPlugin(c.RequestCtx(), cfg.ID, plugin); err != nil {
 			log.Printf("openhands SetSkillEnabled: install agent=%s slug=%q failed: %v", cfg.ID, plugin.Slug, err)
 			return c.Status(fiber.StatusInternalServerError).SendString(err.Error())
 		}
 	} else {
-		if err := blaxelagent.RemovePlugin(c.RequestCtx(), cfg.ID, plugin.Slug); err != nil {
+		if err := agentruntime.RemovePlugin(c.RequestCtx(), cfg.ID, plugin.Slug); err != nil {
 			log.Printf("openhands SetSkillEnabled: remove agent=%s slug=%q failed: %v", cfg.ID, plugin.Slug, err)
 			return c.Status(fiber.StatusInternalServerError).SendString(err.Error())
 		}
@@ -1209,7 +1209,7 @@ func SetOpenHandsAgentSkillEnabled(c fiber.Ctx) error {
 	if err := database.DB.Save(cfg).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("Failed to save skill state")
 	}
-	return c.JSON(blaxelagent.MergedSkills(cfg))
+	return c.JSON(agentruntime.MergedSkills(cfg))
 }
 
 // UploadOpenHandsAgentSkill accepts a plugin zip or a standalone Markdown/text
@@ -1271,7 +1271,7 @@ func UploadOpenHandsAgentSkill(c fiber.Ctx) error {
 		IsEnabled:   true,
 	}
 
-	if err := blaxelagent.InstallPlugin(c.RequestCtx(), cfg.ID, skill); err != nil {
+	if err := agentruntime.InstallPlugin(c.RequestCtx(), cfg.ID, skill); err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
 
@@ -1279,7 +1279,7 @@ func UploadOpenHandsAgentSkill(c fiber.Ctx) error {
 	if err := database.DB.Save(cfg).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("Failed to save skill")
 	}
-	return c.JSON(blaxelagent.MergedSkills(cfg))
+	return c.JSON(agentruntime.MergedSkills(cfg))
 }
 
 // prepareSkillArchive validates an upload and returns the zip bytes consumed by
@@ -1413,7 +1413,7 @@ var blockedPathPrefixes = []string{"/proc", "/sys", "/dev", "/run", "/boot"}
 
 // blockedPathExact rejects specific paths even though their parent directories
 // may otherwise be downloadable.
-// /home/workspace/.env holds the agent secrets (see blaxelagent.SyncSecretsFile).
+// /home/workspace/.env holds the agent secrets (see agentruntime.SyncSecretsFile).
 var blockedPathExact = []string{"/etc/shadow", "/etc/sudoers", "/home/workspace/.env"}
 
 // DownloadOpenHandsFile streams a single file out of the agent's running
@@ -1455,18 +1455,18 @@ func DownloadOpenHandsFile(c fiber.Ctx) error {
 		}
 	}
 
-	rc, basename, size, err := blaxelagent.DownloadFile(c.RequestCtx(), cfg.ID, raw)
+	rc, basename, size, err := agentruntime.DownloadFile(c.RequestCtx(), cfg.ID, raw)
 	if err != nil {
 		switch {
-		case errors.Is(err, blaxelagent.ErrSessionNotRunning):
+		case errors.Is(err, agentruntime.ErrSessionNotRunning):
 			return c.Status(fiber.StatusConflict).SendString("Agent container is not running")
-		case errors.Is(err, blaxelagent.ErrFileNotFound):
+		case errors.Is(err, agentruntime.ErrFileNotFound):
 			return c.Status(fiber.StatusNotFound).SendString("File not found")
-		case errors.Is(err, blaxelagent.ErrIsDirectory):
+		case errors.Is(err, agentruntime.ErrIsDirectory):
 			return c.Status(fiber.StatusUnsupportedMediaType).SendString("Directory download not supported")
-		case errors.Is(err, blaxelagent.ErrIsSymlink):
+		case errors.Is(err, agentruntime.ErrIsSymlink):
 			return c.Status(fiber.StatusUnsupportedMediaType).SendString("Symlinks not allowed")
-		case errors.Is(err, blaxelagent.ErrFileTooLarge):
+		case errors.Is(err, agentruntime.ErrFileTooLarge):
 			return c.Status(fiber.StatusRequestEntityTooLarge).SendString("File too large (max 100 MiB)")
 		default:
 			return c.Status(fiber.StatusInternalServerError).SendString(err.Error())
@@ -1611,7 +1611,7 @@ func SubmitOpenHandsMessage(c fiber.Ctx) error {
 
 	// Publish right away so the sender sees their own message appear
 	// without waiting on a poll.
-	blaxelagent.PublishEvent(c.RequestCtx(), thread.ID, msg.ID)
+	agentruntime.PublishEvent(c.RequestCtx(), thread.ID, msg.ID)
 
 	// prompt is the actual text sent to the agent — content plus one line
 	// per attached file, so the agent knows a file exists and where it is.
@@ -1625,7 +1625,7 @@ func SubmitOpenHandsMessage(c fiber.Ctx) error {
 	// away. Uses context.Background() since Fiber recycles the request's
 	// own context as soon as this handler returns.
 	go func(agentID, threadID, msgID uuid.UUID, prompt string) {
-		if rerr := blaxelagent.RunOpencodeMessage(context.Background(), database.DB, agentID, threadID, msgID, prompt); rerr != nil {
+		if rerr := agentruntime.RunOpencodeMessage(context.Background(), database.DB, agentID, threadID, msgID, prompt); rerr != nil {
 			log.Printf("openhands run %s: %v", agentID, rerr)
 		}
 	}(cfg.ID, thread.ID, msg.ID, prompt)
@@ -1637,7 +1637,7 @@ func SubmitOpenHandsMessage(c fiber.Ctx) error {
 // (sent as multipart "files" fields alongside content/thread_id — see
 // OpenHandsAgentPage.vue's handleSubmit). For each one it:
 //  1. reads the file's bytes out of the request,
-//  2. writes them into the sandbox via blaxelagent.UploadFile,
+//  2. writes them into the sandbox via agentruntime.UploadFile,
 //  3. saves a file_upload row so the UI can show a download chip, and
 //  4. publishes that row on the SSE bus so it shows up live.
 //
@@ -1675,7 +1675,7 @@ func uploadAttachments(
 			// browser sent us — we never trust a client-supplied path, only
 			// the bare filename, and always write inside uploadDir.
 			dstPath := path.Join(uploadDir, path.Base(fh.Filename))
-			if uerr := blaxelagent.UploadFile(c.RequestCtx(), cfg.ID, dstPath, body); uerr != nil {
+			if uerr := agentruntime.UploadFile(c.RequestCtx(), cfg.ID, dstPath, body); uerr != nil {
 				log.Printf("openhands submit %s: upload attachment %q to %s: %v", cfg.ID, fh.Filename, dstPath, uerr)
 				payload.IsMissing = true
 				contentLine = fmt.Sprintf("User tried to upload a file (%s) but it failed to save", fh.Filename)
@@ -1707,7 +1707,7 @@ func uploadAttachments(
 			log.Printf("openhands submit %s: save file_upload row for %q: %v", cfg.ID, fh.Filename, cerr)
 			continue
 		}
-		blaxelagent.PublishEvent(c.RequestCtx(), threadID, row.ID)
+		agentruntime.PublishEvent(c.RequestCtx(), threadID, row.ID)
 
 		lines = append(lines, contentLine)
 	}
@@ -1736,10 +1736,10 @@ func StopOpenHandsRun(c fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).SendString("Invalid thread ID")
 	}
 
-	switch serr := blaxelagent.StopRun(c.RequestCtx(), database.DB, thread.ID); {
-	case errors.Is(serr, blaxelagent.ErrNoActiveRun):
+	switch serr := agentruntime.StopRun(c.RequestCtx(), database.DB, thread.ID); {
+	case errors.Is(serr, agentruntime.ErrNoActiveRun):
 		return c.Status(fiber.StatusConflict).SendString("Nothing to stop yet. Try again.")
-	case errors.Is(serr, blaxelagent.ErrSessionNotRunning):
+	case errors.Is(serr, agentruntime.ErrSessionNotRunning):
 		return c.Status(fiber.StatusConflict).SendString("Agent container is not running")
 	case serr != nil:
 		log.Printf("openhands stop: thread %s: %v", thread.ID, serr)
@@ -1964,7 +1964,7 @@ func StreamOpenHandsMessages(c fiber.Ctx) error {
 		// are also picked up via a periodic catch-up tick — defends
 		// against publish failures or events that arrived during the
 		// brief window between replay and subscribe.
-		sub, serr := blaxelagent.SubscribeEvents(ctx, threadID)
+		sub, serr := agentruntime.SubscribeEvents(ctx, threadID)
 		if serr != nil {
 			logf("openhands sse: subscribe: %v", serr)
 			return
@@ -2058,7 +2058,7 @@ func StreamOpenHandsMessages(c fiber.Ctx) error {
 }
 
 // logf gates a debug log on RUN_ENV == "DEV" to keep the SSE handler
-// quiet in production. Mirrors pkg/blaxelagent.logf.
+// quiet in production. Mirrors pkg/agentruntime.logf.
 func logf(format string, args ...any) {
 	if os.Getenv("RUN_ENV") == "DEV" {
 		log.Printf(format, args...)
@@ -2204,7 +2204,7 @@ func loadOwnedThread(c fiber.Ctx) (*model.AgentConvoThread, *model.AgentConfig, 
 
 // RunOpencodeUpdate queues an opencode update across every agent sandbox.
 func RunOpencodeUpdate(c fiber.Ctx) error {
-	if _, err := blaxelagent.PushOpencodeUpdateJob(); err != nil {
+	if _, err := agentruntime.PushOpencodeUpdateJob(); err != nil {
 		return c.Status(500).SendString("failed to push opencode update job: " + err.Error())
 	}
 
@@ -2213,7 +2213,7 @@ func RunOpencodeUpdate(c fiber.Ctx) error {
 
 // RunSoftwareUpdate queues a system and language package upgrade across every agent sandbox.
 func RunSoftwareUpdate(c fiber.Ctx) error {
-	if _, err := blaxelagent.PushSoftwareUpdateJob(); err != nil {
+	if _, err := agentruntime.PushSoftwareUpdateJob(); err != nil {
 		return c.Status(500).SendString("failed to push software update job: " + err.Error())
 	}
 
@@ -2222,7 +2222,7 @@ func RunSoftwareUpdate(c fiber.Ctx) error {
 
 // RunSandboxTmpClean queues a /tmp cleanup across every agent sandbox.
 func RunSandboxTmpClean(c fiber.Ctx) error {
-	blaxelagent.PushTmpCleanJob()
+	agentruntime.PushTmpCleanJob()
 
 	return c.SendStatus(200)
 }

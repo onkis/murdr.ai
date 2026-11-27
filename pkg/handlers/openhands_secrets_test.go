@@ -149,7 +149,7 @@ func TestOpenHandsAgentSecrets(t *testing.T) {
 			assert.NotContains(t, body, "GITHUB_TOKEN", url)
 			assert.NotContains(t, body, "value_enc", url)
 		}
-		// GET /agents/:id refreshes the status from Blaxel, where this test
+		// GET /agents/:id refreshes the status from the sandbox engine, where this test
 		// sandbox does not exist. Restore it for the later subtests.
 		require.NoError(t, database.DB.Model(&agent).
 			UpdateColumn("status", model.OH_AGENT_STATUS_RUNNING).Error)

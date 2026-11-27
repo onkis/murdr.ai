@@ -101,7 +101,7 @@ const { $confirm } = window
 
 // memoryNameError returns a human-readable problem with a proposed memory
 // name, or null if it looks valid. Client-side pre-check only — the server
-// (blaxelagent.ValidateMemoryName) is the authority; its 400 body is
+// (agentruntime.ValidateMemoryName) is the authority; its 400 body is
 // surfaced verbatim if something slips through. Exported for unit tests.
 export function memoryNameError (name) {
 	if (!name || !name.trim()) { return "Name is required" }

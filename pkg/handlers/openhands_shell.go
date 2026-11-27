@@ -5,7 +5,7 @@ import (
 	"log"
 	"strings"
 
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -14,7 +14,7 @@ type runOpenHandsShellCommandRequest struct {
 	Command string `json:"command"`
 }
 
-// RunOpenHandsAgentShellCommand runs one shell command in the agent's Blaxel
+// RunOpenHandsAgentShellCommand runs one shell command in the agent's
 // sandbox and returns stdout, stderr, and the exit code once it finishes.
 // Runs are not stored, and the command and output are not logged.
 // Returns 409 if the agent is not running and 504 if the command times out.
@@ -34,10 +34,10 @@ func RunOpenHandsAgentShellCommand(c fiber.Ctx) error {
 		return c.Status(fiber.StatusConflict).SendString("Agent is not running")
 	}
 
-	result, err := blaxelagent.RunShellCommand(c.RequestCtx(), cfg.Settings.SandboxName, req.Command)
+	result, err := agentruntime.RunShellCommand(c.RequestCtx(), cfg.Settings.SandboxName, req.Command)
 	if err != nil {
-		if errors.Is(err, blaxelagent.ErrShellCommandTimedOut) {
-			return c.Status(fiber.StatusGatewayTimeout).SendString("Command timed out after " + blaxelagent.ShellCommandTimeout.String())
+		if errors.Is(err, agentruntime.ErrShellCommandTimedOut) {
+			return c.Status(fiber.StatusGatewayTimeout).SendString("Command timed out after " + agentruntime.ShellCommandTimeout.String())
 		}
 		log.Printf("openhands RunShellCommand: agent=%s failed: %v", cfg.ID, err)
 		return c.Status(fiber.StatusInternalServerError).SendString(err.Error())

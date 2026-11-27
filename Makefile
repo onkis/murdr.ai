@@ -111,9 +111,9 @@ run-service: partial-clean
 
 .PHONY: test
 test:
-	go test -p 1 -cover ./pkg/ai ./pkg/util ./pkg/model ./pkg/handlers ./pkg/queue ./pkg/llmproxy/... ./cmd/llmproxy ./pkg/blaxelagent ./pkg/oidcauth ./pkg/setup ./pkg/middleware ./pkg/router ./pkg/agentscheduler ./pkg/creditusage ./pkg/cronjobs ./cmd/service
+	go test -p 1 -cover ./pkg/ai ./pkg/util ./pkg/model ./pkg/handlers ./pkg/queue ./pkg/llmproxy/... ./cmd/llmproxy ./pkg/agentruntime ./pkg/sandboxd ./pkg/oidcauth ./pkg/setup ./pkg/middleware ./pkg/router ./pkg/agentscheduler ./pkg/creditusage ./pkg/cronjobs ./cmd/service
 
-# Runs the whole pkg/blaxelagent suite with the integration tag: real sandboxes
+# Runs the whole pkg/agentruntime suite with the integration tag: real sandboxes
 # on the sandbox engine plus the package's unit tests. Needs `make sandbox-host`
 # and `make build-agent-image` first, and AGENT_IMAGE in .env. The tests run on
 # this machine and reach each sandbox through a port published on the engine's
@@ -125,7 +125,7 @@ LOG_LEVEL ?= info
 SANDBOX_RUNTIME ?= runsc
 .PHONY: test-sandbox-integration
 test-sandbox-integration: sandbox-host-up
-	$(ENGINE)SANDBOX_RUNTIME=$(SANDBOX_RUNTIME) SANDBOX_INTEGRATION_LOG_LEVEL=$(LOG_LEVEL) go test -tags=sandbox_integration ./pkg/blaxelagent -count=1 -v -timeout=15m
+	$(ENGINE)SANDBOX_RUNTIME=$(SANDBOX_RUNTIME) SANDBOX_INTEGRATION_LOG_LEVEL=$(LOG_LEVEL) go test -tags=sandbox_integration ./pkg/agentruntime -count=1 -v -timeout=15m
 
 .PHONY: update-go
 update-go:
@@ -228,7 +228,7 @@ dotenv = $(or $($(1)),$(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1 
 # Publish the opencode binary so a running server can reach it: the server has no
 # build artifact on disk, and infra/dist/ never enters git, so S3 is the transport.
 # $(OPENCODE_S3_KEY) must stay in sync with opencodeS3KeyPrefix in
-# pkg/blaxelagent/opencode_update_all.go, which reads the object through $S3_BUCKET.
+# pkg/agentruntime/opencode_update_all.go, which reads the object through $S3_BUCKET.
 # Run this after build-agent-image, then POST /api/admin/update-opencode.
 OPENCODE_S3_KEY  = bin/opencode-linux-$(OPENCODE_ARCH)
 PUSH_S3_BUCKET   = $(call dotenv,S3_BUCKET)
@@ -272,6 +272,7 @@ build-agent-image: require-agent-image sandbox-host-up build-opencode
 	$(ENGINE)docker build \
 		-f infra/agent-base.Dockerfile \
 		--build-arg OPENCODE_VERSION=$(OPENCODE_VERSION) \
+		--build-arg SANDBOXD_VERSION=$(GIT_SHA) \
 		-t $(PUSH_AGENT_IMAGE) \
 		.
 
@@ -313,6 +314,7 @@ push-agent-image-multiarch: require-agent-image
 		--platform $(MULTIARCH_PLATFORMS) \
 		-f infra/agent-base.Dockerfile \
 		--build-arg OPENCODE_VERSION=$(OPENCODE_VERSION) \
+		--build-arg SANDBOXD_VERSION=$(GIT_SHA) \
 		-t $(PUSH_AGENT_IMAGE) \
 		$(MULTIARCH_OUTPUT) \
 		.

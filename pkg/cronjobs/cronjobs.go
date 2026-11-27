@@ -3,8 +3,8 @@ package cronjobs
 import (
 	"context"
 	"log"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/agentscheduler"
-	"tiga-bot/pkg/blaxelagent"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/queue"
@@ -27,16 +27,16 @@ func TimeBasedJobProducer() {
 	// Register which functions to run and when with c.AddFunc()
 	// ⏰ - Sandbox Pool Digest Sync
 	sandboxPoolDigestSyncTime := "0 * * * *" // hourly
-	_, spdErr := c.AddFunc(sandboxPoolDigestSyncTime, blaxelagent.PushPoolDigestSyncJob)
+	_, spdErr := c.AddFunc(sandboxPoolDigestSyncTime, agentruntime.PushPoolDigestSyncJob)
 	if spdErr != nil {
-		log.Println("Timer Job Failed - problem adding blaxelagent.PushPoolDigestSyncJob to cron scheduler")
+		log.Println("Timer Job Failed - problem adding agentruntime.PushPoolDigestSyncJob to cron scheduler")
 	}
 
 	// ⏰ - Sandbox /tmp Clean
 	sandboxTmpCleanTime := "0 2 * * *" // every day at 2am
-	_, stcErr := c.AddFunc(sandboxTmpCleanTime, blaxelagent.PushTmpCleanJob)
+	_, stcErr := c.AddFunc(sandboxTmpCleanTime, agentruntime.PushTmpCleanJob)
 	if stcErr != nil {
-		log.Println("Timer Job Failed - problem adding blaxelagent.PushTmpCleanJob to cron scheduler")
+		log.Println("Timer Job Failed - problem adding agentruntime.PushTmpCleanJob to cron scheduler")
 	}
 
 	// ⏰ - Clean Up Old Jobs
@@ -55,7 +55,7 @@ func IntervalBasedJobProducer() context.CancelFunc {
 	ctx, cancel := context.WithCancel(context.Background())
 	go agentscheduler.PushDueScheduledTaskRuns(ctx)
 	go agentscheduler.ReconcileRunningRunsInterval(ctx)
-	go blaxelagent.DelegationTimeoutLoop(ctx)
+	go agentruntime.DelegationTimeoutLoop(ctx)
 	go reconcileAPIUseAccountingInterval(ctx)
 	return cancel
 }

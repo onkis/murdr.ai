@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/blaxelagent"
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/handlers"
 	"tiga-bot/pkg/middleware"
@@ -85,7 +85,7 @@ func newOpenHandsScopedTestApp(userID, orgID uuid.UUID, isAgentAdmin bool) *fibe
 // subagentStates returns the enabled state of each subagent from a list response.
 func subagentStates(t *testing.T, body io.Reader) map[string]bool {
 	t.Helper()
-	var listed []blaxelagent.SubagentView
+	var listed []agentruntime.SubagentView
 	require.NoError(t, json.NewDecoder(body).Decode(&listed))
 	out := map[string]bool{}
 	for _, view := range listed {
@@ -267,8 +267,8 @@ func TestOpenHandsAgentSubagents(t *testing.T) {
 // JSON-returning handler, and asserts the secret is blanked in the response
 // while non-secret fields round-trip and the underlying DB row is unchanged.
 //
-// Create provisions a sandbox via blaxelagent.ProvisionSandbox, which is a
-// no-op without Blaxel env, so it funnels through the same redactAgent helper
+// Create provisions a sandbox via agentruntime.ProvisionSandbox, which is a
+// no-op without a sandbox engine, so it funnels through the same redactAgent helper
 // as the covered handlers.
 func TestOpenHandsAgentResponses_RedactAPIKey(t *testing.T) {
 	setup, err := testhelper.SetupOrgAndUsersForTesting()
@@ -354,7 +354,7 @@ func TestOpenHandsAgentResponses_RedactAPIKey(t *testing.T) {
 	})
 
 	// 4. Create — exercises the redaction wiring on the create path. The
-	// request must omit APIKey so blaxelagent.ValidateProviderKey is skipped
+	// request must omit APIKey so agentruntime.ValidateProviderKey is skipped
 	// (no network in tests); the response should still come back redacted.
 	t.Run("CreateOpenHandsAgent", func(t *testing.T) {
 		body, err := json.Marshal(handlers.CreateOpenHandsAgentRequest{
