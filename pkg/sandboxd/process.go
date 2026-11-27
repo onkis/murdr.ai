@@ -134,8 +134,9 @@ func (p *process) write(own *os.File, line []byte) {
 	p.notifyLocked()
 }
 
-// kill sends SIGKILL to the process group. It does nothing once the process
-// has finished, so a late call can never reach a process that reused the PID.
+// kill sends SIGKILL to the process group and to every descendant that left
+// the group. It does nothing once the process has finished, so a late call can
+// never reach a process that reused the PID.
 func (p *process) kill(by string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -145,8 +146,17 @@ func (p *process) kill(by string) {
 	if p.killedBy == "" {
 		p.killedBy = by
 	}
+	// Find the descendants first: once their parent is dead they are
+	// reparented and no longer traceable to this process.
+	strays := descendants(p.info.PID)
 	// The child leads its own group (Setpgid), so the group ID is its PID.
 	_ = syscall.Kill(-p.info.PID, syscall.SIGKILL)
+	for _, pid := range strays {
+		// A stray may lead a group of its own; signal that group and the
+		// process itself. Both fail harmlessly for one the first kill reached.
+		_ = syscall.Kill(-pid, syscall.SIGKILL)
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+	}
 }
 
 // dispose releases everything the process holds. Its output is gone afterwards.

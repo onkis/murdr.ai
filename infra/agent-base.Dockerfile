@@ -158,6 +158,51 @@ RUN curl -fsSL "https://github.com/kdcokenny/opencode-background-agents/archive/
 
 RUN curl -fsSL https://install.openhands.dev/install.sh | sh
 
+# pi (https://pi.dev, MIT): the second agent harness, beside opencode. An agent
+# whose runner is "pi" runs `pi --mode json` (pkg/agentruntime/pirun.go), which
+# streams the answer as it is written. It is a plain npm package, so nothing
+# is built here. --ignore-scripts: the package needs no install script, and none
+# should run as root in the image.
+#
+# PI_VERSION must equal PiVersion in pkg/agentruntime/pirun.go; a Go test
+# compares the two. The software-update job installs the same version in
+# sandboxes that already exist.
+#
+# The server writes models.json, AGENTS.md and the tool extensions under
+# /root/.pi/agent before each run; the directories exist from the start so a
+# write never depends on the daemon creating parents.
+ARG PI_VERSION=1.6.1
+RUN npm install -g --ignore-scripts --no-audit --no-fund "@earendil-works/pi-coding-agent@${PI_VERSION}" \
+    && npm cache clean --force \
+    && mkdir -p /root/.pi/agent/extensions \
+    && v=$(pi --version) \
+    && echo "pi --version: $v" \
+    && case "$v" in *"$PI_VERSION"*) ;; *) echo "FATAL: pi reports '$v' but PI_VERSION=$PI_VERSION"; exit 1;; esac
+
+# Browser: headless Chromium driven by the Playwright CLI (`playwright-cli open
+# <url>`, `snapshot`, `click`, `screenshot` ...). The agent learns the commands
+# from the skill the package ships, which is copied to the directory both
+# harnesses load skills from. The Chromium build and its system libraries come
+# from the playwright version inside the CLI package, so the two always match.
+# --no-shell leaves out the separate headless-shell build (about 280 MB): with
+# the "chromium" channel in the config, headless mode runs in the full browser.
+# This adds about 800 MB.
+#
+# The config makes the CLI use that Chromium (its default is the "chrome"
+# channel, which is not installed) and turns off Chromium's own sandbox, which
+# cannot start inside gVisor; gVisor is the sandbox here. ~/.playwright is the
+# CLI's global config location, so it applies in every working directory.
+ARG PLAYWRIGHT_CLI_VERSION=0.1.25
+RUN npm install -g --no-audit --no-fund "@playwright/cli@${PLAYWRIGHT_CLI_VERSION}" \
+    && PW="$(npm root -g)/@playwright/cli" \
+    && apt-get update -qq \
+    && node "$PW/node_modules/playwright/cli.js" install --with-deps --no-shell chromium \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm cache clean --force \
+    && mkdir -p /root/.claude/skills \
+    && cp -a "$PW/skills/playwright-cli" /root/.claude/skills/playwright-cli
+COPY infra/playwright-cli.config.json /root/.playwright/cli.config.json
+
 
 # Workspace directory for runner processes. The sandboxWorkDir constant in
 # pkg/agentruntime must match this path.
@@ -171,9 +216,10 @@ COPY infra/agent-tools.md /home/workspace/AGENTS.md
 COPY infra/agent-tools.md /home/workspace/CLAUDE.md
 
 # Claude Code and OpenCode (>= v1.0.190) both discover personal skills under
-# ~/.claude/skills. Plugins (pkg/agentruntime installGenericPluginCmd) and
-# AgentContext skills (writeAgentContextSkillToSandbox) are written there, so
-# the directory exists from the start.
+# ~/.claude/skills, and the pi command names the directory with --skill.
+# Plugins (pkg/agentruntime installGenericPluginCmd) and AgentContext skills
+# (writeAgentContextSkillToSandbox) are written there, so the directory exists
+# from the start.
 RUN mkdir -p /root/.claude/skills
 
 # sandboxd (built in the first stage) listens on :8080; the server reaches it

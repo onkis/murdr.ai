@@ -64,6 +64,7 @@ func CreateOpenHandsAgent(c fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).SendString("name is required")
 	}
 
+	req.Settings.Runner = agentruntime.NormalizeRunner(req.Settings.Runner)
 	if req.Settings.APIKey != "" {
 		if err := agentruntime.ValidateProviderKey(c.RequestCtx(), req.Settings); err != nil {
 			return c.Status(fiber.StatusBadRequest).SendString(err.Error())
@@ -548,7 +549,13 @@ func UpdateOpenHandsAgent(c fiber.Ctx) error {
 		prevKey := cfg.Settings.APIKey
 		prevSubagents := cfg.Settings.Subagents
 		prevSecrets := cfg.Settings.Secrets
+		prevRunner := cfg.Settings.Runner
 		cfg.Settings = *req.Settings
+		// A client that does not send a runner is not choosing one.
+		if cfg.Settings.Runner == "" {
+			cfg.Settings.Runner = prevRunner
+		}
+		cfg.Settings.Runner = agentruntime.NormalizeRunner(cfg.Settings.Runner)
 		cfg.Settings.SandboxName = prevSandbox
 		// Subagent choices are writable only through the dedicated endpoint, so
 		// a general settings save cannot drop them.
@@ -1570,7 +1577,7 @@ func SubmitOpenHandsMessage(c fiber.Ctx) error {
 		}
 	}
 
-	// Save the message as RUNNING; RunOpencodeMessage flips it to
+	// Save the message as RUNNING; RunAgentMessage flips it to
 	// COMPLETED/ERRORED once the agent's turn ends.
 	now := time.Now()
 	msg := model.AgentMessageLog{
@@ -1625,7 +1632,7 @@ func SubmitOpenHandsMessage(c fiber.Ctx) error {
 	// away. Uses context.Background() since Fiber recycles the request's
 	// own context as soon as this handler returns.
 	go func(agentID, threadID, msgID uuid.UUID, prompt string) {
-		if rerr := agentruntime.RunOpencodeMessage(context.Background(), database.DB, agentID, threadID, msgID, prompt); rerr != nil {
+		if rerr := agentruntime.RunAgentMessage(context.Background(), database.DB, agentID, threadID, msgID, prompt); rerr != nil {
 			log.Printf("openhands run %s: %v", agentID, rerr)
 		}
 	}(cfg.ID, thread.ID, msg.ID, prompt)
@@ -2020,6 +2027,18 @@ func StreamOpenHandsMessages(c fiber.Ctx) error {
 			case payload, ok := <-msgCh:
 				if !ok {
 					return
+				}
+				if agentruntime.IsDeltaPayload(payload) {
+					// Streamed assistant text. It has no id line, so it does not
+					// move the client's Last-Event-ID: a delta is never replayed,
+					// and the row that follows carries the whole text.
+					if _, werr := fmt.Fprintf(w, "event: delta\ndata: %s\n\n", payload); werr != nil {
+						return
+					}
+					if ferr := w.Flush(); ferr != nil {
+						return
+					}
+					continue
 				}
 				id, perr := uuid.Parse(payload)
 				if perr != nil {

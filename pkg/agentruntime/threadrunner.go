@@ -84,8 +84,8 @@ func init() {
 	ThreadRunnerKicker = KickThreadRunner
 }
 
-// runOpencode is RunOpencodeMessage behind a seam for tests.
-var runOpencode = RunOpencodeMessage
+// runAgent is RunAgentMessage behind a seam for tests.
+var runAgent = RunAgentMessage
 
 // promptMeta is the part of a user_prompt's source_metadata the runner reads.
 type promptMeta struct {
@@ -129,7 +129,7 @@ func runPlainPendingPrompt(ctx context.Context, db *gorm.DB, row model.AgentMess
 		failPendingPrompt(ctx, db, row, "This agent isn't running, so the queued message could not run.")
 		return
 	}
-	if err := runOpencode(ctx, db, cfg.ID, row.AgentConvoThreadId, row.ID, row.Content); err != nil {
+	if err := runAgent(ctx, db, cfg.ID, row.AgentConvoThreadId, row.ID, row.Content); err != nil {
 		log.Printf("thread runner: run message %s: %v", row.ID, err)
 	}
 }

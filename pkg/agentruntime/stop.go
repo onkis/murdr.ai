@@ -27,7 +27,7 @@ var ErrNoActiveRun = errors.New("no active run to stop")
 // the agent for a new run -- has to test for this error first.
 var ErrRunProcessUnknown = fmt.Errorf("%w: run process name was never stored", ErrNoActiveRun)
 
-// ErrRunLaunchPending means RunOpencodeMessage has published the process name
+// ErrRunLaunchPending means RunAgentMessage has published the process name
 // but Process.New has not returned yet. A missing process is not confirmation
 // that the run is stopped in this state: the in-flight launch can still create
 // it after the check.

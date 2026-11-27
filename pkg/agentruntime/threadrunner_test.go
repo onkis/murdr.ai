@@ -44,12 +44,12 @@ type runCall struct {
 func stubRunOpencode(t *testing.T) *[]runCall {
 	t.Helper()
 	calls := &[]runCall{}
-	original := runOpencode
-	runOpencode = func(_ context.Context, _ *gorm.DB, agentID, threadID, parentID uuid.UUID, prompt string, _ ...RunOption) error {
+	original := runAgent
+	runAgent = func(_ context.Context, _ *gorm.DB, agentID, threadID, parentID uuid.UUID, prompt string, _ ...RunOption) error {
 		*calls = append(*calls, runCall{agentID, threadID, parentID, prompt})
 		return nil
 	}
-	t.Cleanup(func() { runOpencode = original })
+	t.Cleanup(func() { runAgent = original })
 	return calls
 }
 
@@ -269,7 +269,7 @@ func TestRecoverOpencodeMessage_MissingConfigErrors(t *testing.T) {
 	var parent model.AgentMessageLog
 	require.NoError(t, database.DB.Where("id = ?", stuck).First(&parent).Error)
 
-	err := recoverOpencodeMessage(t.Context(), database.DB, parent)
+	err := recoverAgentMessage(t.Context(), database.DB, parent)
 	require.Error(t, err, "missing agent config must surface as an error")
 
 	var got model.AgentMessageLog

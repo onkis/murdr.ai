@@ -112,7 +112,7 @@ type AgentMessageLog struct {
 	SourceMetadata datatypes.JSON `gorm:"type:jsonb;default:'{}';not null" json:"source_metadata"`
 
 	// RunnerProcName is the sandbox process name this run executes
-	// under ("scratch-opencode-<uuid8>"). Set on the parent user_prompt row
+	// under ("scratch-<runner>-<uuid8>"). Set on the parent user_prompt row
 	// immediately before Process.New while the launch advisory lock is held,
 	// so a restarted server can find the still-running (or finished) process
 	// and reattach instead of discarding the run (see RecoverStuckRuns). Empty

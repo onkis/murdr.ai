@@ -28,6 +28,22 @@
 				:value="opt.value"
 			) {{ opt.label }}
 
+	.flex.flex-col.gap-y-1
+		label.text-sm.font-medium.text-gray-700(for="runner") Agent harness
+		select.w-full.rounded-lg.border.border-gray-300.py-2.px-4.text-gray-800(
+			id="runner"
+			v-model="form.runner"
+		)
+			option(
+				v-for="r in runners"
+				:key="r.value"
+				:value="r.value"
+			) {{ r.label }} — {{ r.hint }}
+		.text-xs.font-light.text-gray-500(
+			v-if="mode === 'edit' && form.runner !== initialRunner"
+		)
+			| New conversations use the new harness. A conversation that already started keeps its harness.
+
 	template(v-if="form.modelProvider === 'api_key'")
 		FormInput(
 			name="apiKey"
@@ -47,10 +63,7 @@
 
 <script>
 import FormInput from "../components/FormInput.vue"
-import { OPENCODE_MODELS, DEFAULT_MODEL_BY_RUNNER } from "./models.js"
-
-// Agents are opencode-only; the runner is fixed.
-const RUNNER = "opencode"
+import { AGENT_RUNNERS, MODELS_BY_RUNNER, DEFAULT_MODEL_BY_RUNNER, runnerOf } from "./models.js"
 
 export default {
 	components: { FormInput },
@@ -69,27 +82,32 @@ export default {
 		const init = this.initial || {}
 		const apiKey = init.apiKey || ""
 		const baseUrl = init.baseUrl || ""
-		// Keep the existing model only if it's a valid opencode model;
-		// otherwise fall back to the opencode default.
-		const model = OPENCODE_MODELS.find(m => m.value === init.model)
+		// Keep the existing model only if it's a known model;
+		// otherwise fall back to the default.
+		// A new agent starts on the default runner; an edited one on its own.
+		const runner = runnerOf(init)
+		const model = MODELS_BY_RUNNER[runner].find(m => m.value === init.model)
 			? init.model
-			: DEFAULT_MODEL_BY_RUNNER[RUNNER]
+			: DEFAULT_MODEL_BY_RUNNER[runner]
 		return {
 			form: {
 				name: init.name || "",
 				model,
+				runner,
 				modelProvider: init.modelProvider || "tiga",
 				// Edit modal never receives the existing key — see EditAgentModal
 				// for why. Create modal starts blank.
 				apiKey,
 				baseUrl
 			},
+			runners: AGENT_RUNNERS,
+			initialRunner: runner,
 			apiKeyTouched: false
 		}
 	},
 	computed: {
 		availableModels () {
-			return OPENCODE_MODELS
+			return MODELS_BY_RUNNER[this.form.runner]
 		},
 		apiKeyPlaceholder () {
 			return this.mode === "edit" ? "Leave blank to keep existing key" : "sk-..."
@@ -101,7 +119,7 @@ export default {
 		getPayload () {
 			const provider = this.form.modelProvider
 			const settings = {
-				runner: RUNNER,
+				runner: this.form.runner,
 				model: this.form.model
 			}
 			if (provider === "api_key") {

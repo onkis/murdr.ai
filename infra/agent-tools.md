@@ -20,5 +20,11 @@ Preinstalled libs: pandas, openpyxl, requests, lxml, beautifulsoup4,
 python-dateutil, python-dotenv, phonenumbers, email-validator, tldextract,
 dnspython, pypdf, pdfplumber. Use `uv pip install <pkg>` for fast extra installs.
 
+## Web browser
+`playwright-cli` drives a headless Chromium for pages that need JavaScript, a
+login, or a screenshot: `playwright-cli open <url>`, then `snapshot`, `click`,
+`fill`, `screenshot`, `close`. Use the playwright-cli skill for the full command
+list. For a plain page or an API, `curl` is faster.
+
 ## Node.js
 `node` + `npm` (LTS) available for JS tooling / `npx`.

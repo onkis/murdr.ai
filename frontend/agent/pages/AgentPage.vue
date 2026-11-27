@@ -780,7 +780,11 @@ export function groupMessagesIntoTurns (messages = []) {
 // turn. Delegated tool rows remain in the turn, so they can drive the live
 // status and completed activity disclosure. The synthetic item keeps a stable
 // id as the underlying SSE rows arrive, so Vue updates it in place.
-export function buildConversationItems (messages = []) {
+//
+// liveText maps a running turn's id to assistant text that is still streaming
+// (see _ingestDelta). It renders as an ordinary assistant bubble at the end of
+// the turn until the stored row arrives and replaces it.
+export function buildConversationItems (messages = [], liveText = {}) {
 	const items = []
 	for (const turn of groupMessagesIntoTurns(messages)) {
 		const outcomeRows = []
@@ -790,6 +794,14 @@ export function buildConversationItems (messages = []) {
 			} else if (!INTERNAL_ACTIVITY_KINDS.has(row.kind) && !isSubagentAssistantText(row)) {
 				items.push(row)
 			}
+		}
+		if (turn.prompt && turn.isRunning && liveText[turn.id]) {
+			items.push({
+				id: `live-text-${turn.id}`,
+				kind: "assistant_text",
+				content: liveText[turn.id],
+				_live: true
+			})
 		}
 		if (turn.prompt && (turn.isRunning || turn.activityRows.length)) {
 			items.push({
@@ -803,6 +815,17 @@ export function buildConversationItems (messages = []) {
 		items.push(...outcomeRows)
 	}
 	return items
+}
+
+// applyLiveDelta folds one streamed text delta (an SSE "delta" event) into the
+// live text of its turn. state is { text, seq } for that turn, or undefined.
+// Deltas of a run are numbered from 1; a gap with no text yet means this
+// client joined mid-answer, so the text starts with an ellipsis instead of
+// pretending to be the beginning.
+export function applyLiveDelta (state, delta) {
+	let text = state?.text || ""
+	if (!text && delta.seq !== (state?.seq || 0) + 1) { text = "…" }
+	return { text: text + (delta.text || ""), seq: delta.seq }
 }
 
 export function activityLabelForTurn (turn) {
@@ -1202,6 +1225,10 @@ export default {
 			attachmentCount: 0,
 			messagesPoll: null,
 			messagesEventSource: null,
+			// Assistant text that is streaming for a running turn, keyed by the
+			// turn's user_prompt id: { [id]: { text, seq } }. Never persisted;
+			// the stored assistant_text row replaces it.
+			liveTurnText: {},
 			// History is paged by turns from the bottom up: the newest page loads
 			// with the thread, older pages as the user scrolls to the top.
 			hasOlderMessages: false,
@@ -1258,7 +1285,9 @@ export default {
 			return !this.selectedThreadId
 		},
 		conversationItems () {
-			return buildConversationItems(this.messages)
+			const liveText = {}
+			for (const id in this.liveTurnText) { liveText[id] = this.liveTurnText[id].text }
+			return buildConversationItems(this.messages, liveText)
 		},
 		activeTurnId () {
 			for (let i = this.messages.length - 1; i >= 0; i--) {
@@ -1908,6 +1937,7 @@ export default {
 			}
 			this.messages = []
 			this.messagesById = {}
+			this.liveTurnText = {}
 			this.hasOlderMessages = false
 			this.loadingOlderMessages = false
 			this._resetActivityPresentation()
@@ -2031,6 +2061,7 @@ export default {
 			this.selectedThreadId = null
 			this.messages = []
 			this.messagesById = {}
+			this.liveTurnText = {}
 			this.hasOlderMessages = false
 			this.loadingOlderMessages = false
 			this.input = ""
@@ -2197,6 +2228,7 @@ export default {
 			this.selectedThreadId = threadId
 			this.messages = []
 			this.messagesById = {}
+			this.liveTurnText = {}
 			this.hasOlderMessages = false
 			this.loadingOlderMessages = false
 			if (!threadId) { return }
@@ -2299,6 +2331,13 @@ export default {
 				if (!row?.id) { return }
 				this._ingestMessageRow(row)
 			}
+			// Streamed assistant text for a running turn (pi runner). The event
+			// has no id, so a reconnect never replays one.
+			es.addEventListener("delta", (event) => {
+				let delta
+				try { delta = JSON.parse(event.data) } catch (e) { return }
+				if (delta?.parent_user_message_id) { this._ingestDelta(delta) }
+			})
 			es.onerror = () => {
 				// Browser will auto-retry. No-op; polling catches anything missed.
 			}
@@ -2322,12 +2361,42 @@ export default {
 				this._scrollMessagesToBottom()
 			}
 		},
+		// _ingestDelta appends streamed text to its turn's live bubble. Text for
+		// a turn this client has not loaded is dropped: its row will arrive.
+		async _ingestDelta (delta) {
+			const id = delta.parent_user_message_id
+			if (!this.messagesById[id]) { return }
+			const stick = this._isNearBottom()
+			this.liveTurnText[id] = applyLiveDelta(this.liveTurnText[id], delta)
+			if (stick) {
+				await nextTick()
+				this._scrollMessagesToBottom()
+			}
+		},
+		// _settleLiveText drops a turn's live text once the stored row that
+		// carries the same text arrives, or the turn ends. The sequence number
+		// stays, so the next text block of the run is not mistaken for a
+		// mid-answer join.
+		_settleLiveText (m) {
+			const isText = m.kind === "assistant_text" || m.kind === "error"
+			const turnId = isText ? m.parent_user_message_id : m.id
+			const live = this.liveTurnText[turnId]
+			if (!live) { return }
+			if (isText) {
+				live.text = ""
+			} else if (m.kind === "user_prompt" && !RUNNING_MESSAGE_STATUSES.has(m.status)) {
+				delete this.liveTurnText[turnId]
+			}
+		},
 		// _mergeMessageRows adds unseen rows and updates known ones in place.
 		// Returns whether any row was new.
 		_mergeMessageRows (rows) {
 			let appended = false
 			for (const m of rows) {
 				const prev = this.messagesById[m.id]
+				// Only a row seen for the first time settles live text: a poll
+				// re-delivers older text rows while the next block is streaming.
+				if (!prev || m.kind === "user_prompt") { this._settleLiveText(m) }
 				if (!prev) {
 					this.messages.push(m)
 					this.messagesById[m.id] = m

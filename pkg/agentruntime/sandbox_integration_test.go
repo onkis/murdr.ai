@@ -255,6 +255,36 @@ func TestSandboxIntegration_RuntimeNetworkAndRestart(t *testing.T) {
 		t.Fatalf("opencode --version failed in the sandbox: exit=%d output=%q", code, out)
 	}
 
+	// pi is the second harness; the image must carry the version this server
+	// expects, on PATH, because the run command calls it by name.
+	if code, out := runInSandbox(t, ctx, client, a, "pi --version"); code != 0 || !strings.Contains(out, PiVersion) {
+		t.Fatalf("pi --version in the sandbox: exit=%d output=%q, want version %s", code, out, PiVersion)
+	}
+
+	// The browser: headless Chromium must start under gVisor and load a page
+	// with the image's global Playwright CLI config, from any directory.
+	browse := "cd /tmp && playwright-cli open https://example.com && playwright-cli close"
+	if code, out := runInSandbox(t, ctx, client, a, browse); code != 0 || !strings.Contains(out, "Page URL: https://example.com") {
+		t.Fatalf("playwright-cli could not open a page in the sandbox: exit=%d output=%q", code, out)
+	}
+
+	// A stop must reach a child that left the command's process group, as each
+	// shell command of pi does; sandboxd finds it through the process tree.
+	if err := client.ExecProcess(ctx, a, "itest-stray", "setsid sleep 4321 & wait", nil, 0, ""); err != nil {
+		t.Fatalf("start stray process: %v", err)
+	}
+	// The bracket keeps pgrep from matching the shell that runs this check,
+	// whose own command line holds the pattern.
+	if code, out := runInSandbox(t, ctx, client, a, "sleep 1; pgrep -f '[s]leep 4321'"); code != 0 {
+		t.Fatalf("the stray child is not running before the kill: output=%q", out)
+	}
+	if err := client.KillProcess(ctx, a, "itest-stray"); err != nil {
+		t.Fatalf("kill stray process: %v", err)
+	}
+	if code, out := runInSandbox(t, ctx, client, a, "sleep 1; pgrep -f '[s]leep 4321'"); code == 0 {
+		t.Fatalf("a child in its own session survived the kill: pids=%q", strings.TrimSpace(out))
+	}
+
 	// Isolation: A must not reach B's sandboxd, which has no authentication.
 	eng, ok := client.eng.(*dockerclient.Client)
 	if !ok {

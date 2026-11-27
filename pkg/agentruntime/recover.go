@@ -18,7 +18,7 @@ import (
 // A row without a saved proc name cannot complete. This occurs when the run stops before Process.New or for a legacy row.
 // The function sets these rows to ERRORED. A row with a proc name refers to a sandbox process that survives the restart.
 // KeepAlive keeps execution on the server, and tiga-bot only streams logs.
-// The function starts one goroutine for each process. Each goroutine reconnects, replays missed output, and completes the run through recoverOpencodeMessage.
+// The function starts one goroutine for each process. Each goroutine reconnects, replays missed output, and completes the run through recoverAgentMessage.
 // This function requires a single-instance deployment. No other server can process these rows at the same time.
 // Call this function once during service startup after the DB connects.
 func RecoverStuckRuns(db *gorm.DB) {
@@ -65,7 +65,7 @@ func RecoverStuckRuns(db *gorm.DB) {
 	for _, row := range orphans {
 		row := row
 		go func() {
-			if err := recoverOpencodeMessage(context.Background(), db, row); err != nil {
+			if err := recoverAgentMessage(context.Background(), db, row); err != nil {
 				log.Printf("recover run %s (proc %q): %v", row.ID, row.RunnerProcName, err)
 			}
 			// Process prompts that entered the queue while the server was unavailable. The claim guard blocked them until this row completed.
@@ -82,12 +82,12 @@ func RecoverStuckRuns(db *gorm.DB) {
 	KickPendingThreads(db)
 }
 
-// recoverOpencodeMessage reconnects one orphaned RUNNING user_prompt row to its active sandbox process.
-// It uses the RunOpencodeMessage flow after "config loaded", but does not prepare the environment or start a process.
+// recoverAgentMessage reconnects one orphaned RUNNING user_prompt row to its active sandbox process.
+// It uses the RunAgentMessage flow after "config loaded", but does not prepare the environment or start a process.
 // It skips N rows to prevent duplicates from before the failure.
 // The log replay starts at the beginning of the process output. parseOpencodeLine always produces the same result.
 // Thus, the first N parsed rows match the N rows in the DB.
-func recoverOpencodeMessage(ctx context.Context, db *gorm.DB, parent model.AgentMessageLog) (retErr error) {
+func recoverAgentMessage(ctx context.Context, db *gorm.DB, parent model.AgentMessageLog) (retErr error) {
 	threadID, parentID, procName := parent.AgentConvoThreadId, parent.ID, parent.RunnerProcName
 
 	runOK := false
@@ -137,7 +137,7 @@ func recoverOpencodeMessage(ctx context.Context, db *gorm.DB, parent model.Agent
 		log.Printf("recover run %s: load thread %s: %v", parentID, threadID, err)
 	}
 
-	run := &opencodeRun{db: db, cfg: &cfg, threadID: threadID,
+	run := &harnessRun{db: db, cfg: &cfg, h: harnessForProcess(procName), threadID: threadID,
 		parentID: parentID, procName: procName,
 		sessionID: thread.ExternalThreadId,
 		skip:      replaySkipper{remaining: int(already)}}

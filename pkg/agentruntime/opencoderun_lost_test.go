@@ -30,7 +30,7 @@ func TestFinalizeExit_ProcessLostAfterSandboxRestart(t *testing.T) {
 	parent := seedClaimedPrompt(t, cfg, thread, `{}`)
 	bx := newClientWithSandboxd(t, cfg.Settings.SandboxName)
 
-	run := &opencodeRun{db: database.DB, cfg: &cfg, threadID: thread, parentID: parent.ID, procName: "scratch-opencode-lost"}
+	run := &harnessRun{db: database.DB, cfg: &cfg, threadID: thread, parentID: parent.ID, procName: "scratch-opencode-lost"}
 	ok := run.finalizeExit(context.Background(), bx, nil)
 
 	assert.False(t, ok, "a lost process is a failed run even with a clean stream end")
@@ -47,7 +47,7 @@ func TestFinalizeExit_CompletedProcessIsSuccess(t *testing.T) {
 	require.NoError(t, bx.ExecProcess(context.Background(), cfg.Settings.SandboxName, "scratch-opencode-done", "exit 0", nil, 0, ""))
 	waitDone(t, bx, cfg.Settings.SandboxName, "scratch-opencode-done")
 
-	run := &opencodeRun{db: database.DB, cfg: &cfg, threadID: thread, parentID: parent.ID, procName: "scratch-opencode-done"}
+	run := &harnessRun{db: database.DB, cfg: &cfg, threadID: thread, parentID: parent.ID, procName: "scratch-opencode-done"}
 	ok := run.finalizeExit(context.Background(), bx, nil)
 
 	assert.True(t, ok)

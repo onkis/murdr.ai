@@ -13,6 +13,7 @@ infra/*
 # Re-include only the files the agent image COPYs (see infra/agent-base.Dockerfile).
 !infra/agent-base.entrypoint.sh
 !infra/agent-tools.md
+!infra/playwright-cli.config.json
 # The opencode binary from `make build-opencode`. Both lines are needed: `infra/*`
 # excludes the dist/ directory itself, and Docker never walks into an excluded
 # directory, so re-including the file alone would not be enough.

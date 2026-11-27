@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/sandboxd/api"
@@ -39,6 +40,41 @@ const (
 // Each attempt adds the session (-s) and prompt ($AGENT_PROMPT) arguments.
 const opencodeRunCmd = `/root/.opencode/bin/opencode ` +
 	`-m "$OPENCODE_MODEL" run --format json --auto`
+
+// opencodeHarness runs the opencode fork that the image carries.
+type opencodeHarness struct{}
+
+func (opencodeHarness) name() string { return RunnerOpencode }
+
+func (opencodeHarness) command(sessionID string) string {
+	return opencodeCommand(sessionID != "")
+}
+
+func (opencodeHarness) env(modelName, _, sessionID string) map[string]string {
+	env := map[string]string{
+		"OPENCODE_MODEL":  modelName,
+		"OPENCODE_CONFIG": opencodeConfigPath,
+	}
+	if sessionID != "" {
+		env["OPENCODE_SESSION"] = sessionID
+	}
+	return env
+}
+
+// parseLine keeps a line that is not JSON as an assistant_text row (see
+// parseOpencodeLine), so opencode never reports a diagnostic line.
+func (opencodeHarness) parseLine(line string, hasSession bool) lineEvents {
+	if hasSession && isSessionNotFound(line) {
+		// Do not emit the stale-session error line.
+		// The caller creates a new session, and the new attempt produces the output.
+		return lineEvents{staleSession: true}
+	}
+	ev := lineEvents{sessionID: extractSessionID(line)}
+	if kind, content, payload, ok := parseOpencodeLine(line); ok {
+		ev.rows = []parsedRow{{kind: kind, content: content, payload: payload}}
+	}
+	return ev
+}
 
 func opencodeCommand(resume bool) string {
 	cmd := opencodeRunCmd
@@ -365,7 +401,7 @@ type runOptions struct {
 	processTimeout time.Duration
 }
 
-// RunOption overrides one runOptions field. RunOpencodeMessage accepts these.
+// RunOption overrides one runOptions field. RunAgentMessage accepts these.
 type RunOption func(*runOptions)
 
 // WithProcessTimeout sets the limit after which sandboxd kills the run's process.
@@ -399,15 +435,17 @@ func opencodeProcessRequest(procName, cmd string, env map[string]string, workDir
 	}
 }
 
-// RunOpencodeMessage runs opencode in the sandbox of the agent.
+// RunAgentMessage runs opencode in the sandbox of the agent.
 // parentUserMsgID identifies a user prompt that is already stored.
 // The function adds an assistant row for each streamed log line.
 // It publishes each row on the SSE event bus.
 // A stream error or nonzero exit produces one error row.
 // This function is synchronous, so the caller runs it in a separate goroutine.
 // opts override the per-run settings; see WithProcessTimeout.
-func RunOpencodeMessage(ctx context.Context, db *gorm.DB, agentID, threadID, parentUserMsgID uuid.UUID, prompt string, opts ...RunOption) (retErr error) {
+func RunAgentMessage(ctx context.Context, db *gorm.DB, agentID, threadID, parentUserMsgID uuid.UUID, prompt string, opts ...RunOption) (retErr error) {
 	o := newRunOptions(opts)
+	// began anchors the stage timings that the run logs (see runTiming).
+	began := time.Now()
 	// Set the parent user_prompt to a final status for each exit path.
 	// This operation also applies to an early return.
 	// Publish the row so that the UI clears its run indicator.
@@ -431,14 +469,23 @@ func RunOpencodeMessage(ctx context.Context, db *gorm.DB, agentID, threadID, par
 	// uses the public URLs, so a run cannot work while one it needs is unset or
 	// local. Say so in the thread.
 	if err := ValidateSandboxCallbacks(cfg.Settings.APIKey == ""); err != nil {
-		insertRunErrorRow(ctx, db, &cfg, threadID, parentUserMsgID, "run failed: "+err.Error())
+		insertRunErrorRow(ctx, db, &cfg, threadID, parentUserMsgID, harnessByName(cfg.Settings.Runner).name(), "run failed: "+err.Error())
 		return err
 	}
+
+	// 2. Load the thread: its stored session decides which harness runs (see
+	// harnessForThread). An empty session means that this is the first run for
+	// the conversation; the harness creates one, and emit stores it.
+	var thread model.AgentConvoThread
+	if err := db.Where("id = ?", threadID).First(&thread).Error; err != nil {
+		return fmt.Errorf("load thread %s: %w", threadID, err)
+	}
+	h := harnessForThread(&cfg, thread.ExternalThreadId)
 
 	// SubmitOpenHandsMessage already stored and published the user-prompt row.
 	// This function adds assistant rows under that row.
 	parentID := parentUserMsgID
-	log.Printf("run opencode for agent %s (parent %s) in sandbox %q", cfg.ID, parentID, cfg.Settings.SandboxName)
+	log.Printf("run %s for agent %s (parent %s) in sandbox %q", h.name(), cfg.ID, parentID, cfg.Settings.SandboxName)
 
 	// 3. Get the shared sandbox client and check that the sandbox exists.
 	client, err := sandboxClient()
@@ -449,12 +496,13 @@ func RunOpencodeMessage(ctx context.Context, db *gorm.DB, agentID, threadID, par
 		return err
 	}
 
-	// 3b. Write the opencode files for the LLM configuration, agent configuration, and Tiga context.
+	// 3b. Write the harness files for the LLM configuration, agent configuration, and Tiga context.
 	// Get the Tiga API key for the process.
-	tigaKey, err := prepareSandboxEnv(ctx, client, &cfg)
+	tigaKey, err := prepareSandboxEnv(ctx, client, &cfg, h)
 	if err != nil {
 		return fmt.Errorf("prepare sandbox env: %w", err)
 	}
+	prepared := time.Since(began)
 	// User secrets go into the process env. A secret that cannot be decrypted
 	// is left out, and the run continues without it. Log names only.
 	userSecrets, failedSecrets := cfg.Settings.DecryptedSecrets()
@@ -462,26 +510,16 @@ func RunOpencodeMessage(ctx context.Context, db *gorm.DB, agentID, threadID, par
 		log.Printf("agent %s: skip secrets that cannot be decrypted: %s", cfg.ID, strings.Join(failedSecrets, ", "))
 	}
 
-	// 4. Load the opencode session ID for the thread.
-	// An empty ID means that this is the first run for the conversation.
-	// opencode creates an ID, and emit stores it.
-	var thread model.AgentConvoThread
-	if err := db.Where("id = ?", threadID).First(&thread).Error; err != nil {
-		return fmt.Errorf("load thread %s: %w", threadID, err)
-	}
-
-	// 5. Start the opencode process without waiting for completion.
+	// 5. Start the harness process without waiting for completion.
 	// Stream its logs, and then read its final exit status.
-	// opencodeRun provides the stream and exit processing for normal runs and post-restart recovery.
+	// harnessRun provides the stream and exit processing for normal runs and post-restart recovery.
 	// A nonempty sessionID resumes the conversation for the thread.
 	// opencode supplies the history, so the process sends only the newest message.
 	attempt := func(sessionID string) (ok, stale bool, err error) {
-		procName := "scratch-opencode-" + uuid.NewString()[:8]
-		cmd := opencodeCommand(sessionID != "")
-		env := opencodeProcessEnv(cfg.Settings.Model, prompt, tigaKey, sandboxTigaBase(), threadID.String(), userSecrets)
-		if sessionID != "" {
-			env["OPENCODE_SESSION"] = sessionID
-		}
+		procName := runProcPrefix + h.name() + "-" + uuid.NewString()[:8]
+		cmd := h.command(sessionID)
+		env := runProcessEnv(prompt, tigaKey, sandboxTigaBase(), threadID.String(), userSecrets,
+			h.env(cfg.Settings.Model, threadID.String(), sessionID))
 		req := opencodeProcessRequest(procName, cmd, env, cfg.Settings.WorkDir, o.processTimeout)
 		// Store the process name BEFORE starting the process, and refuse to
 		// start if that write fails.
@@ -504,6 +542,7 @@ func RunOpencodeMessage(ctx context.Context, db *gorm.DB, agentID, threadID, par
 			return false, false, err
 		}
 		log.Printf("started process %q: %s", procName, cmd)
+		timing := &runTiming{began: began, prepared: prepared, started: time.Since(began)}
 		if abandon {
 			// markRunCancelled already stored and published CANCELLED, and
 			// finalizeParent preserves that status, so this attempt has nothing
@@ -512,7 +551,7 @@ func RunOpencodeMessage(ctx context.Context, db *gorm.DB, agentID, threadID, par
 			return false, false, nil
 		}
 
-		run := &opencodeRun{db: db, cfg: &cfg,
+		run := &harnessRun{db: db, cfg: &cfg, h: h, timing: timing,
 			threadID: threadID, parentID: parentID, procName: procName,
 			sessionID: sessionID}
 		streamErr, fatal := run.streamAndWait(ctx)
@@ -598,7 +637,7 @@ func launchOpencodeProcess(ctx context.Context, db *gorm.DB, parentID uuid.UUID,
 // honorStopDuringLaunch kills a process that was created while a stop was being
 // answered, and reports whether this attempt must be abandoned.
 //
-// RunOpencodeMessage stores runner_proc_name before it starts the process, so
+// RunAgentMessage stores runner_proc_name before it starts the process, so
 // there is a window in which the name is visible and the process does not exist.
 // StopRun now waits on the launch lock before killing, but any other lifecycle
 // path that records CANCELLED during this interval still needs the launcher to
@@ -634,10 +673,48 @@ func honorStopDuringLaunch(ctx context.Context, db *gorm.DB, parentID uuid.UUID,
 	return true, nil
 }
 
+// runTiming measures how long a run takes to show something, from the moment
+// the server picks the prompt up. One log line per run reports it:
+//
+//	run timing pi scratch-pi-1a2b3c4d: prepare=180ms start=240ms first_line=820ms first_text=1.6s
+//
+// prepare ends when the harness files are in the sandbox, start when sandboxd
+// has started the process, first_line at the first output line, and first_text
+// at the first answer text (a streamed delta or a whole assistant message).
+// All four are measured from the same instant, so each includes the ones before.
+type runTiming struct {
+	began             time.Time
+	prepared, started time.Duration
+	firstLine         time.Duration
+	logged            bool
+}
+
+// observe notes the first line and logs once the first answer text arrives.
+// A nil receiver does nothing, which is the case for a recovery replay.
+func (t *runTiming) observe(harnessName, procName string, ev lineEvents) {
+	if t == nil || t.logged {
+		return
+	}
+	if t.firstLine == 0 {
+		t.firstLine = time.Since(t.began)
+	}
+	text := ev.delta != ""
+	for _, row := range ev.rows {
+		text = text || row.kind == model.OH_MSG_KIND_ASSISTANT_TEXT
+	}
+	if !text {
+		return
+	}
+	t.logged = true
+	round := func(d time.Duration) time.Duration { return d.Round(time.Millisecond) }
+	log.Printf("run timing %s %s: prepare=%s start=%s first_line=%s first_text=%s",
+		harnessName, procName, round(t.prepared), round(t.started), round(t.firstLine), round(time.Since(t.began)))
+}
+
 // finalizeParent sets the final status of a parent user_prompt row.
 // A clean run uses COMPLETED, and all other runs use ERRORED.
 // The function publishes the row so that the UI clears its run indicator.
-// The RunOpencodeMessage exit function and the recovery path use this function.
+// The RunAgentMessage exit function and the recovery path use this function.
 func finalizeParent(ctx context.Context, db *gorm.DB, threadID, parentID uuid.UUID, ok bool) {
 	status := model.OH_MSG_STATUS_ERRORED
 	if ok {
@@ -654,13 +731,22 @@ func finalizeParent(ctx context.Context, db *gorm.DB, threadID, parentID uuid.UU
 	PublishEvent(ctx, threadID, parentID)
 }
 
-// opencodeRun contains the common operations for a live run and a post-restart recovery.
-// RunOpencodeMessage starts a live run, and recoverOpencodeMessage attaches after a restart.
+// harnessRun contains the common operations for a live run and a post-restart recovery.
+// RunAgentMessage starts a live run, and recoverAgentMessage attaches after a restart.
 // The sandbox process exists before these operations start.
 // These operations emit rows, process logs, replay logs, and set the final exit status.
-type opencodeRun struct {
-	db       *gorm.DB
-	cfg      *model.AgentConfig
+type harnessRun struct {
+	db  *gorm.DB
+	cfg *model.AgentConfig
+	// h is the harness whose output the run reads. A nil h means opencode,
+	// which keeps a zero-value run usable in tests.
+	h harness
+	// lastDiag is the newest diagnostic line of the harness (see lineEvents.diag).
+	lastDiag string
+	// deltaSeq numbers the streamed text deltas of this run (see DeltaEvent).
+	deltaSeq int64
+	// timing is set for a live run and nil for a recovery.
+	timing   *runTiming
 	threadID uuid.UUID
 	parentID uuid.UUID
 	procName string
@@ -680,33 +766,53 @@ type opencodeRun struct {
 	staleSession bool
 }
 
-// emit parses one logical opencode line, stores it, publishes it, and sends it to the applicable delivery service.
-func (r *opencodeRun) emit(ctx context.Context, line string) {
-	if r.sessionID != "" && isSessionNotFound(line) {
-		// Do not emit the stale-session error line.
-		// The caller creates a new session, and the new attempt produces the output.
+func (r *harnessRun) harness() harness {
+	if r.h == nil {
+		return opencodeHarness{}
+	}
+	return r.h
+}
+
+// emit parses one logical harness line, stores its rows, publishes them, and sends them to the applicable delivery service.
+func (r *harnessRun) emit(ctx context.Context, line string) {
+	ev := r.harness().parseLine(line, r.sessionID != "")
+	r.timing.observe(r.harness().name(), r.procName, ev)
+	if ev.staleSession {
 		r.staleSession = true
 		return
 	}
-	adopt, subagent := classifySession(r.sessionID, extractSessionID(line))
+	if ev.diag != "" {
+		r.lastDiag = ev.diag
+		log.Printf("[%s %s] %s", r.harness().name(), r.procName, ev.diag)
+	}
+	adopt, subagent := classifySession(r.sessionID, ev.sessionID)
 	if adopt != "" {
 		if err := r.db.Model(&model.AgentConvoThread{}).Where("id = ?", r.threadID).
 			Update("external_thread_id", adopt).Error; err != nil {
-			log.Printf("persist opencode session %q on thread %s: %v", adopt, r.threadID, err)
+			log.Printf("persist %s session %q on thread %s: %v", r.harness().name(), adopt, r.threadID, err)
 		} else {
 			r.sessionID = adopt
 		}
 	}
-	kind, content, payload, ok := parseOpencodeLine(line)
-	if !ok {
-		return
+	if ev.delta != "" && r.skip.remaining <= 0 {
+		// A replay does not stream: its rows arrive whole a moment later.
+		r.deltaSeq++
+		PublishDelta(ctx, r.threadID, DeltaEvent{ParentID: r.parentID, Seq: r.deltaSeq, Text: ev.delta})
 	}
-	if subagent {
-		payload = markSubagentPayload(payload)
+	for _, row := range ev.rows {
+		payload := row.payload
+		if subagent {
+			payload = markSubagentPayload(payload)
+		}
+		if r.skip.Skip() {
+			continue // The recovery replay discards this row because it was stored before the restart.
+		}
+		r.store(ctx, row.kind, row.content, payload)
 	}
-	if r.skip.Skip() {
-		return // The recovery replay discards this row because it was stored before the restart.
-	}
+}
+
+// store inserts one parsed row and publishes it.
+func (r *harnessRun) store(ctx context.Context, kind, content string, payload []byte) {
 	// log.Printf("[opencode:%s] %s", kind, content)
 	// Rows with kind=error come from opencode error events in the stream.
 	// A provider APIError is one example.
@@ -728,7 +834,7 @@ func (r *opencodeRun) emit(ctx context.Context, line string) {
 		Content:             content,
 		Status:              status,
 		ErrorDetail:         errorDetail,
-		RunnerUsed:          "opencode",
+		RunnerUsed:          r.harness().name(),
 		CompletedAt:         &now,
 	}
 	if payload != nil {
@@ -752,7 +858,7 @@ func (r *opencodeRun) emit(ctx context.Context, line string) {
 // fatal means that the attempt to attach to the stream failed.
 // OnError writes the local streamErr value, and the function reads it only after Wait returns.
 // OnError runs in the goroutine that releases Wait, so these operations do not have a data race.
-func (r *opencodeRun) streamAndWait(ctx context.Context) (streamErr, fatal error) {
+func (r *harnessRun) streamAndWait(ctx context.Context) (streamErr, fatal error) {
 	bx, err := sandboxClient()
 	if err != nil {
 		return nil, err
@@ -777,10 +883,10 @@ func (r *opencodeRun) streamAndWait(ctx context.Context) (streamErr, fatal error
 // replayLogs reads the full transcript again without a limit for each line.
 // The function sends the transcript through the same emit process.
 // replaySkipper uses the count of stored rows to discard duplicates from the live stream.
-// recoverOpencodeMessage uses the same method after a restart.
+// recoverAgentMessage uses the same method after a restart.
 // After successful recovery, the function returns true.
 // The caller can then remove the stream error, and finalizeExit uses only the actual exit code.
-func (r *opencodeRun) recoverViaReplay(ctx context.Context, bx *SandboxClient) bool {
+func (r *harnessRun) recoverViaReplay(ctx context.Context, bx *SandboxClient) bool {
 	var already int64
 	if err := r.db.Model(&model.AgentMessageLog{}).
 		Where("parent_user_message_id = ? AND role IN ?", r.parentID,
@@ -802,14 +908,14 @@ func (r *opencodeRun) recoverViaReplay(ctx context.Context, bx *SandboxClient) b
 // replayLogs reads the transcript of the process from its first byte and sends
 // each line through the same emit process as the live stream. It returns when
 // the process has finished and its whole output was read.
-func (r *opencodeRun) replayLogs(ctx context.Context, bx *SandboxClient) error {
+func (r *harnessRun) replayLogs(ctx context.Context, bx *SandboxClient) error {
 	return bx.readProcessOutput(ctx, r.cfg.Settings.SandboxName, r.procName, func(l string) { r.emit(ctx, l) })
 }
 
 // finalizeExit reads the final exit status of the process.
 // If the run fails, it stores an error row.
 // It reports whether the run completed without an error.
-func (r *opencodeRun) finalizeExit(ctx context.Context, bx *SandboxClient, streamErr error) (runOK bool) {
+func (r *harnessRun) finalizeExit(ctx context.Context, bx *SandboxClient, streamErr error) (runOK bool) {
 	exitCode := 0
 	var proc ProcessStatus
 	// processLost is true when sandboxd no longer knows the process. It keeps
@@ -858,11 +964,20 @@ func (r *opencodeRun) finalizeExit(ctx context.Context, bx *SandboxClient, strea
 
 	if processLost {
 		detail := "run failed: the sandbox restarted while the agent was working, so the run was lost. This usually means the sandbox ran out of memory."
-		insertRunErrorRow(ctx, r.db, r.cfg, r.threadID, r.parentID, detail)
+		insertRunErrorRow(ctx, r.db, r.cfg, r.threadID, r.parentID, r.harness().name(), detail)
 		log.Printf("%s (proc %q, stream_err=%v)", detail, r.procName, streamErr)
 	} else if streamErr != nil || exitCode != 0 {
 		detail := fmt.Sprintf("run failed: exit_code=%d stream_err=%v", exitCode, streamErr)
-		insertRunErrorRow(ctx, r.db, r.cfg, r.threadID, r.parentID, detail)
+		if r.lastDiag != "" {
+			// The last line the harness wrote outside its protocol is usually
+			// the reason it exited, e.g. "Error: No models available".
+			diag := r.lastDiag
+			if len(diag) > maxErrorMessageChars {
+				diag = diag[:maxErrorMessageChars] + "…"
+			}
+			detail += ": " + diag
+		}
+		insertRunErrorRow(ctx, r.db, r.cfg, r.threadID, r.parentID, r.harness().name(), detail)
 		log.Print(detail)
 	} else {
 		runOK = true
@@ -874,7 +989,7 @@ func (r *opencodeRun) finalizeExit(ctx context.Context, bx *SandboxClient, strea
 
 // insertRunErrorRow stores and publishes the error row that tells the thread
 // why a run failed.
-func insertRunErrorRow(ctx context.Context, db *gorm.DB, cfg *model.AgentConfig, threadID, parentID uuid.UUID, detail string) {
+func insertRunErrorRow(ctx context.Context, db *gorm.DB, cfg *model.AgentConfig, threadID, parentID uuid.UUID, runner, detail string) {
 	now := time.Now()
 	errRow := model.AgentMessageLog{
 		OrgId:               cfg.OrgId,
@@ -887,7 +1002,7 @@ func insertRunErrorRow(ctx context.Context, db *gorm.DB, cfg *model.AgentConfig,
 		Content:             detail,
 		Status:              model.OH_MSG_STATUS_ERRORED,
 		ErrorDetail:         detail,
-		RunnerUsed:          "opencode",
+		RunnerUsed:          runner,
 		CompletedAt:         &now,
 	}
 	if err := db.Create(&errRow).Error; err != nil {
@@ -982,28 +1097,35 @@ func buildOpencodeConfig(provider string, options map[string]any, agents []subag
 	return doc
 }
 
-// opencodeProcessEnv builds the env of the opencode process.
+// runProcessEnv builds the env of the harness process.
 // secrets are the user secrets of the agent (see model.AgentSecret).
 // They go in first, so a built-in variable always wins. Name validation
 // already rejects the built-in names; this order is a second safeguard.
-func opencodeProcessEnv(modelName, prompt, tigaKey, tigaBase, threadID string, secrets map[string]string) map[string]string {
-	env := make(map[string]string, len(secrets)+7)
+// harnessEnv holds the variables of the harness itself (see harness.env).
+func runProcessEnv(prompt, tigaKey, tigaBase, threadID string, secrets, harnessEnv map[string]string) map[string]string {
+	env := make(map[string]string, len(secrets)+len(harnessEnv)+5)
 	for name, value := range secrets {
 		env[name] = value
 	}
+	for k, v := range harnessEnv {
+		env[k] = v
+	}
 	for k, v := range map[string]string{
-		"OPENCODE_MODEL":  modelName,
-		"AGENT_PROMPT":    prompt,
-		"OPENCODE_CONFIG": opencodeConfigPath,
-		"IS_SANDBOX":      "1",
-		"TIGA_API_KEY":    tigaKey,
-		"TIGA_BASE":       tigaBase,
+		"AGENT_PROMPT": prompt,
+		"IS_SANDBOX":   "1",
+		"TIGA_API_KEY": tigaKey,
+		"TIGA_BASE":    tigaBase,
 		// The delegate tool reports which conversation its result returns to.
 		"TIGA_THREAD_ID": threadID,
 	} {
 		env[k] = v
 	}
 	return env
+}
+
+// opencodeProcessEnv is the env of an opencode run that starts a new session.
+func opencodeProcessEnv(modelName, prompt, tigaKey, tigaBase, threadID string, secrets map[string]string) map[string]string {
+	return runProcessEnv(prompt, tigaKey, tigaBase, threadID, secrets, opencodeHarness{}.env(modelName, threadID, ""))
 }
 
 // proxyBaseURL is the opencode baseURL for a provider behind the tiga-bot
@@ -1013,9 +1135,10 @@ func proxyBaseURL(root, provider string) string {
 	return strings.TrimRight(root, "/") + "/llm-proxy/" + provider + "/v1"
 }
 
-func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentConfig) (tigaKey string, err error) {
-	sandbox := cfg.Settings.SandboxName
-	// opencode.json contains provider credentials, permissions, and runtime subagents.
+// prepareSandboxEnv works out what the run needs (credentials, optional tools,
+// instructions), has the harness write its files into the sandbox, and returns
+// the Tiga API key for the process environment.
+func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentConfig, h harness) (tigaKey string, err error) {
 	// Active working-group members get the board tools and digest. A lookup
 	// failure runs the agent as a non-member rather than failing the message.
 	board, berr := model.LoadBoardDigestForAgent(database.DB, cfg.ID)
@@ -1023,44 +1146,33 @@ func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentC
 		log.Printf("load board digest for agent %s: %v", cfg.ID, berr)
 		board = nil
 	}
-	provider := cfg.Settings.ProviderFromModel()
-	agents := enabledSubagents(cfg)
-
-	options := map[string]any{}
+	in := sandboxInputs{
+		Model:     cfg.Settings.Model,
+		Provider:  cfg.Settings.ProviderFromModel(),
+		Subagents: enabledSubagents(cfg),
+		Tools: opencodeToolFlags{
+			Board:     board != nil,
+			Delegate:  board != nil && board.MemberRole == model.WorkingGroupRoleLead,
+			WebSearch: webSearchEnabled(),
+		},
+	}
 	if cfg.Settings.APIKey != "" {
 		// BYOK uses the configured key and the optional base URL directly.
-		options["apiKey"] = cfg.Settings.APIKey
-		if cfg.Settings.BaseURL != "" {
-			options["baseURL"] = cfg.Settings.BaseURL
-		}
+		in.APIKey = cfg.Settings.APIKey
+		in.BYOKBaseURL = cfg.Settings.BaseURL
 	} else {
 		// Proxy mode derives the token for the agent from the existing nonce.
 		// It sends requests to the tiga-bot proxy.
-		// opencode uses baseURL as the full versioned prefix, so this URL requires the final /v1.
 		secret := os.Getenv("LLM_PROXY_TOKEN_SECRET")
 		root := sandboxProxyRoot()
 		if secret == "" || root == "" {
 			return "", fmt.Errorf("proxy-mode agent needs LLM_PROXY_TOKEN_SECRET and LLM_PROXY_PUBLIC_URL")
 		}
-		options["apiKey"] = cfg.DeriveToken([]byte(secret))
-		options["baseURL"] = proxyBaseURL(root, provider)
+		in.APIKey = cfg.DeriveToken([]byte(secret))
+		in.ProxyRoot = root
 	}
-	tools := opencodeToolFlags{
-		Board:     board != nil,
-		Delegate:  board != nil && board.MemberRole == model.WorkingGroupRoleLead,
-		WebSearch: webSearchEnabled(),
-	}
-	doc := buildOpencodeConfig(provider, options, agents, tools)
-	body, err := json.Marshal(doc)
-	if err != nil {
-		return "", fmt.Errorf("marshal opencode config: %w", err)
-	}
-	if err := bx.FsWrite(ctx, sandbox, opencodeConfigPath, body); err != nil {
-		return "", fmt.Errorf("write %s: %w", opencodeConfigPath, err)
-	}
-	// log.Printf("wrote %s (provider=%s, proxied=%t)", opencodeConfigPath, provider, cfg.Settings.APIKey == "")
 
-	// The caller adds tigaKey to the opencode process environment as $TIGA_API_KEY.
+	// The caller adds tigaKey to the process environment as $TIGA_API_KEY.
 	// AGENTS.md refers only to the variable and does not contain the key.
 	tigaKey, err = cfg.Settings.TigaAPIKey(database.DB.
 		Where("org_id = ?", cfg.OrgId))
@@ -1069,51 +1181,93 @@ func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentC
 	}
 	coreInstructions, err := cfg.GetAdditionalCoreInstructions(database.DB)
 	if err != nil {
-		// Same tolerant-of-failure style as the AGENTS.md write below: the run
-		// continues with the default prompt rather than failing the message.
+		// The run continues with the default prompt rather than failing the message.
 		log.Printf("load additional core instructions for agent %s: %v", cfg.ID, err)
 		coreInstructions = nil
 	}
-	agentsMD := buildAgentsDotMD(*cfg, coreInstructions, board)
-	if err := bx.FsWrite(ctx, sandbox, opencodeAgentsPath, []byte(agentsMD)); err != nil {
-		log.Printf("write %s: %v", opencodeAgentsPath, err) // The run continues after this error.
-	} else {
-		log.Printf("wrote %s", opencodeAgentsPath)
+	in.AgentsMD = buildAgentsDotMD(*cfg, coreInstructions, board)
+
+	if err := h.writeFiles(ctx, bx, cfg.Settings.SandboxName, in); err != nil {
+		return "", err
 	}
-
-	// The memory tool uses the same optional-write behavior as AGENTS.md.
-	// After a write failure, the agent runs this turn without memory.
-	if err := bx.FsWrite(ctx, sandbox, opencodeMemoryToolPath, []byte(memoryToolSource)); err != nil {
-		log.Printf("write %s: %v", opencodeMemoryToolPath, err)
-	}
-
-	// The tiga_websearch tool follows webSearchEnabled on every run, like the
-	// membership-dependent tools below: written when the server has a search key,
-	// removed otherwise (a sandbox may keep the file from an earlier run). After a
-	// write failure, the agent has no web search: opencode hides its built-in
-	// websearch tool in the sandbox, which has no search provider.
-	syncToolFile(ctx, bx, sandbox, opencodeWebSearchToolPath, webSearchToolSource, tools.WebSearch)
-
-	// Membership-dependent tools follow membership on every run: written for
-	// active members (the delegate tool for active leads), removed otherwise.
-	syncToolFile(ctx, bx, sandbox, opencodeBoardPostToolPath, boardPostToolSource, tools.Board)
-	syncToolFile(ctx, bx, sandbox, opencodeBoardReadToolPath, boardReadToolSource, tools.Board)
-	syncToolFile(ctx, bx, sandbox, opencodeDelegateToolPath, delegateToolSource, tools.Delegate)
 	return tigaKey, nil
 }
 
-// syncToolFile writes a membership-dependent tool when enabled and removes
-// it otherwise (sandboxes persist, so a former member may still have it;
-// the opencode.json deny entry covers a failed removal).
-func syncToolFile(ctx context.Context, bx *SandboxClient, sandbox, path, src string, enabled bool) {
-	if enabled {
-		if err := bx.FsWrite(ctx, sandbox, path, []byte(src)); err != nil {
-			log.Printf("write %s: %v", path, err)
-		}
-		return
+// sandboxFile is one file a harness keeps in step with the run.
+type sandboxFile struct {
+	path string
+	body string
+	// remove deletes the file instead of writing it. Sandboxes persist, so a
+	// tool file from an earlier membership may still be on disk.
+	remove bool
+	// required makes a failed write fail the run. Without it the failure is
+	// logged and the run continues without the file.
+	required bool
+}
+
+// toolFile is a tool that exists only while enabled is true.
+func toolFile(path, src string, enabled bool) sandboxFile {
+	return sandboxFile{path: path, body: src, remove: !enabled}
+}
+
+// syncSandboxFiles writes and removes files concurrently: each one is its own
+// round trip to the sandbox, and a run waits on all of them before it starts.
+func syncSandboxFiles(ctx context.Context, bx *SandboxClient, sandbox string, files []sandboxFile) error {
+	errs := make([]error, len(files))
+	var wg sync.WaitGroup
+	for i, f := range files {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if f.remove {
+				// FsDelete treats a file that is already gone as removed.
+				if err := bx.FsDelete(ctx, sandbox, f.path); err != nil {
+					log.Printf("remove %s: %v", f.path, err)
+				}
+				return
+			}
+			if err := bx.FsWrite(ctx, sandbox, f.path, []byte(f.body)); err != nil {
+				if f.required {
+					errs[i] = fmt.Errorf("write %s: %w", f.path, err)
+					return
+				}
+				log.Printf("write %s: %v", f.path, err)
+			}
+		}()
 	}
-	// FsDelete treats a file that is already gone as removed.
-	if err := bx.FsDelete(ctx, sandbox, path); err != nil {
-		log.Printf("remove %s: %v", path, err)
+	wg.Wait()
+	return errors.Join(errs...)
+}
+
+// writeFiles writes opencode.json (provider credentials, permissions, runtime
+// subagents), AGENTS.md and the custom tools.
+func (opencodeHarness) writeFiles(ctx context.Context, bx *SandboxClient, sandbox string, in sandboxInputs) error {
+	options := map[string]any{"apiKey": in.APIKey}
+	if in.ProxyRoot != "" {
+		// opencode uses baseURL as the full versioned prefix, so this URL requires the final /v1.
+		options["baseURL"] = proxyBaseURL(in.ProxyRoot, in.Provider)
+	} else if in.BYOKBaseURL != "" {
+		options["baseURL"] = in.BYOKBaseURL
 	}
+	body, err := json.Marshal(buildOpencodeConfig(in.Provider, options, in.Subagents, in.Tools))
+	if err != nil {
+		return fmt.Errorf("marshal opencode config: %w", err)
+	}
+	return syncSandboxFiles(ctx, bx, sandbox, []sandboxFile{
+		{path: opencodeConfigPath, body: string(body), required: true},
+		// AGENTS.md and the memory tool are optional: after a write failure
+		// the agent runs this turn without them.
+		{path: opencodeAgentsPath, body: in.AgentsMD},
+		{path: opencodeMemoryToolPath, body: memoryToolSource},
+		// The tiga_websearch tool follows webSearchEnabled on every run. After a
+		// write failure, the agent has no web search: opencode hides its built-in
+		// websearch tool in the sandbox, which has no search provider.
+		toolFile(opencodeWebSearchToolPath, webSearchToolSource, in.Tools.WebSearch),
+		// Membership-dependent tools follow membership on every run: written for
+		// active members (the delegate tool for active leads), removed otherwise.
+		// The opencode.json deny entry covers a failed removal.
+		toolFile(opencodeBoardPostToolPath, boardPostToolSource, in.Tools.Board),
+		toolFile(opencodeBoardReadToolPath, boardReadToolSource, in.Tools.Board),
+		toolFile(opencodeDelegateToolPath, delegateToolSource, in.Tools.Delegate),
+	})
 }

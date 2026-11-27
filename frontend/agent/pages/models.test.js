@@ -5,6 +5,9 @@ import {
 	OPENCODE_MODELS,
 	MODELS_BY_RUNNER,
 	DEFAULT_MODEL_BY_RUNNER,
+	AGENT_RUNNERS,
+	DEFAULT_RUNNER,
+	runnerOf,
 	PROVIDER_LABELS,
 	STATUS,
 	statusLabel,
@@ -217,6 +220,26 @@ describe("MODELS_BY_RUNNER", () => {
 		expect(MODELS_BY_RUNNER.claude).toBe(CLAUDE_MODELS)
 		expect(MODELS_BY_RUNNER.openhands).toBe(OPENHANDS_MODELS)
 		expect(MODELS_BY_RUNNER.opencode).toBe(OPENCODE_MODELS)
+		expect(MODELS_BY_RUNNER.pi).toBe(OPENCODE_MODELS)
+	})
+})
+
+describe("AGENT_RUNNERS", () => {
+	it("offers opencode and pi, each with models and a default model", () => {
+		expect(AGENT_RUNNERS.map(r => r.value)).toEqual(["opencode", "pi"])
+		for (const r of AGENT_RUNNERS) {
+			const values = MODELS_BY_RUNNER[r.value].map(m => m.value)
+			expect(values).toContain(DEFAULT_MODEL_BY_RUNNER[r.value])
+		}
+		expect(AGENT_RUNNERS.map(r => r.value)).toContain(DEFAULT_RUNNER)
+	})
+
+	it("reads an agent's runner, falling back to the default", () => {
+		expect(runnerOf({ runner: "pi" })).toBe("pi")
+		expect(runnerOf({ runner: "opencode" })).toBe("opencode")
+		expect(runnerOf({})).toBe("opencode")
+		expect(runnerOf(undefined)).toBe("opencode")
+		expect(runnerOf({ runner: "claude" })).toBe("opencode")
 	})
 })
 

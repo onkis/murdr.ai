@@ -2221,3 +2221,46 @@ func TestFinishSandboxSetup(t *testing.T) {
 		assert.Equal(t, "oh-finish-test", got.Settings.SandboxName)
 	})
 }
+
+// putOpenHandsAgentSettings issues a PUT /agents/:id with the given raw
+// settings JSON, as the model and edit dialogs do.
+func putOpenHandsAgentSettings(t *testing.T, app *fiber.App, agentID uuid.UUID, settingsJSON string) model.AgentConfig {
+	t.Helper()
+	req := httptest.NewRequest("PUT", "/agents/"+agentID.String(), bytes.NewReader([]byte(`{"settings":`+settingsJSON+`}`)))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := app.Test(req)
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, fiber.StatusOK, res.StatusCode)
+	persisted := model.AgentConfig{}
+	require.NoError(t, database.DB.Where("id = ?", agentID).First(&persisted).Error)
+	return persisted
+}
+
+// TestUpdateOpenHandsAgent_Runner covers the runner a settings save stores.
+func TestUpdateOpenHandsAgent_Runner(t *testing.T) {
+	setup, err := testhelper.SetupOrgAndUsersForTesting()
+	require.NoError(t, err)
+	user := setup.Users[0]
+	app := newOpenHandsTestApp(user.ID, setup.Org.ID)
+	// The seeded agent carries "claude", a runner that no longer exists.
+	seeded := seedOpenHandsAgentWithKey(t, setup.Org.ID, user.ID)
+
+	// The model dialog chooses pi.
+	got := putOpenHandsAgentSettings(t, app, seeded.ID, `{"model":"openai/gpt-5.5","runner":"pi"}`)
+	assert.Equal(t, "pi", got.Settings.Runner)
+
+	// A save that sends no runner (the edit dialog) keeps the agent's runner.
+	got = putOpenHandsAgentSettings(t, app, seeded.ID, `{"model":"openai/gpt-5.4"}`)
+	assert.Equal(t, "pi", got.Settings.Runner)
+	assert.Equal(t, "openai/gpt-5.4", got.Settings.Model)
+
+	// Back to opencode.
+	got = putOpenHandsAgentSettings(t, app, seeded.ID, `{"model":"openai/gpt-5.4","runner":"opencode"}`)
+	assert.Equal(t, "opencode", got.Settings.Runner)
+
+	// A runner name from an earlier version is stored as opencode, not rejected:
+	// the dialogs send back the settings they loaded.
+	got = putOpenHandsAgentSettings(t, app, seeded.ID, `{"model":"openai/gpt-5.4","runner":"claude"}`)
+	assert.Equal(t, "opencode", got.Settings.Runner)
+}

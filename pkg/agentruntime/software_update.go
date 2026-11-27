@@ -64,6 +64,9 @@ func softwareUpdateCmd() string {
 		"pip install -U " + strings.Join(softwarePipPackages, " "),
 		"uv self update || true",
 		"npm install -g npm@latest",
+		// The pi agent, at the version this server expects. A sandbox created
+		// before the image carried pi gets it here.
+		"npm install -g --ignore-scripts --no-audit --no-fund " + piPackage + "@" + PiVersion,
 		"npm cache clean --force",
 	}
 	return strings.Join(lines, "\n")

@@ -42,15 +42,16 @@ var (
 
 	agentSecretNameRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
 
-	// reservedAgentSecretNames are env vars that the opencode run, the LLM
+	// reservedAgentSecretNames are env vars that the opencode or pi run, the LLM
 	// proxy scrubber, or the shell already use. A user secret must not
 	// replace them.
 	reservedAgentSecretNames = map[string]bool{
 		"TIGA_API_KEY": true, "TIGA_BASE": true, "TIGA_THREAD_ID": true,
 		"AGENT_PROMPT": true, "IS_SANDBOX": true, "PROXY_TOKEN": true,
+		"PI_MODEL": true, "PI_SESSION_ID": true, "PI_OFFLINE": true, "PI_TELEMETRY": true,
 		"PATH": true, "HOME": true, "USER": true, "SHELL": true, "PWD": true,
 	}
-	reservedAgentSecretPrefixes = []string{"TIGA_", "OPENCODE_", "BL_", "TIGABOT_"}
+	reservedAgentSecretPrefixes = []string{"TIGA_", "OPENCODE_", "PI_CODING_AGENT_", "BL_", "TIGABOT_"}
 )
 
 // ValidateAgentSecretName reports whether name can be used as a secret name.

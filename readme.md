@@ -1,6 +1,6 @@
 # tiga-bot
 
-tiga-bot is a self-hosted harness for a team's custom agents. An admin sets up one instance, invites teammates, and everyone creates and runs agents from a web UI. Each agent is [opencode](https://opencode.ai) running in its own sandbox: a container on your own Docker engine, isolated with [gVisor](https://gvisor.dev/). tiga-bot provides:
+tiga-bot is a self-hosted harness for a team's custom agents. An admin sets up one instance, invites teammates, and everyone creates and runs agents from a web UI. Each agent is [opencode](https://opencode.ai) or [pi](https://pi.dev) running in its own sandbox: a container on your own Docker engine, isolated with [gVisor](https://gvisor.dev/). tiga-bot provides:
 
 - agent sandbox lifecycle: provision, warm pool, run, stop, recover, opencode updates
 - delegation between agents, working groups with a shared board, agent memory and contexts
@@ -163,6 +163,19 @@ There is no automated end-to-end test of a real install. After setting one up, c
 Every sandbox runs `sandboxd` (`cmd/sandboxd`), which the server uses to run commands and to read and write files there. It is built from this repository into the agent image, and the image carries a `tiga.sandboxd.api` label that says which version of its API it speaks.
 
 A sandbox keeps the image it was created from. After an update of tiga-bot that changes that API, rebuild the image with `make build-agent-image` before starting the stack. The server refuses to create a sandbox from an image without the right label. At start, the service replaces existing sandboxes whose image lacks it with new ones from the current image: **the files in a replaced sandbox are lost**. A sandbox whose own image is still the old one is left in place, and its runs fail with a message that names the image, until the image is rebuilt.
+
+## Agent runners: opencode and pi
+
+An agent runs on one of two agent programs, chosen under **Set Model > Agent harness**:
+
+- **OpenCode** (the default) shows each reply when it is complete.
+- **Pi** shows a reply while it is written and starts faster. The image installs a pinned version (`PI_VERSION` in `infra/agent-base.Dockerfile`, which must equal `PiVersion` in `pkg/agentruntime/pirun.go`).
+
+Both use the same models, the LLM proxy, the same tools (memory, web search, board, delegation), skills and instructions, and an agent keeps its memory when it changes runner. A conversation stays on the runner it started with, because each runner keeps the conversation history in its own store; new conversations use the agent's current runner.
+
+A sandbox created from an image without pi cannot run it: the run fails with a message that says so. As an admin, run **Update sandbox software** under **Settings** to install pi in existing sandboxes, or rebuild them from the current image.
+
+The image also carries a headless Chromium and the Playwright CLI (`playwright-cli`), which both runners can use through the `playwright-cli` skill. Existing sandboxes get the browser only by being rebuilt.
 
 ## Updating opencode in existing sandboxes
 

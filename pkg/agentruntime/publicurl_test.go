@@ -41,14 +41,14 @@ func TestValidatePublicURLs(t *testing.T) {
 
 // A run on a server whose public URLs a sandbox cannot reach fails before it
 // touches the sandbox, and the reason shows in the thread as an error row.
-func TestRunOpencodeMessage_UnreachablePublicURL_FailsRunWithErrorRow(t *testing.T) {
+func TestRunAgentMessage_UnreachablePublicURL_FailsRunWithErrorRow(t *testing.T) {
 	t.Setenv("HOST", "http://localhost:3000")
 	t.Setenv("LLM_PROXY_PUBLIC_URL", "https://bot.example.com")
 	cfg := seedRunnerAgent(t, model.OH_AGENT_STATUS_RUNNING)
 	thread := uuid.New()
 	parent := seedClaimedPrompt(t, cfg, thread, `{}`)
 
-	err := RunOpencodeMessage(context.Background(), database.DB, cfg.ID, thread, parent.ID, "hello")
+	err := RunAgentMessage(context.Background(), database.DB, cfg.ID, thread, parent.ID, "hello")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "HOST")
 
@@ -81,7 +81,7 @@ func TestValidatePublicURLsFor_ProxyURLOnlyForProxyMode(t *testing.T) {
 	require.Contains(t, err.Error(), "HOST")
 }
 
-func TestRunOpencodeMessage_ProxyURLCheckedOnlyForProxyMode(t *testing.T) {
+func TestRunAgentMessage_ProxyURLCheckedOnlyForProxyMode(t *testing.T) {
 	t.Setenv("HOST", "https://bot.example.com")
 	t.Setenv("LLM_PROXY_PUBLIC_URL", "")
 	errorRows := func(parentID uuid.UUID) []model.AgentMessageLog {
@@ -95,7 +95,7 @@ func TestRunOpencodeMessage_ProxyURLCheckedOnlyForProxyMode(t *testing.T) {
 	thread := uuid.New()
 	parent := seedClaimedPrompt(t, byok, thread, `{}`)
 	// The run still fails later (no sandbox in tests), but not on the proxy URL.
-	err := RunOpencodeMessage(context.Background(), database.DB, byok.ID, thread, parent.ID, "hello")
+	err := RunAgentMessage(context.Background(), database.DB, byok.ID, thread, parent.ID, "hello")
 	if err != nil {
 		assert.NotContains(t, err.Error(), "LLM_PROXY_PUBLIC_URL")
 	}
@@ -104,7 +104,7 @@ func TestRunOpencodeMessage_ProxyURLCheckedOnlyForProxyMode(t *testing.T) {
 	proxy := seedRunnerAgent(t, model.OH_AGENT_STATUS_RUNNING)
 	thread = uuid.New()
 	parent = seedClaimedPrompt(t, proxy, thread, `{}`)
-	err = RunOpencodeMessage(context.Background(), database.DB, proxy.ID, thread, parent.ID, "hello")
+	err = RunAgentMessage(context.Background(), database.DB, proxy.ID, thread, parent.ID, "hello")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "LLM_PROXY_PUBLIC_URL")
 	rows := errorRows(parent.ID)

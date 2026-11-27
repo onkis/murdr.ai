@@ -522,7 +522,7 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 	prompt := strings.TrimSpace(task.Prompt) + scheduledTaskExecutionContract
 
 	// Stream the run in its own goroutine and let the job finish here.
-	// RunOpencodeMessage blocks on the sandbox log stream until opencode exits,
+	// RunAgentMessage blocks on the sandbox log stream until opencode exits,
 	// and a scheduled run passes no process timeout, so waiting on it would hold
 	// a queue worker for as long as the task takes. createThreadAndPrompt has
 	// already committed everything needed to finish this run without the job:
@@ -537,13 +537,13 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 	// it must not inherit a context the caller can cancel. Same reasoning as
 	// SubmitOpenHandsMessage in pkg/handlers/openhands.go.
 	go func(launched model.AgentScheduledTaskRun, agentID, threadID, messageID uuid.UUID, prompt string) {
-		err := agentruntime.RunOpencodeMessage(context.Background(), db,
+		err := agentruntime.RunAgentMessage(context.Background(), db,
 			agentID, threadID, messageID, prompt,
 			agentruntime.WithProcessTimeout(0))
 		if err == nil {
 			return
 		}
-		// RunOpencodeMessage can fail before opencode even starts, and its
+		// RunAgentMessage can fail before opencode even starts, and its
 		// deferred finalizeParent records only a status on the message, not a
 		// reason. Record the reason on the run here, or the reconciler has
 		// nothing to read it from and falls back to the generic "agent run
@@ -565,7 +565,7 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 
 		// Kill the sandbox process before failing the run.
 		//
-		// RunOpencodeMessage can return an error with opencode still running:
+		// RunAgentMessage can return an error with opencode still running:
 		// it starts the process, then attaches to its log stream, and a failure
 		// to attach returns without stopping anything. Scheduled runs pass
 		// WithProcessTimeout(0), so sandboxd will not kill it either, and the
@@ -986,7 +986,7 @@ func stopOverdueRun(ctx context.Context, db *gorm.DB, run *model.AgentScheduledT
 // It kills through the process recorded on this run's own message rather than
 // through StopRun, which selects the newest message still marked RUNNING. A run
 // reaching here has usually had its message finalized already --
-// RunOpencodeMessage's deferred finalizeParent marks it ERRORED on every error
+// RunAgentMessage's deferred finalizeParent marks it ERRORED on every error
 // path, including the ones that return with opencode still running -- so StopRun
 // would report ErrNoActiveRun and kill nothing.
 func confirmRunProcessStopped(ctx context.Context, db *gorm.DB, run *model.AgentScheduledTaskRun) bool {
@@ -1113,7 +1113,7 @@ func reconcileRunFromMessage(ctx context.Context, db *gorm.DB, run *model.AgentS
 		return true, finishRun(ctx, db, run, model.AgentScheduledTaskRunStatusFailed, detail)
 	case model.OH_MSG_STATUS_ERRORED:
 		// An ERRORED message is not evidence that opencode stopped:
-		// RunOpencodeMessage's deferred finalizeParent writes that status on
+		// RunAgentMessage's deferred finalizeParent writes that status on
 		// every error path, and a failure to attach to the log stream happens
 		// after the process has started and returns without stopping it.
 		// Finalizing on the message alone would free the agent beside a live

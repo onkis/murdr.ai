@@ -1016,7 +1016,7 @@ func TestRunTaskRunDefersWhenTheScheduledRunLimitIsReached(t *testing.T) {
 	require.NotNil(t, updated.MessageId)
 }
 
-// A failure to attach to the log stream returns from RunOpencodeMessage with
+// A failure to attach to the log stream returns from RunAgentMessage with
 // opencode already started and still running, and its deferred finalizeParent
 // has marked the parent message ERRORED on the way out. Reconciling that
 // message is what frees the agent, so it must wait for a confirmed kill: the

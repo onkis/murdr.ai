@@ -20,6 +20,10 @@ type AgentConvoThread struct {
 	// via `opencode run -s` on later runs so the conversation is remembered
 	// and only the newest message is sent. Cleared and re-minted when the
 	// sandbox loses its session storage ("Session not found").
+	//
+	// A thread that runs on pi holds "pi:<session id>" instead, where the
+	// session id is the thread's own ID. The prefix is how a run knows which
+	// runner holds the thread's history (pkg/agentruntime/harness.go).
 	ExternalThreadId string    `gorm:"type:text;" json:"external_thread_id"`
 	CreatedAt        time.Time `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt        time.Time `gorm:"autoUpdateTime" json:"updated_at"`

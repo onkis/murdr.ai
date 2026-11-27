@@ -194,7 +194,8 @@ type AgentSettings struct {
 	WorkDir  string `json:"work_dir"`  // Default working directory
 
 	// Which agent runner runs inside the sandbox when a message is
-	// submitted. Always "opencode" in the current implementation.
+	// submitted: "opencode" (also the meaning of "") or "pi". A thread keeps
+	// the runner it started with; see pkg/agentruntime/harness.go.
 	Runner string `json:"runner,omitempty"`
 
 	// Sandbox identity. Populated by ProvisionSandbox at agent

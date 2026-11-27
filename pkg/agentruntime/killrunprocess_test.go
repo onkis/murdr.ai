@@ -19,7 +19,7 @@ import (
 // is ever cleaned up.
 
 func TestKillRunProcessKillsRegardlessOfMessageStatus(t *testing.T) {
-	// The scheduler calls this after RunOpencodeMessage has already finalized
+	// The scheduler calls this after RunAgentMessage has already finalized
 	// the message as errored. StopRun cannot help there — it only looks for a
 	// message still marked running — but the process is still alive.
 	fixture := newStopFixture(t, "scratch-opencode-abc123")

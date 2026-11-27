@@ -147,7 +147,7 @@ func TestPrepareSandboxEnv_NoScrapingBeeKey_OmitsWebSearchTool(t *testing.T) {
 	bx, fs := newFakeSandbox(t)
 	cfg := seedEnvAgent(t)
 
-	_, err := prepareSandboxEnv(context.Background(), bx, cfg)
+	_, err := prepareSandboxEnv(context.Background(), bx, cfg, opencodeHarness{})
 	require.NoError(t, err)
 
 	_, written := fs.file(opencodeWebSearchToolPath)
@@ -164,7 +164,7 @@ func TestPrepareSandboxEnv_WithScrapingBeeKey_WritesWebSearchTool(t *testing.T) 
 	bx, fs := newFakeSandbox(t)
 	cfg := seedEnvAgent(t)
 
-	_, err := prepareSandboxEnv(context.Background(), bx, cfg)
+	_, err := prepareSandboxEnv(context.Background(), bx, cfg, opencodeHarness{})
 	require.NoError(t, err)
 
 	got, written := fs.file(opencodeWebSearchToolPath)

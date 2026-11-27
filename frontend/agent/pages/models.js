@@ -54,16 +54,38 @@ export const OPENCODE_MODELS = [
 	{ value: "xai/grok-4.6", label: "Grok 4.6" }
 ]
 
+// Pi (https://pi.dev) takes the same provider/model identifiers as OpenCode and
+// uses the same proxy routes; see pkg/agentruntime/pirun.go::buildPiModels.
+export const PI_MODELS = OPENCODE_MODELS
+
 export const MODELS_BY_RUNNER = {
 	claude: CLAUDE_MODELS,
 	openhands: OPENHANDS_MODELS,
-	opencode: OPENCODE_MODELS
+	opencode: OPENCODE_MODELS,
+	pi: PI_MODELS
 }
 
 export const DEFAULT_MODEL_BY_RUNNER = {
 	claude: "claude-opus-4-7",
 	openhands: "openai/gpt-5.5",
-	opencode: "openai/gpt-5.6-terra"
+	opencode: "openai/gpt-5.6-terra",
+	pi: "openai/gpt-5.6-terra"
+}
+
+// The agent programs a user can choose between. The values mirror RunnerOpencode
+// and RunnerPi in pkg/agentruntime/harness.go; an agent with no runner stored
+// uses the default.
+export const DEFAULT_RUNNER = "opencode"
+export const AGENT_RUNNERS = [
+	{ value: "opencode", label: "OpenCode", hint: "Shows each reply when it is complete" },
+	{ value: "pi", label: "Pi", hint: "Shows replies as they are written" }
+]
+
+// Returns a runner the UI can offer: the agent's own when it is one of
+// AGENT_RUNNERS, otherwise the default.
+export function runnerOf (settings) {
+	const runner = settings?.runner
+	return AGENT_RUNNERS.some(r => r.value === runner) ? runner : DEFAULT_RUNNER
 }
 
 export const PROVIDER_LABELS = {

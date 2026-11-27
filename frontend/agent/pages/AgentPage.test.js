@@ -6,6 +6,7 @@ import AgentPage, {
 	AGENT_NAME_SAVE_DEBOUNCE_MS,
 	FILE_PATH_RE,
 	activityLabelForTurn,
+	applyLiveDelta,
 	buildConversationItems,
 	completedActivityLabel,
 	groupMessagesIntoTurns,
@@ -1531,6 +1532,37 @@ describe("turn activity presentation", () => {
 		expect(items.at(-1)._turn.activityRows).toHaveLength(1)
 	})
 
+	it("shows streaming text as a live bubble at the end of a running turn", () => {
+		const rows = [
+			{ id: "prompt-1", role: "user", kind: "user_prompt", status: "running", content: "hi" },
+			{ id: "step-1", role: "assistant", kind: "step_start", parent_user_message_id: "prompt-1" }
+		]
+
+		const items = buildConversationItems(rows, { "prompt-1": "Hello, wor" })
+
+		expect(items.map(item => item.id)).toEqual([
+			"prompt-1",
+			"live-text-prompt-1",
+			"turn-activity-prompt-1"
+		])
+		expect(items[1]).toMatchObject({ kind: "assistant_text", content: "Hello, wor", _live: true })
+	})
+
+	it("shows no live bubble for a turn that finished or has no text yet", () => {
+		const done = [{ id: "prompt-1", role: "user", kind: "user_prompt", status: "completed", content: "hi" }]
+		expect(buildConversationItems(done, { "prompt-1": "stale" }).map(item => item.id)).toEqual(["prompt-1"])
+
+		const running = [{ id: "prompt-2", role: "user", kind: "user_prompt", status: "running", content: "hi" }]
+		expect(buildConversationItems(running, { "prompt-2": "" }).map(item => item.id)).toEqual([
+			"prompt-2",
+			"turn-activity-prompt-2"
+		])
+		expect(buildConversationItems(running).map(item => item.id)).toEqual([
+			"prompt-2",
+			"turn-activity-prompt-2"
+		])
+	})
+
 	it("hides subagent completion prose while keeping its activity in the turn", () => {
 		const rows = turnRows()
 		rows.splice(3, 0, {
@@ -1832,6 +1864,7 @@ describe("message history paging", () => {
 		const urls = []
 		vi.stubGlobal("EventSource", class {
 			constructor (url) { urls.push(url) }
+			addEventListener () {}
 			close () {}
 		})
 		const http = makeHttp()
@@ -1844,6 +1877,63 @@ describe("message history paging", () => {
 
 		const since = new Date(new Date(newest.created_at).getTime() - 1).toISOString()
 		expect(urls).toEqual([`/api/openhands/thread/t-1/stream?since=${encodeURIComponent(since)}`])
+	})
+
+	it("shows streamed text while a turn runs and replaces it with the stored row", async () => {
+		let source
+		vi.stubGlobal("EventSource", class {
+			constructor () { this.listeners = {}; source = this }
+			addEventListener (name, fn) { this.listeners[name] = fn }
+			close () {}
+		})
+		const http = makeHttp()
+		seedLoad(http, agent, {
+			threads: [makeThread("t-1", "T")],
+			messagesByThread: { "t-1": [row("p-1", 1, { status: "running" })] }
+		})
+		const wrapper = await mountPage(http)
+		const delta = (seq, text, parent = "p-1") => source.listeners.delta({
+			data: JSON.stringify({ parent_user_message_id: parent, seq, text })
+		})
+		const live = () => wrapper.vm.conversationItems.filter(item => item._live).map(item => item.content)
+
+		delta(1, "Hel")
+		delta(2, "lo")
+		await flushPromises()
+		expect(live()).toEqual(["Hello"])
+		expect(wrapper.text()).toContain("Hello")
+
+		// Text for a turn this page has not loaded is dropped, not shown elsewhere.
+		delta(1, "stray", "p-unknown")
+		await flushPromises()
+		expect(live()).toEqual(["Hello"])
+
+		// The stored row carries the whole text and takes the live bubble's place.
+		source.onmessage({
+			data: JSON.stringify({
+				id: "a-1",
+				agent_convo_thread_id: "t-1",
+				role: "assistant",
+				kind: "assistant_text",
+				parent_user_message_id: "p-1",
+				content: "Hello",
+				created_at: new Date(Date.UTC(2026, 9, 1, 12, 0, 2)).toISOString()
+			})
+		})
+		await flushPromises()
+		expect(live()).toEqual([])
+		expect(wrapper.vm.conversationItems.map(item => item.id)).toContain("a-1")
+
+		// A second text block of the same run streams from a clean start.
+		delta(3, "Next")
+		await flushPromises()
+		expect(live()).toEqual(["Next"])
+
+		// The turn ends: nothing live is left behind.
+		source.onmessage({ data: JSON.stringify(row("p-1", 1, { status: "completed" })) })
+		await flushPromises()
+		expect(live()).toEqual([])
+		expect(wrapper.vm.liveTurnText).toEqual({})
 	})
 
 	it("prepends an older page and keeps the reader's place", async () => {
@@ -1908,5 +1998,25 @@ describe("message history paging", () => {
 
 		expect(wrapper.vm.hasOlderMessages).toBe(false)
 		expect(wrapper.vm.loadingOlderMessages).toBe(false)
+	})
+})
+
+describe("applyLiveDelta", () => {
+	it("appends deltas that arrive in order from the start", () => {
+		let state = applyLiveDelta(undefined, { seq: 1, text: "Hel" })
+		state = applyLiveDelta(state, { seq: 2, text: "lo " })
+		state = applyLiveDelta(state, { seq: 3, text: "there" })
+		expect(state).toEqual({ text: "Hello there", seq: 3 })
+	})
+
+	it("marks text it joined part-way through with an ellipsis", () => {
+		const state = applyLiveDelta(undefined, { seq: 40, text: " the end" })
+		expect(state).toEqual({ text: "… the end", seq: 40 })
+	})
+
+	it("starts the next text block cleanly after the previous one settled", () => {
+		// _settleLiveText empties the text and keeps the sequence number.
+		const settled = { text: "", seq: 12 }
+		expect(applyLiveDelta(settled, { seq: 13, text: "Next" })).toEqual({ text: "Next", seq: 13 })
 	})
 })
