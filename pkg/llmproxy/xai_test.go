@@ -46,12 +46,7 @@ func setupXAITest(t *testing.T, respond func(w http.ResponseWriter)) (*fiber.App
 	xaiUpstreamBaseOverride = srv.URL + "/openai"
 	t.Cleanup(func() { xaiUpstreamBaseOverride = "" })
 
-	withEnv(t, map[string]string{
-		"RUN_ENV":                  "DEV",
-		"AWS_ACCESS_KEY_ID":        "AKIATESTKEY",
-		"AWS_SECRET_ACCESS_KEY":    "testsecret",
-		"LLM_PROXY_BEDROCK_REGION": "us-east-1",
-	})
+	withEnv(t, map[string]string{"LLM_PROXY_BEDROCK_REGION": "us-east-1"})
 
 	fb := &fakeBackend{}
 

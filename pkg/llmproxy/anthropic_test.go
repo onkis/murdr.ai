@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/smithy-go"
 	"github.com/gofiber/fiber/v3"
 )
@@ -78,9 +79,11 @@ type fakeBedrockInvoker struct {
 	invokeErr   error
 	streamSrc   *fakeStream
 	invokeBody  []byte
+	gotCreds    aws.CredentialsProvider
 }
 
-func (f *fakeBedrockInvoker) InvokeModel(_ context.Context, modelID string, body []byte) ([]byte, error) {
+func (f *fakeBedrockInvoker) InvokeModel(_ context.Context, creds aws.CredentialsProvider, modelID string, body []byte) ([]byte, error) {
+	f.gotCreds = creds
 	f.wantModelID = modelID
 	f.gotBody = body
 	if f.invokeErr != nil {
@@ -89,7 +92,8 @@ func (f *fakeBedrockInvoker) InvokeModel(_ context.Context, modelID string, body
 	return f.invokeBody, nil
 }
 
-func (f *fakeBedrockInvoker) InvokeModelStream(_ context.Context, modelID string, body []byte) (bedrockEventStream, error) {
+func (f *fakeBedrockInvoker) InvokeModelStream(_ context.Context, creds aws.CredentialsProvider, modelID string, body []byte) (bedrockEventStream, error) {
+	f.gotCreds = creds
 	f.wantModelID = modelID
 	f.gotBody = body
 	if f.streamErr != nil {

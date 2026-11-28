@@ -1,0 +1,246 @@
+package model
+
+import (
+	"database/sql/driver"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"tiga-bot/pkg/util"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+// MaxProviderCredentialBytes is the longest key an admin may save.
+const MaxProviderCredentialBytes = 1 << 10
+
+// OrgProviderCredentials are the model-provider keys a team admin enters on
+// the Settings page. The LLM proxy uses them for every model call the org's
+// agents make (see llmproxy/tigabackend.Backend.ProviderCredentials); there is
+// no server-wide fallback.
+//
+// The AWS keys are for Bedrock, which serves the Claude and Grok models. The
+// secret values are stored only in encrypted form (util.EncryptString), and
+// the API returns View, never the values.
+type OrgProviderCredentials struct {
+	AWSAccessKeyID        string     `json:"aws_access_key_id,omitempty"`
+	AWSSecretAccessKeyEnc string     `json:"aws_secret_access_key_enc,omitempty"`
+	AWSSecretLast4        string     `json:"aws_secret_last4,omitempty"`
+	AWSUpdatedAt          *time.Time `json:"aws_updated_at,omitempty"`
+
+	OpenAIAPIKeyEnc string     `json:"openai_api_key_enc,omitempty"`
+	OpenAILast4     string     `json:"openai_last4,omitempty"`
+	OpenAIUpdatedAt *time.Time `json:"openai_updated_at,omitempty"`
+}
+
+// OrgProviderCredentialsView is the API form of OrgProviderCredentials. It
+// says which keys are set and shows a last-4 hint, and holds no key.
+type OrgProviderCredentialsView struct {
+	AWS    OrgAWSCredentialsView `json:"aws"`
+	OpenAI OrgOpenAIKeyView      `json:"openai"`
+}
+
+type OrgAWSCredentialsView struct {
+	Configured       bool       `json:"configured"`
+	AccessKeyIDLast4 string     `json:"access_key_id_last4"`
+	SecretLast4      string     `json:"secret_last4"`
+	UpdatedAt        *time.Time `json:"updated_at"`
+}
+
+type OrgOpenAIKeyView struct {
+	Configured bool       `json:"configured"`
+	Last4      string     `json:"last4"`
+	UpdatedAt  *time.Time `json:"updated_at"`
+}
+
+// Value Marshal
+func (c OrgProviderCredentials) Value() (driver.Value, error) {
+	return json.Marshal(c)
+}
+
+// Scan Unmarshal
+func (c *OrgProviderCredentials) Scan(value interface{}) error {
+	if value == nil {
+		*c = OrgProviderCredentials{}
+		return nil
+	}
+	b, ok := value.([]byte)
+	if !ok {
+		return errors.New("type assertion to []byte failed")
+	}
+	return json.Unmarshal(b, c)
+}
+
+// cleanProviderCredential trims value and reports whether it can be a key:
+// not empty, one token, and within the size limit.
+func cleanProviderCredential(label, value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", fmt.Errorf("%s is required", label)
+	}
+	if len(value) > MaxProviderCredentialBytes {
+		return "", fmt.Errorf("%s must be at most %d bytes", label, MaxProviderCredentialBytes)
+	}
+	if strings.ContainsAny(value, " \t\r\n") {
+		return "", fmt.Errorf("%s must not contain spaces or line breaks", label)
+	}
+	return value, nil
+}
+
+// encryptProviderCredential encrypts a cleaned key for storage.
+func encryptProviderCredential(label, value string) (string, error) {
+	// EncryptString passes an "enc:"-prefixed value through unchanged, so such
+	// a value would be stored as if it were ciphertext.
+	if util.IsEncryptedString(value) {
+		return "", fmt.Errorf(`%s must not start with "enc:"`, label)
+	}
+	enc, err := util.EncryptString(value)
+	if err != nil {
+		return "", fmt.Errorf("encrypt %s: %w", label, err)
+	}
+	return enc, nil
+}
+
+// decryptProviderCredential returns the plaintext of a stored key. A value
+// without the "enc:" prefix is an error: the setters always encrypt, so
+// plaintext means the value was stored some other way.
+func decryptProviderCredential(label, enc string) (string, error) {
+	if !util.IsEncryptedString(enc) {
+		return "", fmt.Errorf("stored %s is not encrypted", label)
+	}
+	value, err := util.DecryptString(enc)
+	if err != nil {
+		return "", fmt.Errorf("decrypt %s: %w", label, err)
+	}
+	if value == "" {
+		return "", fmt.Errorf("stored %s is empty", label)
+	}
+	return value, nil
+}
+
+// SetAWS replaces the AWS key pair. Both parts are required.
+func (c *OrgProviderCredentials) SetAWS(accessKeyID, secretAccessKey string) error {
+	id, err := cleanProviderCredential("AWS access key ID", accessKeyID)
+	if err != nil {
+		return err
+	}
+	secret, err := cleanProviderCredential("AWS secret access key", secretAccessKey)
+	if err != nil {
+		return err
+	}
+	enc, err := encryptProviderCredential("AWS secret access key", secret)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	c.AWSAccessKeyID = id
+	c.AWSSecretAccessKeyEnc = enc
+	c.AWSSecretLast4 = secretLast4(secret)
+	c.AWSUpdatedAt = &now
+	return nil
+}
+
+// ClearAWS removes the AWS key pair.
+func (c *OrgProviderCredentials) ClearAWS() {
+	c.AWSAccessKeyID = ""
+	c.AWSSecretAccessKeyEnc = ""
+	c.AWSSecretLast4 = ""
+	c.AWSUpdatedAt = nil
+}
+
+// SetOpenAI replaces the OpenAI API key.
+func (c *OrgProviderCredentials) SetOpenAI(apiKey string) error {
+	key, err := cleanProviderCredential("OpenAI API key", apiKey)
+	if err != nil {
+		return err
+	}
+	enc, err := encryptProviderCredential("OpenAI API key", key)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	c.OpenAIAPIKeyEnc = enc
+	c.OpenAILast4 = secretLast4(key)
+	c.OpenAIUpdatedAt = &now
+	return nil
+}
+
+// ClearOpenAI removes the OpenAI API key.
+func (c *OrgProviderCredentials) ClearOpenAI() {
+	c.OpenAIAPIKeyEnc = ""
+	c.OpenAILast4 = ""
+	c.OpenAIUpdatedAt = nil
+}
+
+func (c OrgProviderCredentials) hasAWS() bool {
+	return c.AWSAccessKeyID != "" && c.AWSSecretAccessKeyEnc != ""
+}
+
+// DecryptedAWS returns the AWS key pair. ok is false when none is set. An
+// error means a pair is set but cannot be read.
+func (c OrgProviderCredentials) DecryptedAWS() (accessKeyID, secretAccessKey string, ok bool, err error) {
+	if !c.hasAWS() {
+		return "", "", false, nil
+	}
+	secret, err := decryptProviderCredential("AWS secret access key", c.AWSSecretAccessKeyEnc)
+	if err != nil {
+		return "", "", false, err
+	}
+	return c.AWSAccessKeyID, secret, true, nil
+}
+
+// DecryptedOpenAIKey returns the OpenAI API key. ok is false when none is
+// set. An error means a key is set but cannot be read.
+func (c OrgProviderCredentials) DecryptedOpenAIKey() (apiKey string, ok bool, err error) {
+	if c.OpenAIAPIKeyEnc == "" {
+		return "", false, nil
+	}
+	key, err := decryptProviderCredential("OpenAI API key", c.OpenAIAPIKeyEnc)
+	if err != nil {
+		return "", false, err
+	}
+	return key, true, nil
+}
+
+// View returns the credentials without their values, for the API.
+func (c OrgProviderCredentials) View() OrgProviderCredentialsView {
+	v := OrgProviderCredentialsView{}
+	if c.hasAWS() {
+		v.AWS = OrgAWSCredentialsView{
+			Configured:       true,
+			AccessKeyIDLast4: secretLast4(c.AWSAccessKeyID),
+			SecretLast4:      c.AWSSecretLast4,
+			UpdatedAt:        c.AWSUpdatedAt,
+		}
+	}
+	if c.OpenAIAPIKeyEnc != "" {
+		v.OpenAI = OrgOpenAIKeyView{
+			Configured: true,
+			Last4:      c.OpenAILast4,
+			UpdatedAt:  c.OpenAIUpdatedAt,
+		}
+	}
+	return v
+}
+
+// LoadOrgProviderCredentials reads only the credentials column of one org.
+func LoadOrgProviderCredentials(db *gorm.DB, orgId uuid.UUID) (OrgProviderCredentials, error) {
+	org := Org{}
+	err := db.Select("provider_credentials").Where("id = ?", orgId).First(&org).Error
+	if err != nil {
+		return OrgProviderCredentials{}, fmt.Errorf("load org provider credentials: %w", err)
+	}
+	return org.ProviderCredentials, nil
+}
+
+// SaveOrgProviderCredentials writes only the credentials column of one org.
+func SaveOrgProviderCredentials(db *gorm.DB, orgId uuid.UUID, c OrgProviderCredentials) error {
+	err := db.Model(&Org{}).Where("id = ?", orgId).Update("provider_credentials", c).Error
+	if err != nil {
+		return fmt.Errorf("save org provider credentials: %w", err)
+	}
+	return nil
+}

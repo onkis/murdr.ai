@@ -148,9 +148,13 @@ func (x *proxy) runOpenAI(c fiber.Ctx, upstreamPath string) error {
 		return respondProviderError(c, providerOpenAI, 402, codeOpenAIQuota, "credit limit exceeded")
 	}
 
-	upstreamKey, kerr := upstreamEnvKey(providerOpenAI)
-	if kerr != nil {
-		return respondProviderError(c, providerOpenAI, 500, codeOpenAIInternal, "upstream not configured")
+	creds, ok, cerr := x.providerCredentials(c, providerOpenAI, ac)
+	if !ok {
+		return cerr
+	}
+	upstreamKey := creds.OpenAIKey
+	if upstreamKey == "" {
+		return respondCredentialsNotSet(c, providerOpenAI, msgOpenAIKeyNotSet)
 	}
 
 	// Secret scrubbing is always on: fail closed if the agent's secrets

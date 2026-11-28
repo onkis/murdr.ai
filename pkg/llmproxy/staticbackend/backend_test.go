@@ -164,3 +164,30 @@ func TestRecordUsage_WritesOneJSONLine(t *testing.T) {
 		t.Errorf("ts missing or not a string: %v", rec["ts"])
 	}
 }
+
+// The CLI has one set of provider keys for every caller, from its environment.
+func TestProviderCredentials_ComeFromTheEnvironment(t *testing.T) {
+	t.Setenv("RUN_ENV", "DEV")
+	t.Setenv("LLM_PROXY_OPENAI_KEY", "sk-cli-key")
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIACLIKEY")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "cli-secret")
+	b := mustNew(t, Config{NoAuth: true})
+
+	creds, err := b.ProviderCredentials(context.Background(), llmproxy.AgentCtx{})
+	if err != nil {
+		t.Fatalf("ProviderCredentials: %v", err)
+	}
+	if creds.OpenAIKey != "sk-cli-key" {
+		t.Errorf("OpenAIKey: got %q want sk-cli-key", creds.OpenAIKey)
+	}
+	if creds.AWS == nil {
+		t.Fatal("AWS credentials are nil")
+	}
+	got, err := creds.AWS.Retrieve(context.Background())
+	if err != nil {
+		t.Fatalf("retrieve: %v", err)
+	}
+	if got.AccessKeyID != "AKIACLIKEY" {
+		t.Errorf("AccessKeyID: got %q want AKIACLIKEY", got.AccessKeyID)
+	}
+}

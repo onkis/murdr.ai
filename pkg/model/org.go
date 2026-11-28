@@ -18,9 +18,12 @@ type Org struct {
 	// LLMProxyDisabled is the org-level kill switch for the LLM proxy: when
 	// set, the proxy rejects every agent token in the org (see
 	// llmproxy/tigabackend.Backend.Authenticate).
-	LLMProxyDisabled bool      `gorm:"column:llm_proxy_disabled;not null;default:false" json:"llm_proxy_disabled"`
-	CreatedAt        time.Time `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt        time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+	LLMProxyDisabled bool `gorm:"column:llm_proxy_disabled;not null;default:false" json:"llm_proxy_disabled"`
+	// ProviderCredentials are the org's AWS (Bedrock) and OpenAI keys. They
+	// are never part of the org JSON; see handlers.GetOrgProviderCredentials.
+	ProviderCredentials OrgProviderCredentials `gorm:"type:jsonb;not null;default:'{}'" json:"-"`
+	CreatedAt           time.Time              `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt           time.Time              `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 // BeforeCreate - Set org.ID => UUID

@@ -17,11 +17,11 @@ This revision runs locally with Docker Compose and assumes AWS for email and fil
   - **Linux**: Docker Engine in its normal root mode (not rootless) with Compose v2. `make sandbox-host` installs gVisor into it.
   - **macOS**: [Lima](https://lima-vm.io/) (`brew install lima`) and the `docker` command-line client. gVisor needs Linux, so `make sandbox-host` creates a Lima VM with Docker and gVisor in it, and `make up` runs the stack there. The VM takes 4 CPUs, 12 GB of memory and up to 60 GB of disk by default (`LIMA_CPUS`, `LIMA_MEMORY_GB`, `LIMA_DISK_GB`).
   - Plan for up to 4 GB of memory per running agent.
-- **LLM credentials**: an OpenAI API key for OpenAI models; Anthropic and xAI (Grok) models go through AWS Bedrock, so the AWS account below needs Bedrock model access for them.
+- **LLM credentials**: an OpenAI API key for OpenAI models, and an AWS access key with Bedrock model access for Anthropic and xAI (Grok) models, which go through AWS Bedrock. Its IAM user needs `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`. You enter these in the app after you log in (step 8), not in `.env`.
 - **AWS**, all in **us-east-1** (the region is fixed in this revision):
   - an **S3 bucket** for uploaded plugin zips (`S3_BUCKET`)
   - a **verified SES sender**: an address or domain verified in SES (`EMAIL_SENDER`). Login codes and invites are emailed from it. While your SES account is in the SES sandbox, every recipient must be verified too.
-  - an access key whose IAM user may `s3:GetObject`/`s3:PutObject` on the bucket, `ses:SendEmail`, and `bedrock:InvokeModel`/`bedrock:InvokeModelWithResponseStream`
+  - an access key whose IAM user may `s3:GetObject`/`s3:PutObject` on the bucket, and `ses:SendEmail`
 - **An https URL for the server** (`HOST`). People sign in through it: the stack runs in production mode, where the session cookie needs https. For a local install use a Cloudflare tunnel (below). Agent sandboxes do not use this URL; they call the server directly over a private network.
 - **The agent image** (built once with `make build-agent-image`; no registry needed):
   - `make`
@@ -123,11 +123,15 @@ Bootstrap runs once; it refuses when the instance already has a team.
 
 Open `HOST` (the public https URL, not `http://localhost:3000`: the containers run with `RUN_ENV=PRODUCTION`, so session cookies are `Secure` and need https). Enter your email; tiga-bot emails a login code from `EMAIL_SENDER`. Enter the code.
 
-### 8. Invite a teammate
+### 8. Add your model provider keys
+
+As an admin, open **Settings** and fill in **Model providers**: the AWS access key ID and secret access key for Bedrock (Claude and Grok models), and the OpenAI API key (GPT models and scheduled-run summaries). The keys are stored encrypted with `AES_SECRET` and are never shown again. Agents cannot call a provider until its key is set; a model call without one fails with a message that points here.
+
+### 9. Invite a teammate
 
 As an admin, open **Users** and use **Invite a user**. The invitee gets an email and signs in with their address and an emailed login code.
 
-### 9. Create an agent
+### 10. Create an agent
 
 Open **Agents** and click **New Agent**, pick a model, and send it a prompt. Creating the agent starts its sandbox from `AGENT_IMAGE`.
 

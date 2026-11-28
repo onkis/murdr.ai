@@ -9,7 +9,7 @@ package llmproxy
 import (
 	"bufio"
 	"bytes"
-	"errors"
+	"context"
 	"io"
 	"log"
 	"net/http"
@@ -303,24 +303,47 @@ func proxyUpstreamCode(p provider) string {
 	return codeOpenAIUpstream
 }
 
-// upstreamEnvKey reads the provider's upstream API key from env, falling back
-// to the shared keys used by pkg/ai when dedicated ones aren't set.
-//
-// Anthropic-shaped traffic does not use an upstream API key — it goes through
-// AWS Bedrock with bearer-token auth handled separately. Only OpenAI is
-// expected here.
-func upstreamEnvKey(p provider) (string, error) {
-	var key, fallback string
-	if p == providerOpenAI {
-		key, fallback = os.Getenv("LLM_PROXY_OPENAI_KEY"), os.Getenv("OPENAI_API_KEY")
+// EnvCredentials reads provider keys from the process environment: the OpenAI
+// key from LLM_PROXY_OPENAI_KEY, then OPENAI_API_KEY, and AWS credentials as
+// loadBedrockAWSConfig resolves them. It is for backends with one set of keys
+// for every caller (staticbackend, the llmproxy CLI). The tiga-bot server
+// does not use it: each org enters its own keys.
+func EnvCredentials(ctx context.Context) (Credentials, error) {
+	cfg, err := loadBedrockAWSConfig(ctx)
+	if err != nil {
+		return Credentials{}, err
 	}
+	key := os.Getenv("LLM_PROXY_OPENAI_KEY")
 	if key == "" {
-		key = fallback
+		key = os.Getenv("OPENAI_API_KEY")
 	}
-	if key == "" {
-		return "", errors.New("upstream API key not set")
+	return Credentials{OpenAIKey: key, AWS: cfg.Credentials}, nil
+}
+
+const (
+	msgOpenAIKeyNotSet = "OpenAI API key is not set. A team admin can add it in Settings."
+	msgAWSKeysNotSet   = "AWS credentials for Bedrock are not set. A team admin can add them in Settings."
+)
+
+// providerCredentials loads the caller's upstream keys. On failure it writes
+// the 500 and returns ok=false.
+func (x *proxy) providerCredentials(c fiber.Ctx, p provider, ac AgentCtx) (creds Credentials, ok bool, err error) {
+	creds, cerr := x.backend.ProviderCredentials(c.Context(), ac)
+	if cerr != nil {
+		log.Printf("llmproxy: load provider credentials (org=%s): %v", ac.OrgID, cerr)
+		return Credentials{}, false, respondProviderError(c, p, http.StatusInternalServerError, proxyInternalCode(p), "provider credentials could not be loaded")
 	}
-	return key, nil
+	return creds, true, nil
+}
+
+// respondCredentialsNotSet answers a caller that has no key for p. It is a
+// 403, not a 5xx, so clients do not retry it as a server fault.
+func respondCredentialsNotSet(c fiber.Ctx, p provider, msg string) error {
+	code := codeOpenAIPermDenied
+	if p == providerAnthropic {
+		code = codeAnthropicPermission
+	}
+	return respondProviderError(c, p, http.StatusForbidden, code, msg)
 }
 
 // proxy binds the route handlers to a Backend.

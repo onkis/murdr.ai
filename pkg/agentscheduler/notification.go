@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"os"
 	"strings"
 	"time"
 
 	"tiga-bot/pkg/ai"
 	"tiga-bot/pkg/awsemail"
+	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/queue"
 
@@ -152,11 +152,30 @@ func loadRunTranscript(ctx context.Context, db *gorm.DB, run model.AgentSchedule
 	return b.String(), nil
 }
 
-func generateCompletionSummary(ctx context.Context, run model.AgentScheduledTaskRun, task model.AgentScheduledTask, transcript string) (completionSummary, error) {
-	if os.Getenv("OPENAI_API_KEY") == "" {
-		return completionSummary{}, errors.New("OPENAI_API_KEY is not configured")
+// summaryOpenAIKey returns the OpenAI API key the org saved on the Settings
+// page. The summary is written with the org's own key, like its agents' model
+// calls; without one the caller falls back to the plain summary.
+func summaryOpenAIKey(db *gorm.DB, orgId uuid.UUID) (string, error) {
+	creds, err := model.LoadOrgProviderCredentials(db, orgId)
+	if err != nil {
+		return "", err
 	}
-	client := ai.NewClient(os.Getenv("OPENAI_API_KEY"), run.OrgId, run.AgentConfigId)
+	key, ok, err := creds.DecryptedOpenAIKey()
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", errors.New("OpenAI API key is not set for this org")
+	}
+	return key, nil
+}
+
+func generateCompletionSummary(ctx context.Context, run model.AgentScheduledTaskRun, task model.AgentScheduledTask, transcript string) (completionSummary, error) {
+	openAIKey, err := summaryOpenAIKey(database.DB.WithContext(ctx), run.OrgId)
+	if err != nil {
+		return completionSummary{}, err
+	}
+	client := ai.NewClient(openAIKey, run.OrgId, run.AgentConfigId)
 	res, err := ai.CreateChatCompletionWithTracking(client, ctx, ai.AI_FEATURE_OPENHANDS_AGENT, openai.ChatCompletionRequest{
 		Model:           "gpt-6-luna",
 		ReasoningEffort: "none",

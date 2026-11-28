@@ -145,6 +145,11 @@ func Initialize(app *fiber.App) {
 	/* Org and User Settings */
 	app.Get("/api/org", middleware.RequiresUser, handlers.GetOrgForUser)
 	app.Put("/api/org/:id", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.UpdateOrgForUser)
+	app.Get("/api/org/:id/provider-credentials", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.GetOrgProviderCredentials)
+	app.Put("/api/org/:id/provider-credentials/aws", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.SetOrgAWSCredentials)
+	app.Delete("/api/org/:id/provider-credentials/aws", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.DeleteOrgAWSCredentials)
+	app.Put("/api/org/:id/provider-credentials/openai", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.SetOrgOpenAIKey)
+	app.Delete("/api/org/:id/provider-credentials/openai", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.DeleteOrgOpenAIKey)
 	app.Get("/api/users", middleware.RequiresUser, handlers.GetUsersForOrg)
 	app.Get("/api/users-roles", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.ListUsersAndRoles)
 	app.Get("/api/org/:id/credit-usage", middleware.RequiresUser, handlers.GetCreditUsageForOrg)

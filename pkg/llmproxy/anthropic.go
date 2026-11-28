@@ -109,9 +109,9 @@ func bedrockRegion() string {
 	return v
 }
 
-// loadBedrockAWSConfig builds the aws.Config used to call Bedrock. Mirrors
-// pkg/s3/s3.go:getAWSConfig — default chain in PRODUCTION (ECS task role on
-// Fargate), static credentials from env in dev.
+// loadBedrockAWSConfig resolves AWS credentials from the process environment,
+// for EnvCredentials. Mirrors pkg/s3/s3.go:getAWSConfig — default chain in
+// PRODUCTION (ECS task role on Fargate), static credentials from env in dev.
 func loadBedrockAWSConfig(ctx context.Context) (aws.Config, error) {
 	cfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(bedrockRegion()))
 	if err != nil {
@@ -359,35 +359,42 @@ type bedrockEventStream interface {
 	Err() error
 }
 
+// bedrockInvoker calls Bedrock as the given credentials. Every call names its
+// own, because each org brings its own AWS keys.
 type bedrockInvoker interface {
-	InvokeModel(ctx context.Context, modelID string, body []byte) ([]byte, error)
-	InvokeModelStream(ctx context.Context, modelID string, body []byte) (bedrockEventStream, error)
+	InvokeModel(ctx context.Context, creds aws.CredentialsProvider, modelID string, body []byte) ([]byte, error)
+	InvokeModelStream(ctx context.Context, creds aws.CredentialsProvider, modelID string, body []byte) (bedrockEventStream, error)
+}
+
+// withBedrockCredentials makes one SDK call sign with creds.
+func withBedrockCredentials(creds aws.CredentialsProvider) func(*bedrockruntime.Options) {
+	return func(o *bedrockruntime.Options) { o.Credentials = creds }
 }
 
 type sdkBedrockInvoker struct {
 	cli *bedrockruntime.Client
 }
 
-func (s *sdkBedrockInvoker) InvokeModel(ctx context.Context, modelID string, body []byte) ([]byte, error) {
+func (s *sdkBedrockInvoker) InvokeModel(ctx context.Context, creds aws.CredentialsProvider, modelID string, body []byte) ([]byte, error) {
 	out, err := s.cli.InvokeModel(ctx, &bedrockruntime.InvokeModelInput{
 		ModelId:     aws.String(modelID),
 		Body:        body,
 		ContentType: aws.String("application/json"),
 		Accept:      aws.String("application/json"),
-	})
+	}, withBedrockCredentials(creds))
 	if err != nil {
 		return nil, err
 	}
 	return out.Body, nil
 }
 
-func (s *sdkBedrockInvoker) InvokeModelStream(ctx context.Context, modelID string, body []byte) (bedrockEventStream, error) {
+func (s *sdkBedrockInvoker) InvokeModelStream(ctx context.Context, creds aws.CredentialsProvider, modelID string, body []byte) (bedrockEventStream, error) {
 	out, err := s.cli.InvokeModelWithResponseStream(ctx, &bedrockruntime.InvokeModelWithResponseStreamInput{
 		ModelId:     aws.String(modelID),
 		Body:        body,
 		ContentType: aws.String("application/json"),
 		Accept:      aws.String("application/json"),
-	})
+	}, withBedrockCredentials(creds))
 	if err != nil {
 		return nil, err
 	}
@@ -428,22 +435,22 @@ func (a *sdkEventStreamAdapter) Close() error { return a.src.Close() }
 func (a *sdkEventStreamAdapter) Err() error   { return a.src.Err() }
 
 var (
-	bedrockCfgOnce    sync.Once
-	bedrockCfg        aws.Config
-	bedrockCfgInitErr error
-
 	bedrockOnce        sync.Once
 	bedrockInvokerInst bedrockInvoker
 	bedrockInitErr     error
 )
 
-// getBedrockAWSConfig loads the process-wide aws.Config for Bedrock once and
-// shares it between the Anthropic SDK invoker and the xai SigV4 signer.
-func getBedrockAWSConfig(ctx context.Context) (aws.Config, error) {
-	bedrockCfgOnce.Do(func() {
-		bedrockCfg, bedrockCfgInitErr = loadBedrockAWSConfig(ctx)
-	})
-	return bedrockCfg, bedrockCfgInitErr
+// bedrockSharedConfig is the aws.Config of the shared Bedrock client: region
+// and SDK defaults, with anonymous credentials.
+func bedrockSharedConfig(ctx context.Context) (aws.Config, error) {
+	cfg, err := awsconfig.LoadDefaultConfig(ctx,
+		awsconfig.WithRegion(bedrockRegion()),
+		awsconfig.WithCredentialsProvider(aws.AnonymousCredentials{}),
+	)
+	if err != nil {
+		return cfg, fmt.Errorf("load aws config: %w", err)
+	}
+	return cfg, nil
 }
 
 // bedrockInvokerOverride is a test hook — when set, replaces the SDK-backed invoker.
@@ -453,8 +460,12 @@ func getBedrockInvoker(ctx context.Context) (bedrockInvoker, error) {
 	if bedrockInvokerOverride != nil {
 		return bedrockInvokerOverride, nil
 	}
+	// One client for the process, shared by every org. It holds no usable
+	// credentials of its own: each call passes the caller's, and a call that
+	// did not would be sent unsigned and refused, never signed with the
+	// server's own AWS identity.
 	bedrockOnce.Do(func() {
-		cfg, err := getBedrockAWSConfig(ctx)
+		cfg, err := bedrockSharedConfig(ctx)
 		if err != nil {
 			bedrockInitErr = err
 			return
@@ -479,6 +490,14 @@ func (x *proxy) handleAnthropicMessages(c fiber.Ctx) error {
 		return respondProviderError(c, providerAnthropic, http.StatusInternalServerError, codeAnthropicInternal, "limit check failed")
 	} else if over {
 		return respondProviderError(c, providerAnthropic, http.StatusPaymentRequired, codeAnthropicPermission, "credit limit exceeded")
+	}
+
+	creds, ok, cerr := x.providerCredentials(c, providerAnthropic, ac)
+	if !ok {
+		return cerr
+	}
+	if creds.AWS == nil {
+		return respondCredentialsNotSet(c, providerAnthropic, msgAWSKeysNotSet)
 	}
 
 	invoker, err := getBedrockInvoker(c.Context())
@@ -509,13 +528,13 @@ func (x *proxy) handleAnthropicMessages(c fiber.Ctx) error {
 	translated = scrubRequest(translated, secrets)
 
 	if isStream {
-		return x.runBedrockStreaming(c, invoker, bedrockID, inboundModel, translated, ac, secrets)
+		return x.runBedrockStreaming(c, invoker, creds.AWS, bedrockID, inboundModel, translated, ac, secrets)
 	}
-	return x.runBedrockNonStreaming(c, invoker, bedrockID, inboundModel, translated, ac, secrets)
+	return x.runBedrockNonStreaming(c, invoker, creds.AWS, bedrockID, inboundModel, translated, ac, secrets)
 }
 
-func (x *proxy) runBedrockNonStreaming(c fiber.Ctx, invoker bedrockInvoker, bedrockID, inboundModel string, body []byte, ac AgentCtx, secrets []Secret) error {
-	out, err := invoker.InvokeModel(c.Context(), bedrockID, body)
+func (x *proxy) runBedrockNonStreaming(c fiber.Ctx, invoker bedrockInvoker, creds aws.CredentialsProvider, bedrockID, inboundModel string, body []byte, ac AgentCtx, secrets []Secret) error {
+	out, err := invoker.InvokeModel(c.Context(), creds, bedrockID, body)
 	if err != nil {
 		status, code, msg := mapBedrockError(err)
 		return respondProviderError(c, providerAnthropic, status, code, msg)
@@ -532,8 +551,8 @@ func (x *proxy) runBedrockNonStreaming(c fiber.Ctx, invoker bedrockInvoker, bedr
 	return c.Send(out)
 }
 
-func (x *proxy) runBedrockStreaming(c fiber.Ctx, invoker bedrockInvoker, bedrockID, inboundModel string, body []byte, ac AgentCtx, secrets []Secret) error {
-	stream, err := invoker.InvokeModelStream(c.Context(), bedrockID, body)
+func (x *proxy) runBedrockStreaming(c fiber.Ctx, invoker bedrockInvoker, creds aws.CredentialsProvider, bedrockID, inboundModel string, body []byte, ac AgentCtx, secrets []Secret) error {
+	stream, err := invoker.InvokeModelStream(c.Context(), creds, bedrockID, body)
 	if err != nil {
 		status, code, msg := mapBedrockError(err)
 		return respondProviderError(c, providerAnthropic, status, code, msg)

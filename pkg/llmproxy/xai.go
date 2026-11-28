@@ -130,11 +130,14 @@ func (x *proxy) runXAI(c fiber.Ctx, upstreamPath string) error {
 		return respondProviderError(c, providerXAI, http.StatusBadRequest, "invalid_request_error", "invalid request body: "+rerr.Error())
 	}
 
-	cfg, cerr := getBedrockAWSConfig(c.Context())
-	if cerr != nil {
-		log.Printf("llmproxy: bedrock aws config: %v", cerr)
-		return respondProviderError(c, providerXAI, http.StatusInternalServerError, codeOpenAIInternal, "bedrock not configured: "+cerr.Error())
+	creds, ok, cerr := x.providerCredentials(c, providerXAI, ac)
+	if !ok {
+		return cerr
 	}
+	if creds.AWS == nil {
+		return respondCredentialsNotSet(c, providerXAI, msgAWSKeysNotSet)
+	}
+	cfg := aws.Config{Region: bedrockRegion(), Credentials: creds.AWS}
 
 	// Secret scrubbing is always on: fail closed if the agent's secrets
 	// cannot be resolved rather than forward the prompt unscrubbed.

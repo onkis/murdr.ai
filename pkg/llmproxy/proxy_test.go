@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 )
@@ -23,6 +24,28 @@ type fakeBackend struct {
 	secrets    []Secret
 	secretsErr error
 	recorded   []Usage
+	// creds, when set, replaces the default test credentials.
+	creds    *Credentials
+	credsErr error
+}
+
+// testCredentials are what fakeBackend hands the proxy unless a test sets
+// creds: every provider configured.
+func testCredentials() Credentials {
+	return Credentials{
+		OpenAIKey: "sk-test",
+		AWS:       credentials.NewStaticCredentialsProvider("AKIATESTKEY", "testsecret", ""),
+	}
+}
+
+func (f *fakeBackend) ProviderCredentials(context.Context, AgentCtx) (Credentials, error) {
+	if f.credsErr != nil {
+		return Credentials{}, f.credsErr
+	}
+	if f.creds != nil {
+		return *f.creds, nil
+	}
+	return testCredentials(), nil
 }
 
 func (f *fakeBackend) Authenticate(_ context.Context, bearer string) (AgentCtx, error) {

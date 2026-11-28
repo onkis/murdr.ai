@@ -1,6 +1,7 @@
 // Package tigabackend implements llmproxy.Backend against the tiga-bot
 // Postgres/Redis stack: HMAC agent tokens, org and agent credit limits,
-// per-agent Tiga API key scrubbing, and TokenUseTrack usage accounting.
+// per-org provider keys, per-agent Tiga API key scrubbing, and TokenUseTrack
+// usage accounting.
 package tigabackend
 
 import (
@@ -20,6 +21,7 @@ import (
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/util"
 
+	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -92,6 +94,38 @@ func (b *Backend) Authenticate(ctx context.Context, raw string) (llmproxy.AgentC
 	// Best-effort: a failed write just means the next request hits the DB.
 	_ = database.REDIS.Set(ctx, cacheKey, marshalAgentCtx(ac), authCacheTTL).Err()
 	return ac, nil
+}
+
+// ProviderCredentials returns the provider keys the caller's org saved on the
+// Settings page (model.OrgProviderCredentials). A provider the org has no key
+// for is left zero, and the proxy answers 403 for it; the server's own
+// environment is never a fallback. The keys are read from Postgres on every
+// request and not cached, so a key an admin changes or removes applies at
+// once.
+func (b *Backend) ProviderCredentials(ctx context.Context, ac llmproxy.AgentCtx) (llmproxy.Credentials, error) {
+	if ac.OrgID == uuid.Nil {
+		return llmproxy.Credentials{}, errors.New("orgId is nil | backend.go#ProviderCredentials")
+	}
+	saved, err := model.LoadOrgProviderCredentials(database.DB.WithContext(ctx), ac.OrgID)
+	if err != nil {
+		return llmproxy.Credentials{}, err
+	}
+
+	out := llmproxy.Credentials{}
+	openAIKey, _, err := saved.DecryptedOpenAIKey()
+	if err != nil {
+		return llmproxy.Credentials{}, err
+	}
+	out.OpenAIKey = openAIKey
+
+	accessKeyID, secretAccessKey, hasAWS, err := saved.DecryptedAWS()
+	if err != nil {
+		return llmproxy.Credentials{}, err
+	}
+	if hasAWS {
+		out.AWS = credentials.NewStaticCredentialsProvider(accessKeyID, secretAccessKey, "")
+	}
+	return out, nil
 }
 
 func marshalAgentCtx(a llmproxy.AgentCtx) string {

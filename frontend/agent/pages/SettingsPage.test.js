@@ -2,12 +2,27 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import SettingsPage from "./SettingsPage.vue"
 
-function makeHttp (usage = { spent: 1200, max_credit_budget: 5000, budget_reached: false }) {
+const NO_KEYS = {
+	aws: { configured: false, access_key_id_last4: "", secret_last4: "", updated_at: null },
+	openai: { configured: false, last4: "", updated_at: null }
+}
+const BOTH_KEYS = {
+	aws: { configured: true, access_key_id_last4: "MPLE", secret_last4: "EKEY", updated_at: "2026-11-28T00:00:00Z" },
+	openai: { configured: true, last4: "1234", updated_at: "2026-11-28T00:00:00Z" }
+}
+
+// makeHttp answers the page's two GETs by URL: credit usage and provider keys.
+function makeHttp (usage = { spent: 1200, max_credit_budget: 5000, budget_reached: false }, providers = NO_KEYS) {
 	return {
-		get: vi.fn().mockResolvedValue({ data: usage }),
-		put: vi.fn().mockResolvedValue({ data: {} }),
+		get: vi.fn((url) => Promise.resolve({ data: url.endsWith("/provider-credentials") ? providers : usage })),
+		put: vi.fn().mockResolvedValue({ data: BOTH_KEYS }),
+		delete: vi.fn().mockResolvedValue({ data: NO_KEYS }),
 		post: vi.fn().mockResolvedValue({ data: {} })
 	}
+}
+
+function usageCalls (http) {
+	return http.get.mock.calls.filter(([url]) => url === "/api/org/org-1/credit-usage")
 }
 
 async function mountPage (http) {
@@ -49,7 +64,7 @@ describe("SettingsPage", () => {
 
 		expect(http.put).toHaveBeenCalledWith("/api/org/org-1", { max_credit_budget: 12500 })
 		expect(window.AlertManager.success).toHaveBeenCalledWith("Budget saved")
-		expect(http.get).toHaveBeenCalledTimes(2)
+		expect(usageCalls(http)).toHaveLength(2)
 	})
 
 	it("shows a rejected budget's error", async () => {
@@ -71,6 +86,110 @@ describe("SettingsPage", () => {
 
 		expect(http.post).toHaveBeenCalledWith("/api/admin/update-sandbox-software")
 		expect(window.AlertManager.success).toHaveBeenCalledWith("Update sandbox software queued")
+	})
+
+	it("does not cap the page width", async () => {
+		const wrapper = await mountPage(makeHttp())
+		expect(wrapper.get("#SettingsPage").classes().some(c => c.startsWith("max-w-"))).toBe(false)
+	})
+
+	it("shows which model provider keys are not set, with their inputs", async () => {
+		const http = makeHttp()
+		const wrapper = await mountPage(http)
+		expect(http.get).toHaveBeenCalledWith("/api/org/org-1/provider-credentials")
+		expect(wrapper.get("#AwsProvider").text()).toContain("Not set")
+		expect(wrapper.get("#OpenaiProvider").text()).toContain("Not set")
+		expect(wrapper.find("#awsAccessKeyId").exists()).toBe(true)
+		expect(wrapper.get("#awsSecretAccessKey").attributes("type")).toBe("password")
+		expect(wrapper.get("#openaiApiKey").attributes("type")).toBe("password")
+	})
+
+	it("shows a masked hint for keys that are set, and no inputs", async () => {
+		const wrapper = await mountPage(makeHttp(undefined, BOTH_KEYS))
+		expect(wrapper.get("#AwsProvider").text()).toContain("••••MPLE")
+		expect(wrapper.get("#AwsProvider").text()).toContain("••••EKEY")
+		expect(wrapper.get("#OpenaiProvider").text()).toContain("••••1234")
+		expect(wrapper.find("#awsSecretAccessKey").exists()).toBe(false)
+		expect(wrapper.find("#openaiApiKey").exists()).toBe(false)
+	})
+
+	it("saves the AWS keys and clears them from the form", async () => {
+		const http = makeHttp()
+		const wrapper = await mountPage(http)
+		await wrapper.get("#awsAccessKeyId").setValue(" AKIAIOSFODNN7EXAMPLE ")
+		await wrapper.get("#awsSecretAccessKey").setValue("wJalrSECRETKEY")
+		await wrapper.get("#saveAwsKeys").trigger("click")
+		await flushPromises()
+
+		expect(http.put).toHaveBeenCalledWith("/api/org/org-1/provider-credentials/aws", {
+			access_key_id: "AKIAIOSFODNN7EXAMPLE",
+			secret_access_key: "wJalrSECRETKEY"
+		})
+		expect(window.AlertManager.success).toHaveBeenCalledWith("AWS keys saved")
+		expect(wrapper.get("#AwsProvider").text()).toContain("••••EKEY")
+		expect(wrapper.find("#awsSecretAccessKey").exists()).toBe(false)
+		expect(wrapper.vm.awsForm).toEqual({ accessKeyId: "", secretAccessKey: "" })
+	})
+
+	it("saves the OpenAI key", async () => {
+		const http = makeHttp()
+		const wrapper = await mountPage(http)
+		await wrapper.get("#openaiApiKey").setValue("sk-proj-abc1234")
+		await wrapper.get("#saveOpenaiKey").trigger("click")
+		await flushPromises()
+
+		expect(http.put).toHaveBeenCalledWith("/api/org/org-1/provider-credentials/openai", { api_key: "sk-proj-abc1234" })
+		expect(window.AlertManager.success).toHaveBeenCalledWith("OpenAI key saved")
+		expect(wrapper.get("#OpenaiProvider").text()).toContain("••••1234")
+	})
+
+	it("does not save an incomplete AWS key pair", async () => {
+		const http = makeHttp()
+		const wrapper = await mountPage(http)
+		await wrapper.get("#awsAccessKeyId").setValue("AKIAIOSFODNN7EXAMPLE")
+		await wrapper.vm.saveAwsKeys()
+		expect(http.put).not.toHaveBeenCalled()
+	})
+
+	it("shows the server's reason when a key is rejected and keeps the form", async () => {
+		const http = makeHttp()
+		http.put.mockRejectedValue({ response: { status: 400, data: "OpenAI API key must not contain spaces or line breaks" } })
+		const wrapper = await mountPage(http)
+		await wrapper.get("#openaiApiKey").setValue("sk bad")
+		await wrapper.get("#saveOpenaiKey").trigger("click")
+		await flushPromises()
+
+		expect(wrapper.get("#OpenaiProvider").text()).toContain("must not contain spaces")
+		expect(wrapper.get("#openaiApiKey").element.value).toBe("sk bad")
+	})
+
+	it("Replace opens the inputs for a key that is set, and Cancel closes them", async () => {
+		const wrapper = await mountPage(makeHttp(undefined, BOTH_KEYS))
+		await wrapper.get("#replaceOpenaiKey").trigger("click")
+		expect(wrapper.find("#openaiApiKey").exists()).toBe(true)
+		await wrapper.get("#cancelOpenaiKey").trigger("click")
+		expect(wrapper.find("#openaiApiKey").exists()).toBe(false)
+	})
+
+	it("removes a key after confirming", async () => {
+		const http = makeHttp(undefined, BOTH_KEYS)
+		const wrapper = await mountPage(http)
+		await wrapper.get("#removeAwsKeys").trigger("click")
+		await flushPromises()
+
+		expect(http.delete).toHaveBeenCalledWith("/api/org/org-1/provider-credentials/aws")
+		expect(window.AlertManager.success).toHaveBeenCalledWith("AWS keys removed")
+		expect(wrapper.get("#AwsProvider").text()).toContain("Not set")
+	})
+
+	it("says when the provider keys could not be loaded", async () => {
+		const http = makeHttp()
+		http.get = vi.fn((url) => url.endsWith("/provider-credentials")
+			? Promise.reject({ response: { status: 500, data: "" } })
+			: Promise.resolve({ data: { spent: 0, max_credit_budget: 0, budget_reached: false } }))
+		const wrapper = await mountPage(http)
+		expect(wrapper.get("#ProviderSettings").text()).toContain("Could not load provider keys.")
+		expect(wrapper.find("#openaiApiKey").exists()).toBe(false)
 	})
 
 	it("tells non-admins they cannot change settings", async () => {

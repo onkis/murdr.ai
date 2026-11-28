@@ -1,6 +1,7 @@
 // Package staticbackend implements llmproxy.Backend from static, command-line
 // style configuration: a fixed set of accepted bearer tokens, secrets to scrub
-// read from the process environment, no spend limits, and usage written as
+// read from the process environment, provider keys from the environment too,
+// no spend limits, and usage written as
 // JSON lines. It has no database dependency; the llmproxy CLI uses it.
 package staticbackend
 
@@ -42,6 +43,10 @@ type Backend struct {
 	tokens  []string
 	noAuth  bool
 	secrets []llmproxy.Secret
+
+	credsOnce sync.Once
+	creds     llmproxy.Credentials
+	credsErr  error
 
 	mu  sync.Mutex
 	enc *json.Encoder
@@ -106,6 +111,16 @@ func (b *Backend) Authenticate(_ context.Context, bearer string) (llmproxy.Agent
 // OverLimit never limits: the CLI has no credit ledger.
 func (b *Backend) OverLimit(context.Context, llmproxy.AgentCtx) (bool, error) {
 	return false, nil
+}
+
+// ProviderCredentials returns the same keys for every caller, read from the
+// environment on first use (see llmproxy.EnvCredentials). They are read once
+// because resolving the AWS default chain can mean a network call.
+func (b *Backend) ProviderCredentials(ctx context.Context, _ llmproxy.AgentCtx) (llmproxy.Credentials, error) {
+	b.credsOnce.Do(func() {
+		b.creds, b.credsErr = llmproxy.EnvCredentials(ctx)
+	})
+	return b.creds, b.credsErr
 }
 
 // LoadSecrets returns the bearer (as PROXY_TOKEN, when scrubbable) plus the
