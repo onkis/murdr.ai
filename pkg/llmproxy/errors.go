@@ -14,6 +14,9 @@ const (
 	// providerXAI serves Grok through Bedrock's OpenAI-compatible endpoint, so
 	// it speaks the OpenAI wire shape for both requests and errors.
 	providerXAI
+	// providerOpenRouter forwards to OpenRouter, which also speaks the OpenAI
+	// wire shape.
+	providerOpenRouter
 )
 
 // respondProviderError returns a provider-native error JSON body so the
@@ -32,7 +35,7 @@ func respondProviderError(c fiber.Ctx, p provider, status int, code, msg string)
 				"message": msg,
 			},
 		})
-	case providerOpenAI, providerXAI:
+	case providerOpenAI, providerXAI, providerOpenRouter:
 		body, _ = json.Marshal(map[string]any{
 			"error": map[string]any{
 				"type":    code,

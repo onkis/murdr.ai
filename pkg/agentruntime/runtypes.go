@@ -38,7 +38,7 @@ type lineEvents struct {
 type sandboxInputs struct {
 	// Model is the agent's model as "provider/model".
 	Model string
-	// Provider is the provider key of the agent's model: anthropic, openai or xai.
+	// Provider is the provider key of the agent's model: anthropic, openai, xai or openrouter.
 	Provider string
 	// APIKey authenticates to the provider (BYOK) or to the LLM proxy.
 	APIKey string

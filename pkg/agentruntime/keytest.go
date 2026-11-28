@@ -63,6 +63,12 @@ func ValidateProviderKey(ctx context.Context, s model.AgentSettings) error {
 			baseURL = "https://api.x.ai/v1"
 		}
 		response, err = request.SetAuthToken(s.APIKey).Post(baseURL + "/chat/completions")
+	case "openrouter":
+		label = "OpenRouter"
+		if baseURL == "" {
+			baseURL = "https://openrouter.ai/api/v1"
+		}
+		response, err = request.SetAuthToken(s.APIKey).Post(baseURL + "/chat/completions")
 	default:
 		return fmt.Errorf("unsupported provider for API key validation: %s", provider)
 	}

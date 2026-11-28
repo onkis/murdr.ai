@@ -14,6 +14,7 @@ func TestAgentSettings_ProviderFromModel(t *testing.T) {
 		{"anthropic/claude-opus-5", "anthropic"},
 		{"openai/gpt-5.6-terra", "openai"},
 		{"xai/grok-4.6", "xai"},
+		{"openrouter/google/gemini-2.5-pro", "openrouter"},
 		{"mistral/mixtral-8x7b", ""},
 		{"claude-opus-5", ""},
 		{"", ""},

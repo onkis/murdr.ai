@@ -4,11 +4,13 @@ import SettingsPage from "./SettingsPage.vue"
 
 const NO_KEYS = {
 	aws: { configured: false, access_key_id_last4: "", secret_last4: "", updated_at: null },
-	openai: { configured: false, last4: "", updated_at: null }
+	openai: { configured: false, last4: "", updated_at: null },
+	openrouter: { configured: false, last4: "", updated_at: null }
 }
 const BOTH_KEYS = {
 	aws: { configured: true, access_key_id_last4: "MPLE", secret_last4: "EKEY", updated_at: "2026-11-28T00:00:00Z" },
-	openai: { configured: true, last4: "1234", updated_at: "2026-11-28T00:00:00Z" }
+	openai: { configured: true, last4: "1234", updated_at: "2026-11-28T00:00:00Z" },
+	openrouter: { configured: true, last4: "9876", updated_at: "2026-11-28T00:00:00Z" }
 }
 
 // makeHttp answers the page's two GETs by URL: credit usage and provider keys.
@@ -141,6 +143,44 @@ describe("SettingsPage", () => {
 		expect(http.put).toHaveBeenCalledWith("/api/org/org-1/provider-credentials/openai", { api_key: "sk-proj-abc1234" })
 		expect(window.AlertManager.success).toHaveBeenCalledWith("OpenAI key saved")
 		expect(wrapper.get("#OpenaiProvider").text()).toContain("••••1234")
+	})
+
+	it("lists the providers in the order the model pickers use: OpenAI, AWS Bedrock, OpenRouter", async () => {
+		const wrapper = await mountPage(makeHttp())
+		const ids = wrapper.findAll("#ProviderSettings [id$='Provider']").map(el => el.attributes("id"))
+		expect(ids).toEqual(["OpenaiProvider", "AwsProvider", "OpenrouterProvider"])
+		expect(wrapper.get("#AwsProvider").text()).toContain("AWS Bedrock")
+	})
+
+	it("saves the OpenRouter key", async () => {
+		const http = makeHttp()
+		const wrapper = await mountPage(http)
+		expect(wrapper.get("#OpenrouterProvider").text()).toContain("Not set")
+		expect(wrapper.get("#openrouterApiKey").attributes("type")).toBe("password")
+		await wrapper.get("#openrouterApiKey").setValue(" sk-or-v1-abc9876 ")
+		await wrapper.get("#saveOpenrouterKey").trigger("click")
+		await flushPromises()
+
+		expect(http.put).toHaveBeenCalledWith("/api/org/org-1/provider-credentials/openrouter", { api_key: "sk-or-v1-abc9876" })
+		expect(window.AlertManager.success).toHaveBeenCalledWith("OpenRouter key saved")
+		expect(wrapper.get("#OpenrouterProvider").text()).toContain("••••9876")
+		expect(wrapper.find("#openrouterApiKey").exists()).toBe(false)
+	})
+
+	it("typing one provider's key does not fill another's", async () => {
+		const wrapper = await mountPage(makeHttp())
+		await wrapper.get("#openrouterApiKey").setValue("sk-or-v1-abc9876")
+		expect(wrapper.get("#openaiApiKey").element.value).toBe("")
+	})
+
+	it("removes the OpenRouter key after confirming", async () => {
+		const http = makeHttp(undefined, BOTH_KEYS)
+		const wrapper = await mountPage(http)
+		await wrapper.get("#removeOpenrouterKey").trigger("click")
+		await flushPromises()
+
+		expect(http.delete).toHaveBeenCalledWith("/api/org/org-1/provider-credentials/openrouter")
+		expect(window.AlertManager.success).toHaveBeenCalledWith("OpenRouter key removed")
 	})
 
 	it("does not save an incomplete AWS key pair", async () => {

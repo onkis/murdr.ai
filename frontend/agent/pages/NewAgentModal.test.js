@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
 import NewAgentModal from "./NewAgentModal.vue"
 import AgentForm from "./AgentForm.vue"
-import { DEFAULT_MODEL } from "./models.js"
+import { AGENT_MODELS, DEFAULT_MODEL } from "./models.js"
 
 function makeHttp () {
 	return {
@@ -39,16 +39,27 @@ describe("NewAgentModal", () => {
 		expect(formVm.form.model).toBe(DEFAULT_MODEL)
 	})
 
-	it("offers the model list (anthropic + openai + xai)", () => {
+	it("lists the models under their provider: OpenAI, AWS Bedrock, OpenRouter", () => {
 		const wrapper = mountModal(makeHttp())
-		const formVm = getForm(wrapper)
-		// 10 anthropic + 10 openai + 2 xai, each listed once.
-		expect(formVm.availableModels).toHaveLength(22)
-		expect(new Set(formVm.availableModels.map(m => m.value)).size).toBe(22)
-		const providers = new Set(formVm.availableModels.map(m => m.value.split("/")[0]))
-		expect(providers.has("anthropic")).toBe(true)
-		expect(providers.has("openai")).toBe(true)
-		expect(providers.has("xai")).toBe(true)
+		const groups = wrapper.findAll("select#model optgroup")
+		expect(groups.map(g => g.attributes("label"))).toEqual(["OpenAI", "AWS Bedrock", "OpenRouter"])
+
+		const values = group => group.findAll("option").map(o => o.attributes("value"))
+		expect(values(groups[0]).every(v => v.startsWith("openai/"))).toBe(true)
+		expect(values(groups[1])).toContain("anthropic/claude-opus-5-5")
+		expect(values(groups[1])).toContain("xai/grok-4.7")
+		expect(values(groups[2]).every(v => v.startsWith("openrouter/"))).toBe(true)
+
+		// Every model is offered exactly once.
+		const all = wrapper.findAll("select#model option").map(o => o.attributes("value"))
+		expect(all).toHaveLength(AGENT_MODELS.length)
+		expect(new Set(all).size).toBe(AGENT_MODELS.length)
+	})
+
+	it("keeps an OpenRouter model selected when chosen", async () => {
+		const wrapper = mountModal(makeHttp())
+		await wrapper.get("select#model").setValue("openrouter/google/gemini-4-neon")
+		expect(getForm(wrapper).form.model).toBe("openrouter/google/gemini-4-neon")
 	})
 
 	it("posts to /api/openhands/agents with name and model", async () => {

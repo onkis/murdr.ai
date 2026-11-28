@@ -17,7 +17,7 @@ This revision runs locally with Docker Compose and assumes AWS for email and fil
   - **Linux**: Docker Engine in its normal root mode (not rootless) with Compose v2. `make sandbox-host` installs gVisor into it.
   - **macOS**: [Lima](https://lima-vm.io/) (`brew install lima`) and the `docker` command-line client. gVisor needs Linux, so `make sandbox-host` creates a Lima VM with Docker and gVisor in it, and `make up` runs the stack there. The VM takes 4 CPUs, 12 GB of memory and up to 60 GB of disk by default (`LIMA_CPUS`, `LIMA_MEMORY_GB`, `LIMA_DISK_GB`).
   - Plan for up to 4 GB of memory per running agent.
-- **LLM credentials**: an OpenAI API key for OpenAI models, and an AWS access key with Bedrock model access for Anthropic and xAI (Grok) models, which go through AWS Bedrock. Its IAM user needs `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`. You enter these in the app after you log in (step 8), not in `.env`.
+- **LLM credentials**: an OpenAI API key for OpenAI models, and an AWS access key with Bedrock model access for Anthropic and xAI (Grok) models, which go through AWS Bedrock. Its IAM user needs `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`. An OpenRouter API key is optional and adds the models listed under OpenRouter. You enter these in the app after you log in (step 8), not in `.env`.
 - **AWS**, all in **us-east-1** (the region is fixed in this revision):
   - an **S3 bucket** for uploaded plugin zips (`S3_BUCKET`)
   - a **verified SES sender**: an address or domain verified in SES (`EMAIL_SENDER`). Login codes and invites are emailed from it. While your SES account is in the SES sandbox, every recipient must be verified too.
@@ -125,7 +125,7 @@ Open `HOST` (the public https URL, not `http://localhost:3000`: the containers r
 
 ### 8. Add your model provider keys
 
-As an admin, open **Settings** and fill in **Model providers**: the AWS access key ID and secret access key for Bedrock (Claude and Grok models), and the OpenAI API key (GPT models and scheduled-run summaries). The keys are stored encrypted with `AES_SECRET` and are never shown again. Agents cannot call a provider until its key is set; a model call without one fails with a message that points here.
+As an admin, open **Settings** and fill in **Model providers**: the AWS access key ID and secret access key for Bedrock (Claude and Grok models), the OpenAI API key (GPT models and scheduled-run summaries), and optionally an OpenRouter API key (the models listed under OpenRouter in the model pickers). You only need the keys for the providers whose models you use. The keys are stored encrypted with `AES_SECRET` and are never shown again. Agents cannot call a provider until its key is set; a model call without one fails with a message that points here.
 
 ### 9. Invite a teammate
 

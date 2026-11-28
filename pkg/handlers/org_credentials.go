@@ -103,10 +103,8 @@ func DeleteOrgAWSCredentials(ctx fiber.Ctx) error {
 	})
 }
 
-// SetOrgOpenAIKey handles PUT /api/org/:id/provider-credentials/openai
-// Saves the OpenAI API key the org's agents use (requires org admin)
-// Request body: api_key
-func SetOrgOpenAIKey(ctx fiber.Ctx) error {
+// setOrgAPIKey reads {api_key} from the body and saves it with set.
+func setOrgAPIKey(ctx fiber.Ctx, set func(c *model.OrgProviderCredentials, apiKey string) error) error {
 	body := struct {
 		APIKey string `json:"api_key"`
 	}{}
@@ -114,7 +112,30 @@ func SetOrgOpenAIKey(ctx fiber.Ctx) error {
 		return ctx.Status(fiber.StatusBadRequest).SendString("request body is invalid")
 	}
 	return changeOrgProviderCredentials(ctx, func(c *model.OrgProviderCredentials) error {
-		return c.SetOpenAI(body.APIKey)
+		return set(c, body.APIKey)
+	})
+}
+
+// SetOrgOpenAIKey handles PUT /api/org/:id/provider-credentials/openai
+// Saves the OpenAI API key the org's agents use (requires org admin)
+// Request body: api_key
+func SetOrgOpenAIKey(ctx fiber.Ctx) error {
+	return setOrgAPIKey(ctx, (*model.OrgProviderCredentials).SetOpenAI)
+}
+
+// SetOrgOpenRouterKey handles PUT /api/org/:id/provider-credentials/openrouter
+// Saves the OpenRouter API key the org's agents use (requires org admin)
+// Request body: api_key
+func SetOrgOpenRouterKey(ctx fiber.Ctx) error {
+	return setOrgAPIKey(ctx, (*model.OrgProviderCredentials).SetOpenRouter)
+}
+
+// DeleteOrgOpenRouterKey handles DELETE /api/org/:id/provider-credentials/openrouter
+// Removes the org's OpenRouter API key (requires org admin)
+func DeleteOrgOpenRouterKey(ctx fiber.Ctx) error {
+	return changeOrgProviderCredentials(ctx, func(c *model.OrgProviderCredentials) error {
+		c.ClearOpenRouter()
+		return nil
 	})
 }
 

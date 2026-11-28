@@ -20,6 +20,8 @@ func TestProviderCredentials_ComeFromTheCallersOrg(t *testing.T) {
 	t.Setenv("RUN_ENV", "DEV")
 	t.Setenv("OPENAI_API_KEY", "sk-from-env")
 	t.Setenv("LLM_PROXY_OPENAI_KEY", "sk-from-env")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-from-env")
+	t.Setenv("LLM_PROXY_OPENROUTER_KEY", "sk-or-from-env")
 	t.Setenv("AWS_ACCESS_KEY_ID", "AKIAFROMENV")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "secret-from-env")
 	ctx := context.Background()
@@ -33,12 +35,14 @@ func TestProviderCredentials_ComeFromTheCallersOrg(t *testing.T) {
 	var saved model.OrgProviderCredentials
 	require.NoError(t, saved.SetAWS("AKIAORGKEY0000000000", "org-aws-secret-value"))
 	require.NoError(t, saved.SetOpenAI("sk-org-key-0123456789"))
+	require.NoError(t, saved.SetOpenRouter("sk-or-org-key-0123456789"))
 	require.NoError(t, model.SaveOrgProviderCredentials(database.DB, withKeys.Org.ID, saved))
 
 	t.Run("an org with keys gets its own", func(t *testing.T) {
 		creds, err := b.ProviderCredentials(ctx, llmproxy.AgentCtx{OrgID: withKeys.Org.ID})
 		require.NoError(t, err)
 		require.Equal(t, "sk-org-key-0123456789", creds.OpenAIKey)
+		require.Equal(t, "sk-or-org-key-0123456789", creds.OpenRouterKey)
 		require.NotNil(t, creds.AWS)
 		aws, err := creds.AWS.Retrieve(ctx)
 		require.NoError(t, err)
@@ -50,6 +54,7 @@ func TestProviderCredentials_ComeFromTheCallersOrg(t *testing.T) {
 		creds, err := b.ProviderCredentials(ctx, llmproxy.AgentCtx{OrgID: withoutKeys.Org.ID})
 		require.NoError(t, err)
 		require.Empty(t, creds.OpenAIKey)
+		require.Empty(t, creds.OpenRouterKey)
 		require.Nil(t, creds.AWS)
 	})
 

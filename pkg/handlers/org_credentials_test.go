@@ -40,6 +40,8 @@ func newOrgCredentialsApp(sessionOrgId, userId uuid.UUID, isAdmin bool) *fiber.A
 	app.Delete(base+"/aws", session, middleware.RequiresUserIsAdmin, handlers.DeleteOrgAWSCredentials)
 	app.Put(base+"/openai", session, middleware.RequiresUserIsAdmin, handlers.SetOrgOpenAIKey)
 	app.Delete(base+"/openai", session, middleware.RequiresUserIsAdmin, handlers.DeleteOrgOpenAIKey)
+	app.Put(base+"/openrouter", session, middleware.RequiresUserIsAdmin, handlers.SetOrgOpenRouterKey)
+	app.Delete(base+"/openrouter", session, middleware.RequiresUserIsAdmin, handlers.DeleteOrgOpenRouterKey)
 	return app
 }
 
@@ -65,7 +67,8 @@ func TestOrgProviderCredentialsSetShowAndRemove(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, status)
 	assert.JSONEq(t, `{
 		"aws": {"configured": false, "access_key_id_last4": "", "secret_last4": "", "updated_at": null},
-		"openai": {"configured": false, "last4": "", "updated_at": null}
+		"openai": {"configured": false, "last4": "", "updated_at": null},
+		"openrouter": {"configured": false, "last4": "", "updated_at": null}
 	}`, body)
 
 	status, body = orgCredentialsRequest(t, app, "PUT", orgId, "/aws",
@@ -123,6 +126,8 @@ func TestOrgProviderCredentialsRejectsBadInput(t *testing.T) {
 		{"/aws", `{"access_key_id": "has space", "secret_access_key": "` + credTestAWSSecret + `"}`},
 		{"/openai", `{}`},
 		{"/openai", `{"api_key": "   "}`},
+		{"/openrouter", `{}`},
+		{"/openrouter", `{"api_key": "has space"}`},
 	} {
 		status, body := orgCredentialsRequest(t, app, "PUT", orgId, tc.suffix, tc.body)
 		assert.Equal(t, fiber.StatusBadRequest, status, tc.body)
@@ -157,6 +162,8 @@ func TestOrgProviderCredentialsAdminOfThisOrgOnly(t *testing.T) {
 		{"PUT", "/openai", openAIBody},
 		{"PUT", "/aws", `{"access_key_id": "` + credTestAWSKeyID + `", "secret_access_key": "` + credTestAWSSecret + `"}`},
 		{"DELETE", "/openai", ""},
+		{"PUT", "/openrouter", `{"api_key": "sk-or-v1-abcdefghijklmnop9876"}`},
+		{"DELETE", "/openrouter", ""},
 		{"DELETE", "/aws", ""},
 	} {
 		status, _ = orgCredentialsRequest(t, outsider, tc.method, orgId, tc.suffix, tc.body)
@@ -182,4 +189,33 @@ func TestUpdateOrgForUserCannotWriteProviderCredentials(t *testing.T) {
 	saved, err := model.LoadOrgProviderCredentials(database.DB, orgId)
 	require.NoError(t, err)
 	assert.Empty(t, saved.AWSAccessKeyID)
+}
+
+func TestOrgProviderCredentialsOpenRouterKey(t *testing.T) {
+	t.Setenv("AES_SECRET", "test-aes-secret")
+	setup, err := testhelper.SetupOrgAndUsersForTesting()
+	require.NoError(t, err)
+	orgId := setup.Org.ID
+	app := newOrgCredentialsApp(orgId, setup.Users[0].ID, true)
+	const key = "sk-or-v1-abcdefghijklmnop9876"
+
+	status, body := orgCredentialsRequest(t, app, "PUT", orgId, "/openrouter", `{"api_key": "`+key+`"}`)
+	require.Equal(t, fiber.StatusOK, status, body)
+	assert.Contains(t, body, `"openrouter":{"configured":true,"last4":"9876"`)
+	assert.NotContains(t, body, key)
+
+	saved, err := model.LoadOrgProviderCredentials(database.DB, orgId)
+	require.NoError(t, err)
+	got, ok, err := saved.DecryptedOpenRouterKey()
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, key, got)
+
+	nonAdmin := newOrgCredentialsApp(orgId, setup.Users[0].ID, false)
+	status, _ = orgCredentialsRequest(t, nonAdmin, "DELETE", orgId, "/openrouter", "")
+	assert.Equal(t, fiber.StatusForbidden, status)
+
+	status, body = orgCredentialsRequest(t, app, "DELETE", orgId, "/openrouter", "")
+	require.Equal(t, fiber.StatusOK, status)
+	assert.Contains(t, body, `"openrouter":{"configured":false`)
 }

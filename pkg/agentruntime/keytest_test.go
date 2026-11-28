@@ -26,6 +26,7 @@ func TestProviderKey_Request(t *testing.T) {
 		{"OpenAI gateway base", "openai/gpt-5.5", "/gateway/v2/", "/gateway/v2/chat/completions", "Authorization", "Bearer sk-good", "gpt-5.5"},
 		{"Anthropic versioned base", "anthropic/claude-opus-4-8", "/v1", "/v1/messages", "x-api-key", "sk-good", "claude-opus-4-8"},
 		{"xAI versioned base", "xai/grok-4.6", "/v1", "/v1/chat/completions", "Authorization", "Bearer sk-good", "grok-4.6"},
+		{"OpenRouter keeps the author in the model id", "openrouter/google/gemini-2.5-pro", "/api/v1", "/api/v1/chat/completions", "Authorization", "Bearer sk-good", "google/gemini-2.5-pro"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -22,11 +22,16 @@
 			id="model"
 			v-model="form.model"
 		)
-			option(
-				v-for="opt in availableModels"
-				:key="opt.value"
-				:value="opt.value"
-			) {{ opt.label }}
+			optgroup(
+				v-for="group in modelGroups"
+				:key="group.provider"
+				:label="group.label"
+			)
+				option(
+					v-for="opt in group.rows"
+					:key="opt.value"
+					:value="opt.value"
+				) {{ opt.label }}
 
 	template(v-if="form.modelProvider === 'api_key'")
 		FormInput(
@@ -47,7 +52,7 @@
 
 <script>
 import FormInput from "../components/FormInput.vue"
-import { AGENT_MODELS, DEFAULT_MODEL } from "./models.js"
+import { AGENT_MODELS, DEFAULT_MODEL, groupModelsByProvider } from "./models.js"
 
 export default {
 	components: { FormInput },
@@ -85,8 +90,10 @@ export default {
 		}
 	},
 	computed: {
-		availableModels () {
-			return AGENT_MODELS
+		// The models under their provider headings: OpenAI, AWS Bedrock,
+		// OpenRouter.
+		modelGroups () {
+			return groupModelsByProvider(AGENT_MODELS)
 		},
 		apiKeyPlaceholder () {
 			return this.mode === "edit" ? "Leave blank to keep existing key" : "sk-..."

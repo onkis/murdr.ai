@@ -55,91 +55,74 @@
 			.text-sm.text-red-600(v-if="providersError") {{ providersError }}
 
 			.flex.flex-col.divide-y.divide-gray-100(v-else-if="providers")
-				//- Amazon Bedrock
-				#AwsProvider.flex.flex-col.gap-y-3.pb-4
+				//- One row per provider, in the order the model pickers list them.
+				.flex.flex-col.gap-y-3.py-4(
+					v-for="p in providerRows"
+					:key="p.name"
+					:id="`${p.id}Provider`"
+					class="first:pt-0 last:pb-0"
+				)
 					.flex.items-center.justify-between.gap-x-4
 						div
-							.text-sm.font-medium.text-gray-800 Amazon Bedrock
-							.text-xs.text-gray-500 AWS keys for Claude and Grok models.
-						.flex.items-center.gap-x-3(v-if="providers.aws.configured")
-							span.text-sm.text-gray-600.font-mono {{ maskedHint(providers.aws.access_key_id_last4) }} / {{ maskedHint(providers.aws.secret_last4) }}
-							template(v-if="!editing.aws")
-								TgButton#replaceAwsKeys(
+							.text-sm.font-medium.text-gray-800 {{ p.title }}
+							.text-xs.text-gray-500 {{ p.description }}
+						.flex.items-center.gap-x-3(v-if="isConfigured(p.name)")
+							span.text-sm.text-gray-600.font-mono {{ providerHint(p.name) }}
+							template(v-if="!editing[p.name]")
+								TgButton(
+									:id="`replace${p.id}${p.noun}`"
 									type="standard"
-									@click="startEditing('aws')"
+									@click="startEditing(p.name)"
 								) Replace
-								TgButton#removeAwsKeys(
+								TgButton(
+									:id="`remove${p.id}${p.noun}`"
 									type="dangerOutline"
-									:disabled="savingProvider === 'aws'"
-									@click="removeProvider('aws')"
+									:disabled="savingProvider === p.name"
+									@click="removeProvider(p.name)"
 								) Remove
 						span.text-sm.font-medium.text-amber-700(v-else) Not set
-					.flex.flex-wrap.items-end.gap-3(v-if="showForm('aws')")
-						label.flex.flex-col.gap-y-1.text-sm.font-medium.text-gray-700(for="awsAccessKeyId")
-							| Access key ID
-							input#awsAccessKeyId.form-input.rounded-lg.border-gray-300.w-72(
-								type="text"
-								autocomplete="off"
-								spellcheck="false"
-								v-model="awsForm.accessKeyId"
-							)
-						label.flex.flex-col.gap-y-1.text-sm.font-medium.text-gray-700(for="awsSecretAccessKey")
-							| Secret access key
-							input#awsSecretAccessKey.form-input.rounded-lg.border-gray-300.w-96(
-								type="password"
-								autocomplete="new-password"
-								v-model="awsForm.secretAccessKey"
-							)
-						TgButton#saveAwsKeys(
-							type="primary"
-							:disabled="savingProvider === 'aws' || !awsFormComplete"
-							@click="saveAwsKeys"
-						) {{ savingProvider === "aws" ? "Saving…" : "Save" }}
-						TgButton#cancelAwsKeys(
-							v-if="editing.aws"
-							type="standard"
-							@click="cancelEditing('aws')"
-						) Cancel
-					.text-sm.text-red-600(v-if="providerErrors.aws") {{ providerErrors.aws }}
-
-				//- OpenAI
-				#OpenaiProvider.flex.flex-col.gap-y-3.pt-4
-					.flex.items-center.justify-between.gap-x-4
-						div
-							.text-sm.font-medium.text-gray-800 OpenAI
-							.text-xs.text-gray-500 API key for GPT models and scheduled-run summaries.
-						.flex.items-center.gap-x-3(v-if="providers.openai.configured")
-							span.text-sm.text-gray-600.font-mono {{ maskedHint(providers.openai.last4) }}
-							template(v-if="!editing.openai")
-								TgButton#replaceOpenaiKey(
-									type="standard"
-									@click="startEditing('openai')"
-								) Replace
-								TgButton#removeOpenaiKey(
-									type="dangerOutline"
-									:disabled="savingProvider === 'openai'"
-									@click="removeProvider('openai')"
-								) Remove
-						span.text-sm.font-medium.text-amber-700(v-else) Not set
-					.flex.flex-wrap.items-end.gap-3(v-if="showForm('openai')")
-						label.flex.flex-col.gap-y-1.text-sm.font-medium.text-gray-700(for="openaiApiKey")
+					.flex.flex-wrap.items-end.gap-3(v-if="showForm(p.name)")
+						//- AWS takes a key pair; the others take one API key.
+						template(v-if="p.name === 'aws'")
+							label.flex.flex-col.gap-y-1.text-sm.font-medium.text-gray-700(for="awsAccessKeyId")
+								| Access key ID
+								input#awsAccessKeyId.form-input.rounded-lg.border-gray-300.w-72(
+									type="text"
+									autocomplete="off"
+									spellcheck="false"
+									v-model="awsForm.accessKeyId"
+								)
+							label.flex.flex-col.gap-y-1.text-sm.font-medium.text-gray-700(for="awsSecretAccessKey")
+								| Secret access key
+								input#awsSecretAccessKey.form-input.rounded-lg.border-gray-300.w-96(
+									type="password"
+									autocomplete="new-password"
+									v-model="awsForm.secretAccessKey"
+								)
+						label.flex.flex-col.gap-y-1.text-sm.font-medium.text-gray-700(
+							v-else
+							:for="`${p.name}ApiKey`"
+						)
 							| API key
-							input#openaiApiKey.form-input.rounded-lg.border-gray-300.w-96(
+							input.form-input.rounded-lg.border-gray-300.w-96(
+								:id="`${p.name}ApiKey`"
 								type="password"
 								autocomplete="new-password"
-								v-model="openaiForm.apiKey"
+								v-model="apiKeyForms[p.name]"
 							)
-						TgButton#saveOpenaiKey(
+						TgButton(
+							:id="`save${p.id}${p.noun}`"
 							type="primary"
-							:disabled="savingProvider === 'openai' || !openaiFormComplete"
-							@click="saveOpenaiKey"
-						) {{ savingProvider === "openai" ? "Saving…" : "Save" }}
-						TgButton#cancelOpenaiKey(
-							v-if="editing.openai"
+							:disabled="savingProvider === p.name || !formComplete(p.name)"
+							@click="saveProvider(p.name)"
+						) {{ savingProvider === p.name ? "Saving…" : "Save" }}
+						TgButton(
+							v-if="editing[p.name]"
+							:id="`cancel${p.id}${p.noun}`"
 							type="standard"
-							@click="cancelEditing('openai')"
+							@click="cancelEditing(p.name)"
 						) Cancel
-					.text-sm.text-red-600(v-if="providerErrors.openai") {{ providerErrors.openai }}
+					.text-sm.text-red-600(v-if="providerErrors[p.name]") {{ providerErrors[p.name] }}
 
 		//- Sandbox maintenance
 		section#MaintenanceSettings.bg-white.rounded-xl.border.border-gray-200.p-6.flex.flex-col.gap-y-4
@@ -176,11 +159,40 @@ const MAINTENANCE_JOBS = [
 	}
 ]
 
-// PROVIDERS names each provider for messages and its API path segment.
-const PROVIDERS = {
-	aws: { label: "AWS keys", confirmTitle: "Remove AWS keys", models: "Claude and Grok" },
-	openai: { label: "OpenAI key", confirmTitle: "Remove OpenAI key", models: "GPT" }
-}
+// PROVIDER_ROWS are the model providers a team can set keys for, in the order
+// the model pickers list them (KEY_PROVIDERS in models.js). name is the API
+// path segment and the key in the server's view; id and noun build the
+// element ids (#OpenaiProvider, #saveOpenaiKey, #saveAwsKeys).
+const PROVIDER_ROWS = [
+	{
+		name: "openai",
+		id: "Openai",
+		noun: "Key",
+		title: "OpenAI",
+		description: "API key for GPT models and scheduled-run summaries.",
+		label: "OpenAI key",
+		models: "OpenAI"
+	},
+	{
+		name: "aws",
+		id: "Aws",
+		noun: "Keys",
+		title: "AWS Bedrock",
+		description: "AWS keys for Claude and Grok models.",
+		label: "AWS keys",
+		models: "Claude and Grok"
+	},
+	{
+		name: "openrouter",
+		id: "Openrouter",
+		noun: "Key",
+		title: "OpenRouter",
+		description: "API key for the models listed under OpenRouter.",
+		label: "OpenRouter key",
+		models: "OpenRouter"
+	}
+]
+const PROVIDERS = Object.fromEntries(PROVIDER_ROWS.map(p => [p.name, p]))
 
 // errorText returns the server's plain-text error body, or fallback.
 function errorText (err, fallback) {
@@ -203,11 +215,13 @@ export default {
 			// last-4 hints. It never holds a key.
 			providers: null,
 			providersError: "",
-			providerErrors: { aws: "", openai: "" },
-			editing: { aws: false, openai: false },
+			providerRows: PROVIDER_ROWS,
+			providerErrors: { aws: "", openai: "", openrouter: "" },
+			editing: { aws: false, openai: false, openrouter: false },
 			savingProvider: null,
 			awsForm: { accessKeyId: "", secretAccessKey: "" },
-			openaiForm: { apiKey: "" },
+			// apiKeyForms holds the typed key of each single-key provider.
+			apiKeyForms: { openai: "", openrouter: "" },
 			maintenanceJobs: MAINTENANCE_JOBS,
 			runningJob: null
 		}
@@ -222,9 +236,6 @@ export default {
 		},
 		awsFormComplete () {
 			return this.awsForm.accessKeyId.trim() !== "" && this.awsForm.secretAccessKey.trim() !== ""
-		},
-		openaiFormComplete () {
-			return this.openaiForm.apiKey.trim() !== ""
 		},
 		spentPct () {
 			if (!this.usage?.max_credit_budget) { return 0 }
@@ -277,10 +288,24 @@ export default {
 		maskedHint (last4) {
 			return `••••${last4 || ""}`
 		},
+		isConfigured (name) {
+			return !!this.providers?.[name]?.configured
+		},
+		// providerHint is the masked form of a saved key: the last 4 characters.
+		providerHint (name) {
+			const view = this.providers[name]
+			if (name === "aws") {
+				return `${this.maskedHint(view.access_key_id_last4)} / ${this.maskedHint(view.secret_last4)}`
+			}
+			return this.maskedHint(view.last4)
+		},
 		// showForm: a provider's inputs show while its key is not set, or
 		// after Replace.
 		showForm (name) {
-			return !this.providers[name].configured || this.editing[name]
+			return !this.isConfigured(name) || this.editing[name]
+		},
+		formComplete (name) {
+			return name === "aws" ? this.awsFormComplete : this.apiKeyForms[name].trim() !== ""
 		},
 		startEditing (name) {
 			this.editing[name] = true
@@ -295,7 +320,7 @@ export default {
 			if (name === "aws") {
 				this.awsForm = { accessKeyId: "", secretAccessKey: "" }
 			} else {
-				this.openaiForm = { apiKey: "" }
+				this.apiKeyForms[name] = ""
 			}
 		},
 		async _loadProviders () {
@@ -314,9 +339,10 @@ export default {
 				secret_access_key: this.awsForm.secretAccessKey.trim()
 			})
 		},
-		saveOpenaiKey () {
-			if (!this.openaiFormComplete) { return }
-			return this._saveProvider("openai", { api_key: this.openaiForm.apiKey.trim() })
+		saveProvider (name) {
+			if (name === "aws") { return this.saveAwsKeys() }
+			if (!this.formComplete(name)) { return }
+			return this._saveProvider(name, { api_key: this.apiKeyForms[name].trim() })
 		},
 		async _saveProvider (name, body) {
 			if (this.savingProvider) { return }
@@ -336,7 +362,7 @@ export default {
 		async removeProvider (name) {
 			const provider = PROVIDERS[name]
 			const ok = await window.$confirm({
-				title: provider.confirmTitle,
+				title: `Remove ${provider.label}`,
 				message: `Your team's agents will not be able to use ${provider.models} models until a new key is saved.`,
 				confirmButtonText: "Remove",
 				style: "danger"

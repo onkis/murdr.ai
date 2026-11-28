@@ -827,6 +827,9 @@ func (a AgentSettings) ProviderFromModel() string {
 		return "openai"
 	case strings.HasPrefix(a.Model, "xai/"):
 		return "xai"
+	case strings.HasPrefix(a.Model, "openrouter/"):
+		// The rest of the id is OpenRouter's own "author/slug".
+		return "openrouter"
 	}
 	return ""
 }

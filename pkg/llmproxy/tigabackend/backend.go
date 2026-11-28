@@ -118,6 +118,12 @@ func (b *Backend) ProviderCredentials(ctx context.Context, ac llmproxy.AgentCtx)
 	}
 	out.OpenAIKey = openAIKey
 
+	openRouterKey, _, err := saved.DecryptedOpenRouterKey()
+	if err != nil {
+		return llmproxy.Credentials{}, err
+	}
+	out.OpenRouterKey = openRouterKey
+
 	accessKeyID, secretAccessKey, hasAWS, err := saved.DecryptedAWS()
 	if err != nil {
 		return llmproxy.Credentials{}, err
@@ -276,7 +282,18 @@ func (b *Backend) RecordUsage(ctx context.Context, ac llmproxy.AgentCtx, u llmpr
 		return
 	}
 
-	credits := ai.CalculateCreditCost(u.Model, u.PromptTokens, u.CompletionTokens)
+	// A provider that reports its own dollar cost (OpenRouter) is charged from
+	// it; there is no price table for its models. Everything else is priced
+	// from the token counts.
+	var credits int
+	if u.CostUSD > 0 {
+		credits = ai.CreditsFromUSD(u.CostUSD)
+	} else {
+		if strings.HasPrefix(u.Model, "openrouter/") {
+			log.Printf("llmproxy: OpenRouter usage without a cost (model=%s agent=%s); charging the minimum", u.Model, ac.AgentID)
+		}
+		credits = ai.CalculateCreditCost(u.Model, u.PromptTokens, u.CompletionTokens)
+	}
 
 	if trackErr := ai.TrackTokenUse(ctx, database.DB, model.TokenUseTrack{
 		AgentId: uuid.NullUUID{

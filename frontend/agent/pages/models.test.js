@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest"
 import {
 	AGENT_MODELS,
 	DEFAULT_MODEL,
-	PROVIDER_LABELS,
+	KEY_PROVIDERS,
+	keyProviderOf,
+	groupModelsByProvider,
 	STATUS,
 	statusLabel,
 	badgeClass,
@@ -82,9 +84,15 @@ describe("isTransitioning", () => {
 })
 
 describe("AGENT_MODELS", () => {
-	it("has twenty-two { value, label } options spanning anthropic + openai + xai", () => {
+	it("has thirty-two { value, label } options: 10 anthropic, 10 openai, 2 xai, 10 openrouter", () => {
 		expect(Array.isArray(AGENT_MODELS)).toBe(true)
-		expect(AGENT_MODELS).toHaveLength(22)
+		expect(AGENT_MODELS).toHaveLength(32)
+		const count = prefix => AGENT_MODELS.filter(m => m.value.startsWith(prefix)).length
+		expect(count("anthropic/")).toBe(10)
+		expect(count("openai/")).toBe(10)
+		expect(count("xai/")).toBe(2)
+		expect(count("openrouter/")).toBe(10)
+		expect(new Set(AGENT_MODELS.map(m => m.value)).size).toBe(32)
 		for (const opt of AGENT_MODELS) {
 			expect(typeof opt.value).toBe("string")
 			expect(opt.value.length).toBeGreaterThan(0)
@@ -96,7 +104,19 @@ describe("AGENT_MODELS", () => {
 	it("uses the provider/model identifier shape", () => {
 		// e.g. anthropic/claude-sonnet-4-6, openai/gpt-5.5, xai/grok-4.6
 		for (const opt of AGENT_MODELS) {
-			expect(opt.value).toMatch(/^(anthropic|openai|xai)\/.+/)
+			expect(opt.value).toMatch(/^(anthropic|openai|xai|openrouter)\/.+/)
+		}
+	})
+
+	it("gives OpenRouter models their OpenRouter id after the prefix: author/slug", () => {
+		for (const opt of AGENT_MODELS.filter(m => m.value.startsWith("openrouter/"))) {
+			expect(opt.value).toMatch(/^openrouter\/[a-z0-9-]+\/[a-z0-9.-]+$/)
+		}
+	})
+
+	it("offers through OpenRouter only models the other providers do not", () => {
+		for (const opt of AGENT_MODELS.filter(m => m.value.startsWith("openrouter/"))) {
+			expect(opt.value).not.toMatch(/^openrouter\/(openai|anthropic|x-ai)\//)
 		}
 	})
 
@@ -107,9 +127,9 @@ describe("AGENT_MODELS", () => {
 		expect(providers.has("xai")).toBe(true)
 	})
 
-	it("labels every provider it lists", () => {
-		for (const provider of new Set(AGENT_MODELS.map(m => m.value.split("/")[0]))) {
-			expect(PROVIDER_LABELS[provider]).toBeTruthy()
+	it("knows whose key every listed model uses", () => {
+		for (const opt of AGENT_MODELS) {
+			expect(KEY_PROVIDERS.map(p => p.key)).toContain(keyProviderOf(opt.value))
 		}
 	})
 
@@ -171,5 +191,47 @@ describe("poll cadence constants", () => {
 		// The Messages tab hits a heavier endpoint, so it should not run
 		// more often than the status poll.
 		expect(MESSAGE_POLL_INTERVAL_MS).toBeGreaterThanOrEqual(POLL_INTERVAL_MS)
+	})
+})
+
+// The pickers head models by whose key is used. The headings match the key
+// rows on the Settings page.
+describe("groupModelsByProvider", () => {
+	it("heads the models OpenAI, AWS Bedrock, OpenRouter, in that order", () => {
+		const groups = groupModelsByProvider(AGENT_MODELS)
+		expect(groups.map(g => g.label)).toEqual(["OpenAI", "AWS Bedrock", "OpenRouter"])
+		expect(groups.map(g => g.provider)).toEqual(["openai", "bedrock", "openrouter"])
+	})
+
+	it("puts Claude and Grok together under AWS Bedrock", () => {
+		const bedrock = groupModelsByProvider(AGENT_MODELS).find(g => g.provider === "bedrock")
+		const values = bedrock.rows.map(m => m.value)
+		expect(values).toContain("anthropic/claude-opus-5-5")
+		expect(values).toContain("xai/grok-4.7")
+		expect(values.every(v => v.startsWith("anthropic/") || v.startsWith("xai/"))).toBe(true)
+		expect(values).toHaveLength(12)
+	})
+
+	it("lists every model once and keeps the list order inside a group", () => {
+		const groups = groupModelsByProvider(AGENT_MODELS)
+		expect(groups.flatMap(g => g.rows)).toHaveLength(AGENT_MODELS.length)
+		const openai = groups.find(g => g.provider === "openai").rows
+		expect(openai).toEqual(AGENT_MODELS.filter(m => m.value.startsWith("openai/")))
+	})
+
+	it("leaves out a provider with no models and one it does not know", () => {
+		const groups = groupModelsByProvider([
+			{ value: "xai/grok-4.7", label: "Grok 4.7" },
+			{ value: "mystery/model", label: "Mystery" }
+		])
+		expect(groups.map(g => g.label)).toEqual(["AWS Bedrock"])
+	})
+
+	it("maps each model prefix to its key provider", () => {
+		expect(keyProviderOf("openai/gpt-5.5")).toBe("openai")
+		expect(keyProviderOf("anthropic/claude-opus-5")).toBe("bedrock")
+		expect(keyProviderOf("xai/grok-4.6")).toBe("bedrock")
+		expect(keyProviderOf("openrouter/google/gemini-4-neon")).toBe("openrouter")
+		expect(keyProviderOf("mystery/model")).toBe("")
 	})
 })

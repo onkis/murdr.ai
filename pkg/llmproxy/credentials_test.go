@@ -40,6 +40,7 @@ func TestProxy_MissingCredentialsReturn403(t *testing.T) {
 		"RUN_ENV":               "DEV",
 		"LLM_PROXY_OPENAI_KEY":  "sk-from-env",
 		"OPENAI_API_KEY":        "sk-from-env",
+		"OPENROUTER_API_KEY":    "sk-or-from-env",
 		"AWS_ACCESS_KEY_ID":     "AKIAFROMENV",
 		"AWS_SECRET_ACCESS_KEY": "secret-from-env",
 	})
@@ -54,11 +55,16 @@ func TestProxy_MissingCredentialsReturn403(t *testing.T) {
 	defer srv.Close()
 	openaiUpstreamBaseOverride = srv.URL
 	xaiUpstreamBaseOverride = srv.URL
-	defer func() { openaiUpstreamBaseOverride, xaiUpstreamBaseOverride = "", "" }()
+	openrouterUpstreamBaseOverride = srv.URL
+	defer func() {
+		openaiUpstreamBaseOverride, xaiUpstreamBaseOverride, openrouterUpstreamBaseOverride = "", "", ""
+	}()
 
 	for _, tc := range []struct{ name, path, body, wantCode, wantMsg string }{
 		{"openai", "/llm-proxy/openai/v1/chat/completions",
 			`{"model":"gpt-4o-mini","messages":[]}`, "permission_error", "OpenAI API key is not set"},
+		{"openrouter", "/llm-proxy/openrouter/v1/chat/completions",
+			`{"model":"google/gemini-2.5-pro","messages":[]}`, "permission_error", "OpenRouter API key is not set"},
 		{"anthropic", "/llm-proxy/anthropic/v1/messages",
 			`{"model":"claude-sonnet-5-5","max_tokens":10,"messages":[]}`, "permission_error", "AWS credentials for Bedrock are not set"},
 		{"xai", "/llm-proxy/xai/v1/chat/completions",
@@ -84,6 +90,7 @@ func TestProxy_CredentialsLoadErrorReturns500(t *testing.T) {
 		"/llm-proxy/openai/v1/chat/completions",
 		"/llm-proxy/anthropic/v1/messages",
 		"/llm-proxy/xai/v1/chat/completions",
+		"/llm-proxy/openrouter/v1/chat/completions",
 	} {
 		status, body := proxyPost(t, &fakeBackend{credsErr: errors.New("decrypt sk-leaky-detail")}, path, `{"model":"xai/grok-4.6","messages":[]}`)
 		if status != http.StatusInternalServerError {
@@ -170,6 +177,20 @@ func TestEnvCredentials(t *testing.T) {
 		}
 		if c.OpenAIKey != "sk-proxy" {
 			t.Errorf("OpenAIKey: got %q want sk-proxy", c.OpenAIKey)
+		}
+	})
+	t.Run("reads the OpenRouter key, the proxy's own first", func(t *testing.T) {
+		withEnv(t, map[string]string{"RUN_ENV": "DEV", "LLM_PROXY_OPENROUTER_KEY": "", "OPENROUTER_API_KEY": "sk-or-shared"})
+		c, err := EnvCredentials(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.OpenRouterKey != "sk-or-shared" {
+			t.Errorf("OpenRouterKey: got %q want sk-or-shared", c.OpenRouterKey)
+		}
+		withEnv(t, map[string]string{"LLM_PROXY_OPENROUTER_KEY": "sk-or-proxy"})
+		if c, _ = EnvCredentials(context.Background()); c.OpenRouterKey != "sk-or-proxy" {
+			t.Errorf("OpenRouterKey: got %q want sk-or-proxy", c.OpenRouterKey)
 		}
 	})
 	t.Run("falls back to OPENAI_API_KEY and reads static AWS keys in dev", func(t *testing.T) {

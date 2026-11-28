@@ -33,8 +33,9 @@ type fakeBackend struct {
 // creds: every provider configured.
 func testCredentials() Credentials {
 	return Credentials{
-		OpenAIKey: "sk-test",
-		AWS:       credentials.NewStaticCredentialsProvider("AKIATESTKEY", "testsecret", ""),
+		OpenAIKey:     "sk-test",
+		OpenRouterKey: "sk-or-test",
+		AWS:           credentials.NewStaticCredentialsProvider("AKIATESTKEY", "testsecret", ""),
 	}
 }
 

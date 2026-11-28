@@ -23,7 +23,7 @@ const MaxProviderCredentialBytes = 1 << 10
 // no server-wide fallback.
 //
 // The AWS keys are for Bedrock, which serves the Claude and Grok models. The
-// secret values are stored only in encrypted form (util.EncryptString), and
+// OpenRouter key is for the openrouter/ models. The secret values are stored only in encrypted form (util.EncryptString), and
 // the API returns View, never the values.
 type OrgProviderCredentials struct {
 	AWSAccessKeyID        string     `json:"aws_access_key_id,omitempty"`
@@ -34,13 +34,18 @@ type OrgProviderCredentials struct {
 	OpenAIAPIKeyEnc string     `json:"openai_api_key_enc,omitempty"`
 	OpenAILast4     string     `json:"openai_last4,omitempty"`
 	OpenAIUpdatedAt *time.Time `json:"openai_updated_at,omitempty"`
+
+	OpenRouterAPIKeyEnc string     `json:"openrouter_api_key_enc,omitempty"`
+	OpenRouterLast4     string     `json:"openrouter_last4,omitempty"`
+	OpenRouterUpdatedAt *time.Time `json:"openrouter_updated_at,omitempty"`
 }
 
 // OrgProviderCredentialsView is the API form of OrgProviderCredentials. It
 // says which keys are set and shows a last-4 hint, and holds no key.
 type OrgProviderCredentialsView struct {
-	AWS    OrgAWSCredentialsView `json:"aws"`
-	OpenAI OrgOpenAIKeyView      `json:"openai"`
+	AWS        OrgAWSCredentialsView `json:"aws"`
+	OpenAI     OrgAPIKeyView         `json:"openai"`
+	OpenRouter OrgAPIKeyView         `json:"openrouter"`
 }
 
 type OrgAWSCredentialsView struct {
@@ -50,7 +55,8 @@ type OrgAWSCredentialsView struct {
 	UpdatedAt        *time.Time `json:"updated_at"`
 }
 
-type OrgOpenAIKeyView struct {
+// OrgAPIKeyView is the view of a provider that takes one API key.
+type OrgAPIKeyView struct {
 	Configured bool       `json:"configured"`
 	Last4      string     `json:"last4"`
 	UpdatedAt  *time.Time `json:"updated_at"`
@@ -175,6 +181,30 @@ func (c *OrgProviderCredentials) ClearOpenAI() {
 	c.OpenAIUpdatedAt = nil
 }
 
+// SetOpenRouter replaces the OpenRouter API key.
+func (c *OrgProviderCredentials) SetOpenRouter(apiKey string) error {
+	key, err := cleanProviderCredential("OpenRouter API key", apiKey)
+	if err != nil {
+		return err
+	}
+	enc, err := encryptProviderCredential("OpenRouter API key", key)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	c.OpenRouterAPIKeyEnc = enc
+	c.OpenRouterLast4 = secretLast4(key)
+	c.OpenRouterUpdatedAt = &now
+	return nil
+}
+
+// ClearOpenRouter removes the OpenRouter API key.
+func (c *OrgProviderCredentials) ClearOpenRouter() {
+	c.OpenRouterAPIKeyEnc = ""
+	c.OpenRouterLast4 = ""
+	c.OpenRouterUpdatedAt = nil
+}
+
 func (c OrgProviderCredentials) hasAWS() bool {
 	return c.AWSAccessKeyID != "" && c.AWSSecretAccessKeyEnc != ""
 }
@@ -205,6 +235,19 @@ func (c OrgProviderCredentials) DecryptedOpenAIKey() (apiKey string, ok bool, er
 	return key, true, nil
 }
 
+// DecryptedOpenRouterKey returns the OpenRouter API key. ok is false when
+// none is set. An error means a key is set but cannot be read.
+func (c OrgProviderCredentials) DecryptedOpenRouterKey() (apiKey string, ok bool, err error) {
+	if c.OpenRouterAPIKeyEnc == "" {
+		return "", false, nil
+	}
+	key, err := decryptProviderCredential("OpenRouter API key", c.OpenRouterAPIKeyEnc)
+	if err != nil {
+		return "", false, err
+	}
+	return key, true, nil
+}
+
 // View returns the credentials without their values, for the API.
 func (c OrgProviderCredentials) View() OrgProviderCredentialsView {
 	v := OrgProviderCredentialsView{}
@@ -217,10 +260,17 @@ func (c OrgProviderCredentials) View() OrgProviderCredentialsView {
 		}
 	}
 	if c.OpenAIAPIKeyEnc != "" {
-		v.OpenAI = OrgOpenAIKeyView{
+		v.OpenAI = OrgAPIKeyView{
 			Configured: true,
 			Last4:      c.OpenAILast4,
 			UpdatedAt:  c.OpenAIUpdatedAt,
+		}
+	}
+	if c.OpenRouterAPIKeyEnc != "" {
+		v.OpenRouter = OrgAPIKeyView{
+			Configured: true,
+			Last4:      c.OpenRouterLast4,
+			UpdatedAt:  c.OpenRouterUpdatedAt,
 		}
 	}
 	return v

@@ -164,3 +164,39 @@ func TestOrgProviderCredentialsRoundTripThroughDB(t *testing.T) {
 	_, err = model.LoadOrgProviderCredentials(database.DB, uuid.New())
 	assert.Error(t, err, "an unknown org is an error, not empty credentials")
 }
+
+func TestOrgProviderCredentialsSetOpenRouter(t *testing.T) {
+	t.Setenv("AES_SECRET", "test-aes-secret")
+	const key = "sk-or-v1-abcdefghijklmnop9876"
+
+	var c model.OrgProviderCredentials
+	_, ok, err := c.DecryptedOpenRouterKey()
+	require.NoError(t, err)
+	assert.False(t, ok)
+	assert.False(t, c.View().OpenRouter.Configured)
+
+	assert.Error(t, c.SetOpenRouter(""))
+	assert.Error(t, c.SetOpenRouter("sk or space"))
+	require.NoError(t, c.SetOpenAI(testOpenAIKey))
+	require.NoError(t, c.SetOpenRouter(key))
+	assert.True(t, strings.HasPrefix(c.OpenRouterAPIKeyEnc, "enc:"))
+
+	got, ok, err := c.DecryptedOpenRouterKey()
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, key, got)
+
+	v := c.View()
+	assert.True(t, v.OpenRouter.Configured)
+	assert.Equal(t, "9876", v.OpenRouter.Last4)
+	assert.NotNil(t, v.OpenRouter.UpdatedAt)
+	raw, err := json.Marshal(v)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), key)
+
+	c.ClearOpenRouter()
+	_, ok, err = c.DecryptedOpenRouterKey()
+	require.NoError(t, err)
+	assert.False(t, ok)
+	assert.True(t, c.View().OpenAI.Configured, "clearing the OpenRouter key must leave the OpenAI key")
+}

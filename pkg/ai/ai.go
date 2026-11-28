@@ -334,6 +334,21 @@ func TrackTokenUse(ctx context.Context, db *gorm.DB, track model.TokenUseTrack) 
 	return db.Create(&record).Error
 }
 
+// creditsPerUSD is the credit price of one dollar of model spend: each cent
+// is worth 10 credits, as in CalculateCreditCost.
+const creditsPerUSD = 1000
+
+// CreditsFromUSD prices a call whose provider reported its own cost in
+// dollars (OpenRouter). It rounds to the nearest credit, and a call never
+// costs less than 1 credit, as in CalculateCreditCost.
+func CreditsFromUSD(costUSD float64) int {
+	credits := int(math.Round(costUSD * creditsPerUSD))
+	if credits < 1 {
+		credits = 1
+	}
+	return credits
+}
+
 func CalculateCreditCost(model string, promptTokens int, completionTokens int) int {
 	promptTokenCost, completionTokenCost := modelRates(model, promptTokens)
 

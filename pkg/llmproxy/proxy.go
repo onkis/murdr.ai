@@ -55,6 +55,9 @@ type proxyRequest struct {
 	// UsageModel, when set, overrides the model name the extractor reports so
 	// credits are priced by the client-facing id rather than the upstream one.
 	UsageModel string
+	// UsageModelPrefix, when set, is put in front of the model name the
+	// extractor reports (unless UsageModel replaces it).
+	UsageModelPrefix string
 	// StreamTransform, when set, rewrites each upstream SSE event before it is
 	// sent to the client: it receives the parsed event name and data payload
 	// and returns zero or more replacement data payloads. The usage extractor
@@ -202,6 +205,8 @@ func handleProxy(p proxyRequest) error {
 func (p proxyRequest) usage(u Usage) Usage {
 	if p.UsageModel != "" {
 		u.Model = p.UsageModel
+	} else if p.UsageModelPrefix != "" && u.Model != "" {
+		u.Model = p.UsageModelPrefix + u.Model
 	}
 	return u
 }
@@ -212,7 +217,7 @@ func (p proxyRequest) usage(u Usage) Usage {
 // stream_options and emits usage via its own response.completed event, so
 // inject only on the chat-completions path.
 func maybeInjectStreamOptions(p provider, upstreamURL string, body []byte) []byte {
-	if p != providerOpenAI && p != providerXAI {
+	if p != providerOpenAI && p != providerXAI && p != providerOpenRouter {
 		return body
 	}
 	if !strings.HasSuffix(upstreamURL, "/chat/completions") {
@@ -268,7 +273,7 @@ func copyIncomingHeaders(c fiber.Ctx, req *http.Request, p provider, upstreamKey
 	if req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if p == providerOpenAI {
+	if p == providerOpenAI || p == providerOpenRouter {
 		req.Header.Set("Authorization", "Bearer "+upstreamKey)
 	}
 }
@@ -304,7 +309,8 @@ func proxyUpstreamCode(p provider) string {
 }
 
 // EnvCredentials reads provider keys from the process environment: the OpenAI
-// key from LLM_PROXY_OPENAI_KEY, then OPENAI_API_KEY, and AWS credentials as
+// key from LLM_PROXY_OPENAI_KEY, then OPENAI_API_KEY, the OpenRouter key from
+// LLM_PROXY_OPENROUTER_KEY, then OPENROUTER_API_KEY, and AWS credentials as
 // loadBedrockAWSConfig resolves them. It is for backends with one set of keys
 // for every caller (staticbackend, the llmproxy CLI). The tiga-bot server
 // does not use it: each org enters its own keys.
@@ -317,12 +323,17 @@ func EnvCredentials(ctx context.Context) (Credentials, error) {
 	if key == "" {
 		key = os.Getenv("OPENAI_API_KEY")
 	}
-	return Credentials{OpenAIKey: key, AWS: cfg.Credentials}, nil
+	openRouterKey := os.Getenv("LLM_PROXY_OPENROUTER_KEY")
+	if openRouterKey == "" {
+		openRouterKey = os.Getenv("OPENROUTER_API_KEY")
+	}
+	return Credentials{OpenAIKey: key, OpenRouterKey: openRouterKey, AWS: cfg.Credentials}, nil
 }
 
 const (
-	msgOpenAIKeyNotSet = "OpenAI API key is not set. A team admin can add it in Settings."
-	msgAWSKeysNotSet   = "AWS credentials for Bedrock are not set. A team admin can add them in Settings."
+	msgOpenAIKeyNotSet     = "OpenAI API key is not set. A team admin can add it in Settings."
+	msgOpenRouterKeyNotSet = "OpenRouter API key is not set. A team admin can add it in Settings."
+	msgAWSKeysNotSet       = "AWS credentials for Bedrock are not set. A team admin can add them in Settings."
 )
 
 // providerCredentials loads the caller's upstream keys. On failure it writes
@@ -369,4 +380,11 @@ func Register(app *fiber.App, b Backend) {
 	xai.Post("/v1/chat/completions", x.handleXAIChatCompletions)
 	xai.Post("/v1/responses", x.handleXAIResponses)
 	xai.Post("/responses", x.handleXAIResponses)
+
+	// Any model on OpenRouter, with the org's OpenRouter key.
+	or := app.Group("/llm-proxy/openrouter")
+	or.Post("/v1/chat/completions", x.handleOpenRouterChatCompletions)
+	or.Post("/v1/responses", x.handleOpenRouterResponses)
+	or.Post("/responses", x.handleOpenRouterResponses)
+	or.Get("/v1/models/user", handleOpenRouterModelsUser)
 }

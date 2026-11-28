@@ -17,12 +17,15 @@ type openaiExtractor struct {
 
 func newOpenAIExtractor() *openaiExtractor { return &openaiExtractor{} }
 
+// The "cost" fields below are OpenRouter's: its price for the request in
+// dollars. OpenAI and Bedrock send none, so CostUSD stays zero for them.
 type openaiChunk struct {
 	Model string `json:"model"`
 	Usage *struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
-		TotalTokens      int `json:"total_tokens"`
+		PromptTokens     int     `json:"prompt_tokens"`
+		CompletionTokens int     `json:"completion_tokens"`
+		TotalTokens      int     `json:"total_tokens"`
+		Cost             float64 `json:"cost"`
 	} `json:"usage"`
 	// Responses API streaming: response.completed wraps the final response
 	// (including usage) under "response". Usage uses input_tokens/output_tokens
@@ -30,9 +33,10 @@ type openaiChunk struct {
 	Response *struct {
 		Model string `json:"model"`
 		Usage *struct {
-			InputTokens  int `json:"input_tokens"`
-			OutputTokens int `json:"output_tokens"`
-			TotalTokens  int `json:"total_tokens"`
+			InputTokens  int     `json:"input_tokens"`
+			OutputTokens int     `json:"output_tokens"`
+			TotalTokens  int     `json:"total_tokens"`
+			Cost         float64 `json:"cost"`
 		} `json:"usage"`
 	} `json:"response"`
 }
@@ -44,8 +48,9 @@ type openaiNonStream struct {
 		CompletionTokens int `json:"completion_tokens"`
 		TotalTokens      int `json:"total_tokens"`
 		// /v1/responses uses input_tokens/output_tokens instead.
-		InputTokens  int `json:"input_tokens"`
-		OutputTokens int `json:"output_tokens"`
+		InputTokens  int     `json:"input_tokens"`
+		OutputTokens int     `json:"output_tokens"`
+		Cost         float64 `json:"cost"`
 	} `json:"usage"`
 }
 
@@ -65,6 +70,7 @@ func (o *openaiExtractor) Feed(_ string, data []byte) {
 		o.u.PromptTokens = ch.Usage.PromptTokens
 		o.u.CompletionTokens = ch.Usage.CompletionTokens
 		o.u.TotalTokens = ch.Usage.TotalTokens
+		o.u.CostUSD = ch.Usage.Cost
 		o.seen = true
 	}
 	if ch.Response != nil {
@@ -75,6 +81,7 @@ func (o *openaiExtractor) Feed(_ string, data []byte) {
 			o.u.PromptTokens = ch.Response.Usage.InputTokens
 			o.u.CompletionTokens = ch.Response.Usage.OutputTokens
 			o.u.TotalTokens = ch.Response.Usage.TotalTokens
+			o.u.CostUSD = ch.Response.Usage.Cost
 			o.seen = true
 		}
 	}
@@ -95,6 +102,7 @@ func (o *openaiExtractor) ParseBody(body []byte) {
 		o.u.PromptTokens = ns.Usage.InputTokens
 		o.u.CompletionTokens = ns.Usage.OutputTokens
 	}
+	o.u.CostUSD = ns.Usage.Cost
 	o.seen = true
 }
 

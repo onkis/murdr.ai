@@ -1,8 +1,16 @@
 // The models an agent can run on, as provider/model identifiers. pi takes the
 // identifier as it is (pkg/agentruntime/pirun.go). In Tiga (proxy) mode the
-// provider segment picks the route: /llm-proxy/anthropic, /llm-proxy/openai, or
-// /llm-proxy/xai. The bare model name must have a matching pricing row in
-// pkg/ai/ai.go and, for Bedrock-backed providers, a Bedrock ID in pkg/llmproxy.
+// provider segment picks the route: /llm-proxy/anthropic, /llm-proxy/openai,
+// /llm-proxy/xai or /llm-proxy/openrouter.
+//
+// anthropic/, openai/ and xai/ models: the bare model name must have a pricing
+// row in pkg/ai/ai.go and, for the two Bedrock-backed providers, a Bedrock ID
+// in pkg/llmproxy.
+//
+// openrouter/ models: everything after the prefix is OpenRouter's own id
+// ("author/slug", see https://openrouter.ai/models) and is sent to OpenRouter
+// unchanged. They need no pricing row: OpenRouter reports the cost of each
+// request. List here only models the other providers do not offer.
 export const AGENT_MODELS = [
 	{ value: "anthropic/claude-fable-5-1", label: "Claude Fable 5.1" },
 	{ value: "anthropic/claude-opus-5-5", label: "Claude Opus 5.5" },
@@ -25,36 +33,51 @@ export const AGENT_MODELS = [
 	{ value: "openai/gpt-5.4", label: "GPT-5.4" },
 	{ value: "openai/gpt-5.4-mini", label: "GPT-5.4 mini" },
 	{ value: "xai/grok-4.7", label: "Grok 4.7" },
-	{ value: "xai/grok-4.6", label: "Grok 4.6" }
+	{ value: "xai/grok-4.6", label: "Grok 4.6" },
+	{ value: "openrouter/google/gemini-4-neon", label: "Gemini 4 Neon" },
+	{ value: "openrouter/google/gemini-4-carbon", label: "Gemini 4 Carbon" },
+	{ value: "openrouter/google/gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
+	{ value: "openrouter/google/gemini-3.8-flash", label: "Gemini 3.8 Flash" },
+	{ value: "openrouter/deepseek/deepseek-v4-pro", label: "DeepSeek V4 Pro" },
+	{ value: "openrouter/deepseek/deepseek-v4.1-flash", label: "DeepSeek V4.1 Flash" },
+	{ value: "openrouter/qwen/qwen4-max", label: "Qwen4 Max" },
+	{ value: "openrouter/moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro" },
+	{ value: "openrouter/z-ai/glm-5.3", label: "GLM 5.3" },
+	{ value: "openrouter/mistralai/mistral-large-4-0", label: "Mistral Large 4" }
 ]
 
 export const DEFAULT_MODEL = "openai/gpt-5.6-terra"
 
-export const PROVIDER_LABELS = {
-	anthropic: "Anthropic",
-	openai: "OpenAI",
-	xai: "xAI"
+// KEY_PROVIDERS are the providers a model can run through, named for whose
+// key pays for it, in the order the pickers show them. They are the key rows
+// on the Settings page ("Model providers"). prefixes are the model id
+// segments before the first "/" that use that key: Claude (anthropic) and
+// Grok (xai) both run on AWS Bedrock with the team's AWS keys.
+export const KEY_PROVIDERS = [
+	{ key: "openai", label: "OpenAI", prefixes: ["openai"] },
+	{ key: "bedrock", label: "AWS Bedrock", prefixes: ["anthropic", "xai"] },
+	{ key: "openrouter", label: "OpenRouter", prefixes: ["openrouter"] }
+]
+
+// keyProviderOf returns the KEY_PROVIDERS key for a provider/model id, or ""
+// for an id with an unknown prefix.
+export function keyProviderOf (modelValue) {
+	const prefix = String(modelValue).split("/")[0]
+	const provider = KEY_PROVIDERS.find(p => p.prefixes.includes(prefix))
+	return provider ? provider.key : ""
 }
 
-// Groups a provider/model list (e.g. AGENT_MODELS) into sections keyed by
-// the segment before the "/", in first-seen provider order. Used by the Set
-// Model modal to render models under provider headings.
+// Groups a provider/model list (e.g. AGENT_MODELS) into one section per key
+// provider, in KEY_PROVIDERS order, for the model pickers to render under
+// provider headings. A provider with no models in the list has no section.
 export function groupModelsByProvider (models) {
-	const order = []
-	const byProvider = {}
-	for (const m of models) {
-		const provider = m.value.split("/")[0]
-		if (!byProvider[provider]) {
-			byProvider[provider] = []
-			order.push(provider)
-		}
-		byProvider[provider].push(m)
-	}
-	return order.map(provider => ({
-		provider,
-		label: PROVIDER_LABELS[provider] || provider,
-		rows: byProvider[provider]
-	}))
+	return KEY_PROVIDERS
+		.map(p => ({
+			provider: p.key,
+			label: p.label,
+			rows: models.filter(m => keyProviderOf(m.value) === p.key)
+		}))
+		.filter(group => group.rows.length > 0)
 }
 
 // Mirrors the Go status enum in pkg/model/agentconfig.go (OH_AGENT_STATUS_*).

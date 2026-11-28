@@ -210,7 +210,7 @@ func TestBuildPiModels_Proxy(t *testing.T) {
 	assert.JSONEq(t, `{"claude-sonnet-5-5":{"compat":{"supportsMidConvoEffort":false}}}`, string(body))
 	assert.Len(t, anth, 1, "only the agent's provider is configured")
 
-	for _, p := range []string{"openai", "xai"} {
+	for _, p := range []string{"openai", "xai", "openrouter"} {
 		got := providers(sandboxInputs{Model: p + "/m", Provider: p, APIKey: "tok", ProxyRoot: "http://tiga-server:3000"})[p].(map[string]any)
 		assert.Equal(t, "http://tiga-server:3000/llm-proxy/"+p+"/v1", got["baseUrl"])
 		assert.NotContains(t, got, "modelOverrides")

@@ -20,6 +20,8 @@ type AgentCtx struct {
 type Credentials struct {
 	// OpenAIKey is the API key for OpenAI models.
 	OpenAIKey string
+	// OpenRouterKey is the API key for models routed through OpenRouter.
+	OpenRouterKey string
 	// AWS signs Bedrock calls, which serve the Anthropic and xAI models.
 	AWS aws.CredentialsProvider
 }
