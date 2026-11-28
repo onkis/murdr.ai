@@ -2122,16 +2122,22 @@ func loadOwnedAgent(c fiber.Ctx) (*model.AgentConfig, error) {
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "Invalid agent ID")
 	}
-	q := database.DB.Where("id = ? AND org_id = ?", id, orgId)
 	isAgentAdmin, _ := c.Locals("is_agent_admin").(bool)
-	if !isAgentAdmin {
-		q = q.Where("user_id = ?", middleware.GetUserIdFromSessionAsUUID(c))
-	}
 	cfg := &model.AgentConfig{}
-	if err := q.First(cfg).Error; err != nil {
+	if err := visibleAgentQuery(id, orgId, middleware.GetUserIdFromSessionAsUUID(c), isAgentAdmin).First(cfg).Error; err != nil {
 		return nil, fiber.NewError(fiber.StatusNotFound, "Agent not found")
 	}
 	return cfg, nil
+}
+
+// visibleAgentQuery selects the agent if the user may see it: it is in their
+// org, and it is theirs unless they are an agent admin.
+func visibleAgentQuery(agentID, orgID, userID uuid.UUID, isAgentAdmin bool) *gorm.DB {
+	q := database.DB.Where("id = ? AND org_id = ?", agentID, orgID)
+	if !isAgentAdmin {
+		q = q.Where("user_id = ?", userID)
+	}
+	return q
 }
 
 func loadAgentAdminOnly(c fiber.Ctx) (*model.AgentConfig, error) {

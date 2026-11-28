@@ -342,3 +342,71 @@ func TestSandboxIntegration_RuntimeNetworkAndRestart(t *testing.T) {
 		t.Fatalf("outbound HTTPS after a restart failed: exit=%d output=%q", code, out)
 	}
 }
+
+// TestSandboxIntegration_Terminal checks the interactive terminal under the
+// real runtime: a shell on a pseudo-terminal, its size, its scrollback after a
+// second attach, and its end.
+func TestSandboxIntegration_Terminal(t *testing.T) {
+	StartScenarioLog(t)
+	client, image := integrationClient(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+
+	const sandboxName = "oh-itest-terminal"
+	newIntegrationSandbox(t, ctx, client, image, sandboxName)
+
+	first, err := client.OpenTerminal(ctx, sandboxName, 100, 30)
+	if err != nil {
+		t.Fatalf("OpenTerminal: %v", err)
+	}
+	out := readTerminal(t, first)
+	if _, err := first.Write([]byte("tty; stty size; echo term=$TERM; echo dir=$PWD\n")); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	out.until("/dev/pts/")
+	out.until("30 100")
+	out.until("term=xterm-256color")
+	out.until("dir=" + sandboxWorkDir)
+
+	if err := first.Resize(ctx, 132, 43); err != nil {
+		t.Fatalf("Resize: %v", err)
+	}
+	_, _ = first.Write([]byte("stty size\n"))
+	out.until("43 132")
+
+	_, _ = first.Write([]byte("echo marker-$((40+2))\n"))
+	out.until("marker-42")
+	if err := first.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	second, err := client.OpenTerminal(ctx, sandboxName, 100, 30)
+	if err != nil {
+		t.Fatalf("OpenTerminal again: %v", err)
+	}
+	defer second.Close()
+	if second.ReplayBytes() <= 0 {
+		t.Fatalf("no scrollback after the second attach")
+	}
+	out = readTerminal(t, second)
+	if replay := out.first(second.ReplayBytes()); !bytes.Contains(replay, []byte("marker-42")) {
+		t.Fatalf("scrollback lacks the marker: %q", replay)
+	}
+	out.seen = out.seen[second.ReplayBytes():]
+
+	// Ctrl-C reaches the foreground job, which needs job control.
+	// Bash drops the rest of an interrupted line, so ask for the status after.
+	_, _ = second.Write([]byte("sleep 600\n"))
+	time.Sleep(time.Second)
+	_, _ = second.Write([]byte("\x03"))
+	_, _ = second.Write([]byte("echo status=$?\n"))
+	out.until("status=130")
+
+	_, _ = second.Write([]byte("exit\n"))
+	out.eof()
+	alive, _, err := second.Status(ctx)
+	if err != nil || alive {
+		t.Fatalf("after exit: alive=%v err=%v", alive, err)
+	}
+}

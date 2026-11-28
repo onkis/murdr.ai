@@ -31,11 +31,15 @@ type Options struct {
 	LogDir string
 	// Version is reported by the health route.
 	Version string
+	// terminalIdle is how long a terminal lives with nobody attached. Zero
+	// means a day; tests shorten it.
+	terminalIdle time.Duration
 }
 
 // Server is the daemon without its listener.
 type Server struct {
 	procs   *manager
+	terms   *terminalManager
 	version string
 	started time.Time
 }
@@ -49,11 +53,14 @@ func New(opts Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{procs: m, version: opts.Version, started: time.Now()}, nil
+	return &Server{procs: m, terms: newTerminalManager(opts.terminalIdle), version: opts.Version, started: time.Now()}, nil
 }
 
-// Close kills every running process and removes their output.
-func (s *Server) Close() { s.procs.close() }
+// Close kills every running process and terminal and removes process output.
+func (s *Server) Close() {
+	s.procs.close()
+	s.terms.close()
+}
 
 // Handler returns the HTTP routes.
 func (s *Server) Handler() http.Handler {
@@ -69,6 +76,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/files/content", s.readFile)
 	mux.HandleFunc("PUT /v1/files/content", s.writeFile)
 	mux.HandleFunc("DELETE /v1/files", s.deleteFile)
+	mux.HandleFunc("POST /v1/terminals/{name}", s.startTerminal)
+	mux.HandleFunc("GET /v1/terminals/{name}", s.getTerminal)
+	mux.HandleFunc("GET /v1/terminals/{name}/attach", s.attachTerminal)
+	mux.HandleFunc("POST /v1/terminals/{name}/resize", s.resizeTerminal)
+	mux.HandleFunc("DELETE /v1/terminals/{name}", s.deleteTerminal)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, api.CodeNotFound, "no such route: "+r.Method+" "+r.URL.Path)
 	})

@@ -114,6 +114,13 @@
 					:aria-selected="activeTab === 'usage'"
 					@click="activeTab = 'usage'"
 				) Usage
+				button.pb-2.text-center.text-base.font-medium.leading-normal.cursor-pointer.border-b-4.transition-colors.duration-200(
+					type="button"
+					role="tab"
+					:class="activeTab === 'terminal' ? 'text-blue-700 border-blue-700' : 'text-slate-500 border-slate-50 hover:text-blue-700 hover:border-blue-700'"
+					:aria-selected="activeTab === 'terminal'"
+					@click="activeTab = 'terminal'"
+				) Terminal
 
 	.flex-auto.ml-72.flex.items-center.justify-center.p-6(
 		v-if="!loadingAgents && !agents.length"
@@ -608,6 +615,18 @@
 					v-if="activeTab === 'usage'"
 					:agent-id="agent.id"
 				)
+		//- Terminal tab — mounted on first visit (attaching starts a shell in
+		//- the sandbox, so it shouldn't happen on page load), then kept mounted
+		//- (hidden) so the screen and the connection survive tab switches.
+		#TerminalTab.flex-auto.min-h-0.flex.bg-slate-50.p-6(
+			:class="{ hidden: activeTab !== 'terminal' }"
+		)
+			.agent-tab-card.w-full.max-w-7xl.mx-auto.min-h-0.flex.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.overflow-hidden
+				AgentTerminalTab(
+					v-if="terminalTabOpened"
+					:agent-id="agent.id"
+					:active="activeTab === 'terminal'"
+				)
 	AgentShellSheet(
 		v-if="agent"
 		:agent-id="agent.id"
@@ -637,6 +656,7 @@ import AgentSetupBanner from "./AgentSetupBanner.vue"
 import TigaLabsToggle from "../components/TigaLabsToggle.vue"
 import UsageMetrics from "./UsageMetrics.vue"
 import AgentMemoryTab from "./AgentMemoryTab.vue"
+import AgentTerminalTab from "./AgentTerminalTab.vue"
 import DelegationPromptCard from "./DelegationPromptCard.vue"
 import { delegationSource } from "./delegation.js"
 import ScheduledTasksPanel from "./ScheduledTasksPanel.vue"
@@ -645,7 +665,7 @@ export const AGENT_NAME_SAVE_DEBOUNCE_MS = 600
 export const CREDIT_LIMITS_SAVE_DEBOUNCE_MS = 600
 export const ACTIVITY_DELAY_MS = 700
 export const PROMPT_TYPE_INTERVAL_MS = 40
-export const AGENT_TABS = ["messages", "customize", "memory", "scheduled", "usage"]
+export const AGENT_TABS = ["messages", "customize", "memory", "scheduled", "usage", "terminal"]
 export const SUGGESTED_PROMPTS = [
 	"Schedule a weekly summary of release notes for the tools we use, every Monday at 9am, and flag anything that needs action",
 	"Research the three most popular open-source vector databases and compare them in a table",
@@ -1083,6 +1103,7 @@ export default {
 		AgentSetupBanner,
 		DelegationPromptCard,
 		AgentMemoryTab,
+		AgentTerminalTab,
 		AgentShellSheet,
 		AgentThreadSidebar,
 		TigaLabsToggle,
@@ -1167,6 +1188,8 @@ export default {
 			// first time the memory tab is visited — see the activeTab watcher.
 			activeTab,
 			memoryTabOpened: activeTab === "memory",
+			// Same for the terminal tab.
+			terminalTabOpened: activeTab === "terminal",
 			messages: [],
 			messagesById: {},
 			// Only one turn can run in a thread. Its activity indicator is delayed
@@ -1314,6 +1337,9 @@ export default {
 		activeTab (newVal) {
 			if (newVal === "memory") {
 				this.memoryTabOpened = true
+			}
+			if (newVal === "terminal") {
+				this.terminalTabOpened = true
 			}
 			this._syncActiveTabQuery(newVal)
 		},
@@ -2032,6 +2058,7 @@ export default {
 			this.agentName = loadedAgent.name || ""
 			this._seedCreditLimits(loadedAgent)
 			this.memoryTabOpened = this.activeTab === "memory"
+			this.terminalTabOpened = this.activeTab === "terminal"
 			this._fetchDailyCreditsSpent()
 			await this._fetchSkills()
 			await this._fetchSecrets()

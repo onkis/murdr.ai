@@ -21,6 +21,16 @@ import AgentPage, {
 import AgentThreadSidebar from "./AgentThreadSidebar.vue"
 import AttachmentTextarea from "./AttachmentTextarea.vue"
 import AgentMemoryTab from "./AgentMemoryTab.vue"
+import AgentTerminalTab from "./AgentTerminalTab.vue"
+
+// The real tab drives xterm and a WebSocket; it has its own tests.
+vi.mock("./AgentTerminalTab.vue", () => ({
+	default: {
+		name: "AgentTerminalTab",
+		props: { agentId: { type: String, required: true }, active: { type: Boolean, default: false } },
+		template: "<div data-terminal-stub />"
+	}
+}))
 import EditAgentModal from "./EditAgentModal.vue"
 import NewAgentModal from "./NewAgentModal.vue"
 import { STATUS, POLL_INTERVAL_MS, MESSAGE_POLL_INTERVAL_MS } from "./models.js"
@@ -561,7 +571,7 @@ describe("AgentPage", () => {
 		seedLoad(http, agent)
 		const wrapper = await mountPage(http)
 
-		for (const tabId of ["CustomizeTab", "MemoryTab", "ScheduledTab", "UsageTab"]) {
+		for (const tabId of ["CustomizeTab", "MemoryTab", "ScheduledTab", "UsageTab", "TerminalTab"]) {
 			const tab = wrapper.get(`#${tabId}`)
 			expect(tab.classes()).toContain("bg-slate-50")
 			const cards = tab.findAll(".agent-tab-card")
@@ -663,13 +673,14 @@ describe("AgentPage", () => {
 		seedLoad(http, agent)
 		const wrapper = await mountPage(http)
 		const tabButtons = wrapper.findAll("button").filter(
-			button => ["Messages", "Customize", "Memory", "Scheduled Tasks", "Usage"].includes(button.text())
+			button => ["Messages", "Customize", "Memory", "Scheduled Tasks", "Usage", "Terminal"].includes(button.text())
 		)
 
-		expect(tabButtons).toHaveLength(5)
+		expect(tabButtons).toHaveLength(6)
+		expect(tabButtons[5].text()).toBe("Terminal")
 		expect(wrapper.get(".agent-header-identity").text()).not.toContain("Back to Agents")
 		expect(wrapper.get(".agent-header-identity").text()).toContain("Scout")
-		expect(wrapper.get(".agent-header-tabs").findAll("button")).toHaveLength(5)
+		expect(wrapper.get(".agent-header-tabs").findAll("button")).toHaveLength(6)
 		for (const button of tabButtons) {
 			expect(button.classes()).toContain("border-b-4")
 			expect(button.classes()).toContain("text-base")
@@ -1123,6 +1134,43 @@ describe("AgentPage", () => {
 		await flushPromises()
 		expect(wrapper.vm.memoryTabOpened).toBe(true)
 		expect(wrapper.findComponent(AgentMemoryTab).exists()).toBe(true)
+	})
+
+	it("mounts the terminal tab on first visit, keeps it mounted, and tells it when it is visible", async () => {
+		const http = makeHttp()
+		const agent = { id: "agent-1", name: "A", status: STATUS.NOTFOUND, settings: {} }
+		seedLoad(http, agent)
+		const wrapper = await mountPage(http)
+
+		// A shell must not start in the sandbox just because the page loaded.
+		expect(wrapper.findComponent(AgentTerminalTab).exists()).toBe(false)
+		expect(wrapper.get("#TerminalTab").classes()).toContain("hidden")
+
+		const terminalTabButton = wrapper.findAll("button").find((b) => b.text() === "Terminal")
+		await terminalTabButton.trigger("click")
+		await flushPromises()
+		expect(wrapper.vm.activeTab).toBe("terminal")
+		expect(wrapper.get("#TerminalTab").classes()).not.toContain("hidden")
+		const terminal = wrapper.findComponent(AgentTerminalTab)
+		expect(terminal.exists()).toBe(true)
+		expect(terminal.props()).toEqual({ agentId: "agent-1", active: true })
+
+		// Switching away hides it but keeps it mounted, so the screen survives.
+		wrapper.vm.activeTab = "messages"
+		await flushPromises()
+		expect(wrapper.get("#TerminalTab").classes()).toContain("hidden")
+		expect(wrapper.findComponent(AgentTerminalTab).exists()).toBe(true)
+		expect(wrapper.findComponent(AgentTerminalTab).props("active")).toBe(false)
+	})
+
+	it("opens the terminal tab from the query", async () => {
+		const http = makeHttp()
+		const agent = { id: "agent-1", name: "A", status: STATUS.NOTFOUND, settings: {} }
+		seedLoad(http, agent)
+		const wrapper = await mountPage(http, "agent-1", { tab: "terminal" })
+
+		expect(wrapper.vm.activeTab).toBe("terminal")
+		expect(wrapper.findComponent(AgentTerminalTab).exists()).toBe(true)
 	})
 
 	it("selects a scheduled task thread from the Scheduled Tasks tab", async () => {

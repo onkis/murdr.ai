@@ -39,6 +39,7 @@ func Initialize(app *fiber.App) {
 	app.Put("/api/openhands/agents/:id/role", middleware.RequiresUser, handlers.SetOpenHandsAgentRole)
 	app.Get("/api/openhands/agents/:id/usage-metrics", middleware.RequiresUser, handlers.GetOpenHandsAgentUsageMetrics)
 	app.Post("/api/openhands/agents/:id/shell", middleware.RequiresUser, handlers.RunOpenHandsAgentShellCommand)
+	app.Get("/api/openhands/agents/:id/terminal", middleware.RequiresUser, handlers.OpenHandsAgentTerminal)
 	app.Get("/api/openhands/agents/:id/skills", middleware.RequiresUser, handlers.ListOpenHandsAgentSkills)
 	app.Post("/api/openhands/agents/:id/skills", middleware.RequiresUser, handlers.UploadOpenHandsAgentSkill)
 	app.Put("/api/openhands/agents/:id/skills/:slug", middleware.RequiresUser, handlers.SetOpenHandsAgentSkillEnabled)
