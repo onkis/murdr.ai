@@ -10,7 +10,9 @@ import (
 	"tiga-bot/pkg/model"
 )
 
-// MemoryRoot is the sandbox directory where the opencode memory tool stores agent memory files.
+// MemoryRoot is the sandbox directory where the memory tool stores agent memory files.
+// The path names opencode for history only: it was the first runner, and
+// every existing sandbox keeps its memory there, so the directory did not move.
 // It matches MEMORY_ROOT in assets/memory.ts.
 const MemoryRoot = "/root/.config/opencode/memory"
 

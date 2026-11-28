@@ -7,10 +7,8 @@ package agentruntime
 // pushes a software-update job onto the SANDBOX_MAINTENANCE channel (see sandbox_maintenance.go).
 //
 // The upgrade does not touch these items:
-//   - The opencode binary. The opencode-update task installs it from S3.
-//   - /root/.config/opencode/node_modules. @opencode-ai/plugin there must stay at OPENCODE_VERSION,
-//     because a different version breaks each run (see infra/agent-base.Dockerfile).
-//   - The Go toolchain, which is a pinned tarball, and the Claude Code and OpenHands CLIs.
+//   - The Go toolchain, which is a pinned tarball.
+//   - The browser and the Playwright CLI, which only a new image brings.
 
 import (
 	"context"
@@ -23,7 +21,7 @@ import (
 )
 
 // softwareUpdateTimeout limits the upgrade of one sandbox.
-// apt and pip can be slow, so this value is larger than opencodeUpdateTimeout.
+// apt and pip can be slow.
 const softwareUpdateTimeout = 15 * time.Minute
 
 // softwarePipPackages are the python libraries that the image bakes.
@@ -66,7 +64,7 @@ func softwareUpdateCmd() string {
 		"npm install -g npm@latest",
 		// The pi agent, at the version this server expects. A sandbox created
 		// before the image carried pi gets it here.
-		"npm install -g --ignore-scripts --no-audit --no-fund " + piPackage + "@" + PiVersion,
+		piInstallCmd,
 		"npm cache clean --force",
 	}
 	return strings.Join(lines, "\n")
@@ -105,7 +103,7 @@ func updateSandboxSoftware(ctx context.Context, sandbox string) (SoftwareUpdateR
 // It logs a sandbox failure and continues, so one faulty sandbox cannot stop the complete job.
 // It returns an error only when it cannot list the sandboxes.
 func updateSoftwareAll(ctx context.Context) error {
-	targets, err := opencodeUpdateTargets()
+	targets, err := sandboxMaintenanceTargets()
 	if err != nil {
 		return err
 	}

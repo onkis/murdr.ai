@@ -17,14 +17,8 @@ import (
 // The lines below are trimmed copies of what `pi --mode json` 1.6.1 wrote in
 // a sandbox on 2026-11-27.
 
-func TestPiParseLine_SessionHeaderNamesThePiSession(t *testing.T) {
-	ev := piHarness{}.parseLine(`{"type":"session","version":3,"id":"11111111-2222-3333-4444-555555555555","timestamp":"2026-11-27T22:17:16.320Z","cwd":"/home/workspace"}`, false)
-	assert.Equal(t, "pi:11111111-2222-3333-4444-555555555555", ev.sessionID)
-	assert.Empty(t, ev.rows)
-}
-
 func TestPiParseLine_TextDeltaIsLiveTextAndNotARow(t *testing.T) {
-	ev := piHarness{}.parseLine(`{"type":"message_update","usage":{"input":0},"assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"Hel lo "}}`, true)
+	ev := parsePiLine(`{"type":"message_update","usage":{"input":0},"assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"Hel lo "}}`)
 	assert.Equal(t, "Hel lo ", ev.delta, "a delta keeps its spaces")
 	assert.Empty(t, ev.rows)
 
@@ -34,7 +28,7 @@ func TestPiParseLine_TextDeltaIsLiveTextAndNotARow(t *testing.T) {
 		`{"type":"message_update","assistantMessageEvent":{"type":"thinking_delta","contentIndex":0,"delta":"hmm"}}`,
 		`{"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":0,"content":"Hello"}}`,
 	} {
-		assert.Equal(t, lineEvents{}, piHarness{}.parseLine(line, true), line)
+		assert.Equal(t, lineEvents{}, parsePiLine(line), line)
 	}
 }
 
@@ -44,7 +38,7 @@ func TestPiParseLine_AssistantMessageEndBecomesOneTextRow(t *testing.T) {
 		`{"type":"text","text":"First part."},` +
 		`{"type":"toolCall","id":"call_1","name":"bash","arguments":{"command":"ls"}},` +
 		`{"type":"text","text":"  Second part.\n"}],"stopReason":"toolUse"}}`
-	ev := piHarness{}.parseLine(line, true)
+	ev := parsePiLine(line)
 	require.Len(t, ev.rows, 1)
 	assert.Equal(t, model.OH_MSG_KIND_ASSISTANT_TEXT, ev.rows[0].kind)
 	assert.Equal(t, "First part.\n\nSecond part.", ev.rows[0].content)
@@ -60,17 +54,19 @@ func TestPiParseLine_MessagesThatAreNotAssistantTextGiveNoRow(t *testing.T) {
 		// A message that only calls a tool has no text.
 		`{"type":"message_end","message":{"role":"assistant","content":[{"type":"toolCall","id":"c","name":"bash","arguments":{}}]}}`,
 		`{"type":"message_start","message":{"role":"assistant","content":[{"type":"text","text":"early"}]}}`,
+		// The session header: the thread ID names the session, so nothing is read from it.
+		`{"type":"session","version":3,"id":"11111111-2222-3333-4444-555555555555","cwd":"/home/workspace"}`,
 		`{"type":"agent_start"}`,
 		`{"type":"agent_settled","aborted":false}`,
 		`{"type":"some_future_event","text":"x"}`,
 		``,
 	} {
-		assert.Equal(t, lineEvents{}, piHarness{}.parseLine(line, true), line)
+		assert.Equal(t, lineEvents{}, parsePiLine(line), line)
 	}
 }
 
 func TestPiParseLine_ToolStartKeepsOnlyNameAndTitle(t *testing.T) {
-	ev := piHarness{}.parseLine(`{"type":"tool_execution_start","toolCallId":"call_x|fc_y","toolName":"bash","args":{"command":"echo  hi-there\n  && ls","timeout":10}}`, true)
+	ev := parsePiLine(`{"type":"tool_execution_start","toolCallId":"call_x|fc_y","toolName":"bash","args":{"command":"echo  hi-there\n  && ls","timeout":10}}`)
 	require.Len(t, ev.rows, 1)
 	row := ev.rows[0]
 	assert.Equal(t, model.OH_MSG_KIND_TOOL_USE, row.kind)
@@ -78,13 +74,13 @@ func TestPiParseLine_ToolStartKeepsOnlyNameAndTitle(t *testing.T) {
 	assert.JSONEq(t, `{"tool":"bash","title":"echo hi-there && ls","status":"running"}`, string(row.payload))
 
 	// A write carries the whole file in its arguments; only the path is kept.
-	ev = piHarness{}.parseLine(`{"type":"tool_execution_start","toolName":"write","args":{"path":"/home/workspace/a.txt","content":"SECRET BODY"}}`, true)
+	ev = parsePiLine(`{"type":"tool_execution_start","toolName":"write","args":{"path":"/home/workspace/a.txt","content":"SECRET BODY"}}`)
 	require.Len(t, ev.rows, 1)
 	assert.Equal(t, "write — /home/workspace/a.txt", ev.rows[0].content)
 	assert.NotContains(t, string(ev.rows[0].payload), "SECRET BODY")
 
 	// An unknown tool shows its name alone, never its arguments.
-	ev = piHarness{}.parseLine(`{"type":"tool_execution_start","toolName":"custom_thing","args":{"token":"abc"}}`, true)
+	ev = parsePiLine(`{"type":"tool_execution_start","toolName":"custom_thing","args":{"token":"abc"}}`)
 	require.Len(t, ev.rows, 1)
 	assert.Equal(t, "custom_thing", ev.rows[0].content)
 	assert.NotContains(t, string(ev.rows[0].payload), "abc")
@@ -93,7 +89,7 @@ func TestPiParseLine_ToolStartKeepsOnlyNameAndTitle(t *testing.T) {
 func TestPiParseLine_LongToolTitleIsCut(t *testing.T) {
 	cmd := strings.Repeat("é", maxToolTitleChars+50)
 	body, _ := json.Marshal(map[string]any{"type": "tool_execution_start", "toolName": "bash", "args": map[string]any{"command": cmd}})
-	ev := piHarness{}.parseLine(string(body), true)
+	ev := parsePiLine(string(body))
 	require.Len(t, ev.rows, 1)
 	assert.Equal(t, "bash — "+strings.Repeat("é", maxToolTitleChars)+"…", ev.rows[0].content)
 }
@@ -105,7 +101,7 @@ func TestPiParseLine_ToolResultsAreDropped(t *testing.T) {
 		`{"type":"tool_execution_end","toolName":"read","result":{"content":[{"type":"image","data":"` + big + `","mimeType":"image/png"}]},"isError":false}`,
 		`{"type":"tool_execution_update","toolName":"bash","args":{"command":"ls"},"partialResult":{"content":[{"type":"text","text":"x"}]}}`,
 	} {
-		assert.Equal(t, lineEvents{}, piHarness{}.parseLine(line, true))
+		assert.Equal(t, lineEvents{}, parsePiLine(line))
 	}
 }
 
@@ -113,7 +109,7 @@ func TestPiParseLine_TurnEndBecomesResultWithUsage(t *testing.T) {
 	line := `{"type":"turn_end","message":{"role":"assistant","content":[{"type":"text","text":"done"}],` +
 		`"usage":{"input":141,"output":5,"cacheRead":1280,"cacheWrite":0,"reasoning":0,"totalTokens":1426,` +
 		`"cost":{"input":0.0001,"output":0.00002,"cacheRead":0.00009,"cacheWrite":0,"total":0.00022425}},"stopReason":"stop"},"toolResults":[]}`
-	ev := piHarness{}.parseLine(line, true)
+	ev := parsePiLine(line)
 	require.Len(t, ev.rows, 1)
 	assert.Equal(t, model.OH_MSG_KIND_RESULT, ev.rows[0].kind)
 	assert.Empty(t, ev.rows[0].content)
@@ -122,7 +118,7 @@ func TestPiParseLine_TurnEndBecomesResultWithUsage(t *testing.T) {
 }
 
 func TestPiParseLine_TurnStartIsStepStart(t *testing.T) {
-	ev := piHarness{}.parseLine(`{"type":"turn_start"}`, true)
+	ev := parsePiLine(`{"type":"turn_start"}`)
 	require.Len(t, ev.rows, 1)
 	assert.Equal(t, model.OH_MSG_KIND_STEP_START, ev.rows[0].kind)
 }
@@ -131,7 +127,7 @@ func TestPiParseLine_FailedRunBecomesErrorRow(t *testing.T) {
 	// pi exits 0 after a failed model call; agent_end is the only sign of it.
 	line := `{"type":"agent_end","messages":[{"role":"user","content":[{"type":"text","text":"hi"}]},` +
 		`{"role":"assistant","content":[],"stopReason":"error","errorMessage":"xai API error (404): {\"message\":\"model not available\"}"}],"willRetry":false}`
-	ev := piHarness{}.parseLine(line, true)
+	ev := parsePiLine(line)
 	require.Len(t, ev.rows, 1)
 	assert.Equal(t, model.OH_MSG_KIND_ERROR, ev.rows[0].kind)
 	assert.Equal(t, `Agent error: xai API error (404): {"message":"model not available"}`, ev.rows[0].content)
@@ -146,7 +142,7 @@ func TestPiParseLine_RetriedOrSuccessfulRunGivesNoErrorRow(t *testing.T) {
 		`{"type":"agent_end","messages":[{"role":"assistant","content":[],"stopReason":"aborted"}],"willRetry":false}`,
 		`{"type":"agent_end","messages":[],"willRetry":false}`,
 	} {
-		assert.Equal(t, lineEvents{}, piHarness{}.parseLine(line, true), line)
+		assert.Equal(t, lineEvents{}, parsePiLine(line), line)
 	}
 }
 
@@ -154,7 +150,7 @@ func TestPiParseLine_LongErrorMessageIsCut(t *testing.T) {
 	body, _ := json.Marshal(map[string]any{"type": "agent_end", "willRetry": false, "messages": []any{
 		map[string]any{"role": "assistant", "stopReason": "error", "errorMessage": strings.Repeat("x", 5000)},
 	}})
-	ev := piHarness{}.parseLine(string(body), true)
+	ev := parsePiLine(string(body))
 	require.Len(t, ev.rows, 1)
 	assert.LessOrEqual(t, len(ev.rows[0].content), maxErrorMessageChars+len("Agent error: …"))
 }
@@ -166,7 +162,7 @@ func TestPiParseLine_NonJSONLineIsADiagnosticNotAMessage(t *testing.T) {
 		`sh: 1: pi: not found`,
 		`42`,
 	} {
-		ev := piHarness{}.parseLine(line, false)
+		ev := parsePiLine(line)
 		assert.Equal(t, line, ev.diag)
 		assert.Empty(t, ev.rows, "a diagnostic must not become an assistant message")
 	}
@@ -175,23 +171,30 @@ func TestPiParseLine_NonJSONLineIsADiagnosticNotAMessage(t *testing.T) {
 func TestPiParseLine_SameLineAlwaysGivesSameRows(t *testing.T) {
 	// A replay after a restart skips rows by count, so parsing must be repeatable.
 	line := `{"type":"tool_execution_start","toolName":"memory","args":{"command":"view","path":"/memories"}}`
-	assert.Equal(t, piHarness{}.parseLine(line, true), piHarness{}.parseLine(line, true))
-	assert.Equal(t, "memory — view /memories", piHarness{}.parseLine(line, true).rows[0].content)
+	assert.Equal(t, parsePiLine(line), parsePiLine(line))
+	assert.Equal(t, "memory — view /memories", parsePiLine(line).rows[0].content)
 }
 
 func TestPiCommand_PromptOnStdinAndThreadAsSession(t *testing.T) {
-	cmd := piHarness{}.command("pi:whatever")
 	// An argument that starts with "@" is a file to pi, so the prompt is piped.
-	assert.Contains(t, cmd, `printf '%s' "$AGENT_PROMPT" | pi --mode json`)
-	assert.NotContains(t, cmd, `-- "$AGENT_PROMPT"`)
-	assert.Contains(t, cmd, `--session-id "$PI_SESSION_ID"`)
-	assert.Contains(t, cmd, "--skill /root/.claude/skills")
-	assert.Equal(t, cmd, piHarness{}.command(""), "the first run and a later run use the same command")
+	assert.Contains(t, piRunCmd, `printf '%s' "$AGENT_PROMPT" | pi --mode json`)
+	assert.NotContains(t, piRunCmd, `-- "$AGENT_PROMPT"`)
+	assert.Contains(t, piRunCmd, `--session-id "$PI_SESSION_ID"`)
+	assert.Contains(t, piRunCmd, "--skill /root/.claude/skills")
 
-	env := piHarness{}.env("openai/gpt-5.6-terra", "thread-1", "")
+	env := piEnv("openai/gpt-5.6-terra", "thread-1")
 	assert.Equal(t, "openai/gpt-5.6-terra", env["PI_MODEL"])
 	assert.Equal(t, "thread-1", env["PI_SESSION_ID"])
 	assert.Equal(t, "1", env["PI_OFFLINE"])
+}
+
+// A sandbox from before pi was the runner has no pi. The command installs the
+// pinned version first, quietly, because stdout carries pi's JSON lines.
+func TestPiCommand_InstallsPiWhenMissing(t *testing.T) {
+	want := `command -v pi >/dev/null 2>&1 || npm install -g --ignore-scripts --no-audit --no-fund ` +
+		piPackage + "@" + PiVersion + ` >/dev/null 2>&1 || { echo "`
+	assert.True(t, strings.HasPrefix(piRunCmd, want), piRunCmd)
+	assert.Contains(t, piRunCmd, `exit 127; }; printf`)
 }
 
 func TestBuildPiModels_Proxy(t *testing.T) {
@@ -231,12 +234,10 @@ func TestBuildPiModels_BYOK(t *testing.T) {
 	assert.Equal(t, "https://gw.example.com/v1", got["baseUrl"])
 }
 
-func TestPiAgentsMD_DoesNotNameAToolPiLacks(t *testing.T) {
-	require.Contains(t, agentsMDWebSearch, "webfetch", "the shared section changed; update piAgentsMD")
-	got := piAgentsMD(agentsMDWebSearch)
-	assert.NotContains(t, got, "webfetch")
-	assert.Contains(t, got, "curl")
-	assert.Contains(t, got, "tiga_websearch")
+func TestAgentsMD_DoesNotNameAToolPiLacks(t *testing.T) {
+	assert.NotContains(t, agentsMDWebSearch, "webfetch")
+	assert.Contains(t, agentsMDWebSearch, "curl")
+	assert.Contains(t, agentsMDWebSearch, "tiga_websearch")
 }
 
 func TestPrepareSandboxEnv_Pi_WritesModelsInstructionsAndTools(t *testing.T) {
@@ -245,7 +246,7 @@ func TestPrepareSandboxEnv_Pi_WritesModelsInstructionsAndTools(t *testing.T) {
 	cfg := seedEnvAgent(t)
 	cfg.Settings.Model = "openai/gpt-5.5"
 
-	_, err := prepareSandboxEnv(context.Background(), bx, cfg, piHarness{})
+	_, err := prepareSandboxEnv(context.Background(), bx, cfg)
 	require.NoError(t, err)
 
 	raw, ok := fs.file(piModelsPath)
@@ -256,7 +257,7 @@ func TestPrepareSandboxEnv_Pi_WritesModelsInstructionsAndTools(t *testing.T) {
 	require.True(t, ok, "AGENTS.md not written")
 	assert.NotContains(t, md, "webfetch")
 
-	for path, src := range map[string]string{piMemoryToolPath: piMemoryToolSource, piWebSearchToolPath: piWebSearchToolSource} {
+	for path, src := range map[string]string{piMemoryToolPath: memoryToolSource, piWebSearchToolPath: webSearchToolSource} {
 		got, ok := fs.file(path)
 		require.True(t, ok, path)
 		assert.Equal(t, src, got)
@@ -266,51 +267,21 @@ func TestPrepareSandboxEnv_Pi_WritesModelsInstructionsAndTools(t *testing.T) {
 		_, ok := fs.file(path)
 		assert.False(t, ok, path)
 	}
-	// Nothing of opencode's is touched.
-	_, ok = fs.file(opencodeConfigPath)
-	assert.False(t, ok)
 }
 
-func TestPiTools_AreExtensionsThatShareTheOpencodeMemoryDir(t *testing.T) {
+func TestTools_ArePiExtensions(t *testing.T) {
 	for name, src := range map[string]string{
-		"memory": piMemoryToolSource, "tiga_websearch": piWebSearchToolSource,
-		"tiga_board_post": piBoardPostToolSource, "tiga_board_read": piBoardReadToolSource,
-		"tiga_delegate_task": piDelegateToolSource,
+		"memory": memoryToolSource, "tiga_websearch": webSearchToolSource,
+		"tiga_board_post": boardPostToolSource, "tiga_board_read": boardReadToolSource,
+		"tiga_delegate_task": delegateToolSource,
 	} {
 		assert.Contains(t, src, `name: "`+name+`"`, name)
 		assert.Contains(t, src, "pi.registerTool(", name)
 		assert.NotContains(t, src, "@opencode-ai/plugin", name)
 	}
-	// One memory for both harnesses, so a change of runner keeps what the agent learned.
-	assert.Contains(t, piMemoryToolSource, `const MEMORY_ROOT = "`+MemoryRoot+`"`)
-	assert.NotContains(t, piWebSearchToolSource, "webfetch")
-}
-
-func TestHarnessForThread(t *testing.T) {
-	cfg := func(runner string) *model.AgentConfig {
-		return &model.AgentConfig{Settings: model.AgentSettings{Runner: runner}}
-	}
-	// A thread with no session follows the agent's setting.
-	assert.Equal(t, RunnerOpencode, harnessForThread(cfg(""), "").name())
-	assert.Equal(t, RunnerOpencode, harnessForThread(cfg("opencode"), "").name())
-	assert.Equal(t, RunnerPi, harnessForThread(cfg("pi"), "").name())
-	// A thread with a session stays where its history is.
-	assert.Equal(t, RunnerOpencode, harnessForThread(cfg("pi"), "ses_abc123").name())
-	assert.Equal(t, RunnerPi, harnessForThread(cfg("opencode"), "pi:11111111-2222-3333-4444-555555555555").name())
-}
-
-func TestHarnessForProcess(t *testing.T) {
-	assert.Equal(t, RunnerPi, harnessForProcess("scratch-pi-1a2b3c4d").name())
-	assert.Equal(t, RunnerOpencode, harnessForProcess("scratch-opencode-1a2b3c4d").name())
-	assert.Equal(t, RunnerOpencode, harnessForProcess("something-else").name())
-}
-
-func TestNormalizeRunner(t *testing.T) {
-	assert.Equal(t, "pi", NormalizeRunner("pi"))
-	// "claude" and "openhands" are runners that earlier versions stored.
-	for _, r := range []string{"", "opencode", "claude", "openhands", "PI"} {
-		assert.Equal(t, "opencode", NormalizeRunner(r), r)
-	}
+	// The memory tool and the Memory tab of the UI must read the same directory.
+	assert.Contains(t, memoryToolSource, `const MEMORY_ROOT = "`+MemoryRoot+`"`)
+	assert.NotContains(t, webSearchToolSource, "webfetch")
 }
 
 func TestPiVersion_MatchesTheImage(t *testing.T) {
@@ -319,5 +290,5 @@ func TestPiVersion_MatchesTheImage(t *testing.T) {
 	m := regexp.MustCompile(`(?m)^ARG PI_VERSION=(\S+)$`).FindSubmatch(dockerfile)
 	require.NotNil(t, m, "infra/agent-base.Dockerfile has no ARG PI_VERSION")
 	assert.Equal(t, PiVersion, string(m[1]), "the image and the software-update job must install the same pi")
-	assert.Contains(t, softwareUpdateCmd(), piPackage+"@"+PiVersion)
+	assert.Contains(t, softwareUpdateCmd(), piInstallCmd)
 }

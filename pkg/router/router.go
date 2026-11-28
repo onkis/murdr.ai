@@ -42,8 +42,6 @@ func Initialize(app *fiber.App) {
 	app.Get("/api/openhands/agents/:id/skills", middleware.RequiresUser, handlers.ListOpenHandsAgentSkills)
 	app.Post("/api/openhands/agents/:id/skills", middleware.RequiresUser, handlers.UploadOpenHandsAgentSkill)
 	app.Put("/api/openhands/agents/:id/skills/:slug", middleware.RequiresUser, handlers.SetOpenHandsAgentSkillEnabled)
-	app.Get("/api/openhands/agents/:id/subagents", middleware.RequiresUser, handlers.ListOpenHandsAgentSubagents)
-	app.Put("/api/openhands/agents/:id/subagents/:name", middleware.RequiresUser, handlers.SetOpenHandsAgentSubagentEnabled)
 	app.Get("/api/openhands/agents/:id/secrets", middleware.RequiresUser, handlers.ListOpenHandsAgentSecrets)
 	app.Put("/api/openhands/agents/:id/secrets/:name", middleware.RequiresUser, handlers.SetOpenHandsAgentSecret)
 	app.Delete("/api/openhands/agents/:id/secrets/:name", middleware.RequiresUser, handlers.DeleteOpenHandsAgentSecret)
@@ -106,7 +104,7 @@ func Initialize(app *fiber.App) {
 	app.Delete("/api/openhands/working-groups/:id/board/:postId/pin", middleware.RequiresUser, handlers.UnpinAgentGroupBoardPost)
 	app.Delete("/api/openhands/working-groups/:id/board/:postId", middleware.RequiresUser, handlers.DeleteAgentGroupBoardPost)
 
-	/* Web search; the opencode tiga_websearch tool calls this. Charges credits. */
+	/* Web search; the tiga_websearch tool calls this. Charges credits. */
 	app.Post("/api/v1/web-search", middleware.RequireApiKey, middleware.AgentMustHaveCredits, handlers.HandleWebSearch)
 
 	/* Agent API (sandboxes call back with their per-agent API key) */
@@ -151,7 +149,6 @@ func Initialize(app *fiber.App) {
 	app.Get("/api/org/:id/credit-usage", middleware.RequiresUser, handlers.GetCreditUsageForOrg)
 
 	/* Sandbox maintenance (admin) */
-	app.Post("/api/admin/update-opencode", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.RunOpencodeUpdate)
 	app.Post("/api/admin/update-sandbox-software", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.RunSoftwareUpdate)
 	app.Post("/api/admin/clean-sandbox-tmp", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.RunSandboxTmpClean)
 

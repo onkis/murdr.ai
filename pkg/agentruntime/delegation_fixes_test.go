@@ -56,7 +56,7 @@ func TestRecoverStuckRuns_InterruptedDelegationFails(t *testing.T) {
 // Fix 3a: a prompt whose task already ended (e.g. timed out while queued)
 // never runs.
 func TestRunOnePendingPrompt_TerminalTaskIsNotRun(t *testing.T) {
-	calls := stubRunOpencode(t)
+	calls := stubRunAgent(t)
 	f := newDelegationFixture(t)
 	created, err := CreateDelegation(context.Background(), database.DB, f.req("Scout Agent", "x"))
 	require.NoError(t, err)
@@ -117,7 +117,7 @@ func TestSweepTimedOutDelegations_TwoTasksInOnePairThread(t *testing.T) {
 // Fix 3c: stopping a specific parent refuses when a different row runs.
 func TestStopRunIfCurrent_RefusesOtherRow(t *testing.T) {
 	calls := stubStopKill(t, nil)
-	f := newStopFixture(t, "scratch-opencode-abc")
+	f := newStopFixture(t, "scratch-pi-abc")
 	err := stopRunIfCurrent(context.Background(), database.DB, f.threadID, uuid.New())
 	assert.True(t, errors.Is(err, ErrNoActiveRun))
 	assert.Equal(t, 0, *calls)

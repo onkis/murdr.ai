@@ -732,7 +732,6 @@ export default {
 				slug: `agent-${String(raw.id).slice(0, 8)}`,
 				owner: raw.owner_name || "Unassigned",
 				status: STATUS_KEY_BY_CODE[raw.status] || "notfound",
-				runner: raw.settings?.runner || "claude",
 				model: raw?.settings?.model,
 				used: raw.credits_used_today || 0,
 				cap: (creditLimits.daily_limit_enabled && creditLimits.daily_limit) || DEFAULT_DAILY_CREDIT_LIMIT,

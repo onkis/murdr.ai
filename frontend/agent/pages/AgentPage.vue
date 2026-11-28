@@ -468,33 +468,6 @@
 						class="hover:underline"
 					) Open board
 
-			//- Sub-agents — specialists the primary agent delegates to. These are
-			//- configuration rather than installed files, so unlike skills they
-			//- need no running sandbox: the choice applies on the next message.
-			#SubagentsCard.agent-tab-card.w-full.max-w-5xl.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-6
-				.text-base.font-semibold.text-gray-800 Sub-Agents
-				.text-sm.text-gray-500.mb-3 Specialists this agent can delegate to. Changes apply on its next message.
-				.flex.flex-col.rounded-xl.border.divide-y.divide-gray-100.overflow-hidden
-					.text-center.text-gray-400.text-sm.py-6(
-						v-if="!subagents.length"
-					) No sub-agents available.
-					.flex.items-center.gap-x-4.px-4.py-3.transition-colors.duration-200(
-						v-for="subagent in subagents"
-						:key="subagent.name"
-						:class="subagent.is_enabled ? 'bg-white' : 'opacity-60'"
-					)
-						.flex-auto.min-w-0
-							.text-sm.font-medium.text-gray-800.truncate {{ subagent.label }}
-							.text-xs.text-gray-500.truncate {{ subagent.description }}
-						ArrowPathIcon.w-5.h-5.flex-none.text-blue-500.animate-spin(
-							v-if="togglingSubagent === subagent.name"
-						)
-						TigaLabsToggle.flex-none(
-							v-else
-							:model-value="subagent.is_enabled"
-							:is-enabled="!togglingSubagent"
-							@toggle-changed="handleToggleSubagent(subagent, $event)"
-						)
 			//- Secrets — credentials the agent uses, such as API keys. Values are
 			//- write-only: the API returns names and a last-4 hint, never a value.
 			//- A save writes /home/workspace/.env in the sandbox at once, so editing
@@ -1174,11 +1147,6 @@ export default {
 			togglingSlug: null,
 			uploadingSkill: false,
 
-			// Customize tab — sub-agent list from GET /subagents, merged
-			// server-side from the registry defaults and this agent's choices.
-			// togglingSubagent gates concurrent toggles.
-			subagents: [],
-			togglingSubagent: null,
 			// Customize tab — secrets from GET /secrets (names + last-4 hint,
 			// never values). secretForm.value is cleared right after each save.
 			secrets: [],
@@ -1766,39 +1734,6 @@ export default {
 			AlertManager.success(`${skill.name} ${newVal ? "enabled" : "disabled"}`)
 		},
 
-		// --- Customize: sub-agents ---
-		async _fetchSubagents () {
-			if (!this.agent?.id) { return }
-			const [err, res] = await aw(this.$http.get(
-				`/api/openhands/agents/${this.agent.id}/subagents`
-			))
-			if (err) { return }
-			this.subagents = res?.data || []
-		},
-
-		// handleToggleSubagent PUTs the new state; the server returns the
-		// refreshed list. Unlike a skill this needs no running sandbox — the
-		// choice reaches opencode.json when the agent next runs.
-		async handleToggleSubagent (subagent, newVal) {
-			if (this.togglingSubagent) { return }
-			this.togglingSubagent = subagent.name
-			const [err, res] = await aw(this.$http.put(
-				`/api/openhands/agents/${this.agent.id}/subagents/${subagent.name}`,
-				{ is_enabled: newVal }
-			))
-			this.togglingSubagent = null
-			if (err) {
-				const msg = (typeof err.response?.data === "string" && err.response.data)
-					? err.response.data
-					: "Failed to update sub-agent"
-				AlertManager.error(msg)
-				await this._fetchSubagents()
-				return
-			}
-			this.subagents = res?.data || this.subagents
-			AlertManager.success(`${subagent.label} ${newVal ? "enabled" : "disabled"}`)
-		},
-
 		// --- Customize: secrets ---
 		async _fetchSecrets () {
 			if (!this.agent?.id) { return }
@@ -2051,8 +1986,6 @@ export default {
 			this.workingGroup = null
 			this.agentName = ""
 			this.skills = []
-			this.subagents = []
-			this.togglingSubagent = null
 			this.secrets = []
 			this.resetSecretForm()
 			this.savingSecret = false
@@ -2101,7 +2034,6 @@ export default {
 			this.memoryTabOpened = this.activeTab === "memory"
 			this._fetchDailyCreditsSpent()
 			await this._fetchSkills()
-			await this._fetchSubagents()
 			await this._fetchSecrets()
 			await this._fetchThreads()
 			if (loadToken !== this.agentLoadToken) { return }
@@ -2331,7 +2263,7 @@ export default {
 				if (!row?.id) { return }
 				this._ingestMessageRow(row)
 			}
-			// Streamed assistant text for a running turn (pi runner). The event
+			// Streamed assistant text for a running turn. The event
 			// has no id, so a reconnect never replays one.
 			es.addEventListener("delta", (event) => {
 				let delta

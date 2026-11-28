@@ -210,7 +210,7 @@ func CreateDelegation(ctx context.Context, db *gorm.DB, req DelegationRequest) (
 		prompt = model.AgentMessageLog{
 			OrgId: spec.OrgId, UserId: spec.UserId, AgentConfigId: spec.ID, AgentConvoThreadId: specThreadId,
 			Role: model.OH_MSG_ROLE_USER, Kind: model.OH_MSG_KIND_USER_PROMPT, Status: model.OH_MSG_STATUS_PENDING,
-			RunnerUsed: "opencode", SourceMetadata: datatypes.JSON(meta),
+			RunnerUsed: RunnerPi, SourceMetadata: datatypes.JSON(meta),
 			Content: specialistTaskPrompt(ms.Group.Name, target.RoleName, lead.Name, task, expected),
 		}
 		if err := tx.Create(&prompt).Error; err != nil {
@@ -318,7 +318,7 @@ func completeDelegationFromRun(ctx context.Context, db *gorm.DB, parentID uuid.U
 			errText = "the specialist's run failed before producing a result"
 		}
 	case model.OH_MSG_STATUS_COMPLETED:
-		// opencode can exit 0 after an error event (e.g. an out-of-credits 402).
+		// pi exits 0 after a failed model call (e.g. an out-of-credits 402).
 		if e := lastRunError(db, parent.ID); e != "" {
 			status, errText = model.DelegationStatusFailed, e
 		} else {
@@ -392,7 +392,7 @@ func finishDelegation(ctx context.Context, db *gorm.DB, task model.AgentDelegati
 		row = model.AgentMessageLog{
 			OrgId: lead.OrgId, UserId: lead.UserId, AgentConfigId: task.LeadAgentId, AgentConvoThreadId: task.LeadThreadId,
 			Role: model.OH_MSG_ROLE_USER, Kind: model.OH_MSG_KIND_USER_PROMPT, Status: model.OH_MSG_STATUS_PENDING,
-			RunnerUsed: "opencode", SourceMetadata: datatypes.JSON(meta),
+			RunnerUsed: RunnerPi, SourceMetadata: datatypes.JSON(meta),
 			Content: leadResultPrompt(task, spec.Name, specRole, status, result, errText),
 		}
 		if err := tx.Create(&row).Error; err != nil {

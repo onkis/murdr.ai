@@ -12,7 +12,7 @@ import (
 // AgentSecret is one user-entered credential for an agent.
 // The value is stored only in encrypted form (util.EncryptString), and the API
 // never returns it. Last4 lets the UI identify a value without revealing it.
-// The agent receives the plaintext as an env var on the opencode process and
+// The agent receives the plaintext as an env var on the agent process and
 // in the managed block of /home/workspace/.env.
 type AgentSecret struct {
 	Name        string    `json:"name"`
@@ -42,7 +42,7 @@ var (
 
 	agentSecretNameRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
 
-	// reservedAgentSecretNames are env vars that the opencode or pi run, the LLM
+	// reservedAgentSecretNames are env vars that the pi run, the LLM
 	// proxy scrubber, or the shell already use. A user secret must not
 	// replace them.
 	reservedAgentSecretNames = map[string]bool{
@@ -51,6 +51,8 @@ var (
 		"PI_MODEL": true, "PI_SESSION_ID": true, "PI_OFFLINE": true, "PI_TELEMETRY": true,
 		"PATH": true, "HOME": true, "USER": true, "SHELL": true, "PWD": true,
 	}
+	// OPENCODE_ stays reserved: sandboxes from before pi still hold files that
+	// read those variables.
 	reservedAgentSecretPrefixes = []string{"TIGA_", "OPENCODE_", "PI_CODING_AGENT_", "BL_", "TIGABOT_"}
 )
 

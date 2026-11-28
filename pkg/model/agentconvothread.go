@@ -15,15 +15,9 @@ type AgentConvoThread struct {
 	// message when a thread is created implicitly. Empty until the thread
 	// has at least one message.
 	Title string `gorm:"type:text" json:"title"`
-	// ExternalThreadId is the opencode session id for this thread, captured
-	// from the run's event stream on the thread's first run and passed back
-	// via `opencode run -s` on later runs so the conversation is remembered
-	// and only the newest message is sent. Cleared and re-minted when the
-	// sandbox loses its session storage ("Session not found").
-	//
-	// A thread that runs on pi holds "pi:<session id>" instead, where the
-	// session id is the thread's own ID. The prefix is how a run knows which
-	// runner holds the thread's history (pkg/agentruntime/harness.go).
+	// Deprecated: no longer read or written. It held the opencode session id
+	// of the thread. pi names its session after the thread's own ID, so
+	// nothing needs storing. Old values stay in the column.
 	ExternalThreadId string    `gorm:"type:text;" json:"external_thread_id"`
 	CreatedAt        time.Time `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt        time.Time `gorm:"autoUpdateTime" json:"updated_at"`

@@ -19,8 +19,7 @@ docs/*
 *-workspace/
 .nvmrc
 
-# Built opencode fork binary (~200MB). Produced by `make build-opencode`;
-# COPYed by infra/agent-base.Dockerfile. Must never enter git history.
+# Locally built binaries. Must never enter git history.
 infra/dist/
 
 # Run logs. In DEV, SendLoginCodeForEmail prints "DEV login code for <email>:

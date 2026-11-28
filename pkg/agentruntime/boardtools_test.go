@@ -15,32 +15,13 @@ func TestBoardToolSourcesEmbed(t *testing.T) {
 		if strings.TrimSpace(src) == "" {
 			t.Fatalf("%s embed is empty", name)
 		}
-		for _, want := range []string{`"@opencode-ai/plugin"`, `/api/v1/agent/board`, `process.env.TIGA_BASE`, `process.env.TIGA_API_KEY`, `"X-Tiga-Auth"`, "export default tool("} {
+		for _, want := range []string{`"@earendil-works/pi-coding-agent"`, `/api/v1/agent/board`, `process.env.TIGA_BASE`, `process.env.TIGA_API_KEY`, `"X-Tiga-Auth"`, "pi.registerTool("} {
 			if !strings.Contains(src, want) {
 				t.Errorf("%s missing %q", name, want)
 			}
 		}
-		if strings.Contains(src, "export const") || strings.Contains(src, "export function") {
-			t.Errorf("%s has named exports; these would register extra opencode tools", name)
-		}
-	}
-}
-
-func TestBuildOpencodeConfigBoardTools(t *testing.T) {
-	off := buildOpencodeConfig("anthropic", nil, nil, opencodeToolFlags{})["permission"].(map[string]any)
-	// Explicit deny, not absence: a stale tool file left in a persistent
-	// sandbox must not fall back to opencode's default ("ask" stalls a
-	// non-interactive run).
-	for _, tool := range []string{"tiga_board_post", "tiga_board_read"} {
-		if off[tool] != "deny" {
-			t.Errorf("%s permission for a non-member: got %v, want deny", tool, off[tool])
-		}
-	}
-	doc := buildOpencodeConfig("anthropic", nil, nil, opencodeToolFlags{Board: true})
-	on := doc["permission"].(map[string]any)
-	for _, tool := range []string{"tiga_board_post", "tiga_board_read"} {
-		if on[tool] != "allow" {
-			t.Errorf("%s permission: got %v, want allow", tool, on[tool])
+		if strings.Count(src, "pi.registerTool(") != 1 {
+			t.Errorf("%s must register exactly one tool", name)
 		}
 	}
 }
@@ -149,7 +130,7 @@ func TestBoardSection_LeadRouting(t *testing.T) {
 		"### How to lead this group",
 		"tiga_delegate_task",
 		"group specialist's role covers the work",
-		"overrides the subagent routing",
+		"even if you could do it yourself",
 		"owns that workflow",
 		"[Delegation result]",
 		"5 tasks in flight",
@@ -212,35 +193,5 @@ func TestBoardSection_LeadWithNoSpecialists(t *testing.T) {
 	}
 	if strings.Contains(s, "### How to lead this group") {
 		t.Error("no orchestration guidance without group specialists")
-	}
-}
-
-func TestBuildAgentsDotMD_LeadRoutingDefersToGroupSpecialists(t *testing.T) {
-	withTestSubagents(t)
-	const deferLine = "If a group specialist's role covers this work, delegate it to that group specialist with tiga_delegate_task instead"
-	lead := buildAgentsDotMD(*cfgWithSubagents(true), nil, leadDigest())
-	for _, heading := range []string{"## Research subagent", "## Writing subagent"} {
-		i := strings.Index(lead, heading)
-		if i < 0 {
-			t.Fatalf("missing %q", heading)
-		}
-		next := strings.Index(lead[i+len(heading):], "\n## ")
-		block := lead[i:]
-		if next >= 0 {
-			block = lead[i : i+len(heading)+next]
-		}
-		if !strings.Contains(block, deferLine) {
-			t.Errorf("%s must end by deferring to group specialists", heading)
-		}
-	}
-	spec := leadDigest()
-	spec.MemberRole = model.WorkingGroupRoleSpecialist
-	for name, md := range map[string]string{
-		"specialist": buildAgentsDotMD(*cfgWithSubagents(true), nil, spec),
-		"no group":   buildAgentsDotMD(*cfgWithSubagents(true), nil, nil),
-	} {
-		if strings.Contains(md, deferLine) {
-			t.Errorf("%s: routing must not defer to group specialists", name)
-		}
 	}
 }

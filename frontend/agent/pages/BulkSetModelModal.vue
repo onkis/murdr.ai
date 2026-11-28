@@ -104,10 +104,7 @@ import ModalWrapper from "../components/ModalWrapper.vue"
 import FormInput from "../components/FormInput.vue"
 import TgButton from "../components/tg_base/TgButton.vue"
 import XCircleClose from "../components/tg_base/XCircleClose.vue"
-import { OPENCODE_MODELS, DEFAULT_MODEL_BY_RUNNER, groupModelsByProvider } from "./models.js"
-
-// Agents are opencode-only; the runner is fixed — same as SetModelModal.
-const RUNNER = "opencode"
+import { AGENT_MODELS, DEFAULT_MODEL, groupModelsByProvider } from "./models.js"
 
 export default {
 	components: {
@@ -128,8 +125,8 @@ export default {
 		return {
 			open: true,
 			submitting: false,
-			modelGroups: groupModelsByProvider(OPENCODE_MODELS),
-			defaultModel: DEFAULT_MODEL_BY_RUNNER[RUNNER],
+			modelGroups: groupModelsByProvider(AGENT_MODELS),
+			defaultModel: DEFAULT_MODEL,
 			// No agent to read a current model/key off of here (this may span
 			// many agents on different models), so nothing is pre-selected —
 			// unlike SetModelModal, which seeds from the single agent it's for.

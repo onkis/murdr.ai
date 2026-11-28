@@ -1,8 +1,9 @@
-// This websearch tool for opencode runs a web search through the Tiga API
-// (POST /api/v1/web-search), which records the credit use for the agent. Its file
-// name matches the built-in websearch tool, so it replaces that tool, which has no
-// provider in the sandbox. prepareSandboxEnv (opencoderun.go) deploys it to the sandbox.
-import { tool } from "@opencode-ai/plugin"
+// This websearch tool for pi runs a web search through the Tiga API
+// (POST /api/v1/web-search), which records the credit use for the agent.
+// writePiFiles (pirun.go) deploys it to the sandbox.
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import { StringEnum } from "@earendil-works/pi-ai"
+import { Type } from "typebox"
 
 const REQUEST_TIMEOUT_MS = 60_000
 const MAX_ERROR_BODY_CHARS = 500
@@ -146,31 +147,35 @@ async function search(args: {
   return formatResponse(query, searchType, body)
 }
 
-export default tool({
-  description: `Search the web and return the top results (title, URL, snippet).
 
-Each call uses Tiga credits, so write one specific query instead of several vague ones, and keep num_results small. Use search_type "news" for recent news and "maps" for local businesses. Use the webfetch tool on a result URL to read the page.`,
-  args: {
-    query: tool.schema.string().describe("The search query"),
-    search_type: tool.schema
-      .enum(["search", "news", "maps"])
-      .optional()
-      .describe('Kind of search: "search" (default), "news", or "maps"'),
-    num_results: tool.schema
-      .number()
-      .int()
-      .min(1)
-      .max(20)
-      .optional()
-      .describe(`Number of results to return, 1-20 (default ${DEFAULT_NUM_RESULTS})`),
-    page: tool.schema.number().int().min(1).optional().describe("Results page, starting at 1"),
-  },
-  async execute(args) {
-    try {
-      return await search(args)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      return msg.startsWith("Error:") ? msg : `Error: ${msg}`
-    }
-  },
-})
+// text wraps a tool reply in the result shape pi expects. A reply that starts
+// with "Error:" is still a normal result: the model reads it and recovers.
+async function text(run: () => Promise<string> | string) {
+  let out: string
+  try {
+    out = await run()
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    out = msg.startsWith("Error:") ? msg : `Error: ${msg}`
+  }
+  return { content: [{ type: "text" as const, text: out }], details: {} }
+}
+
+export default function (pi: ExtensionAPI) {
+  pi.registerTool({
+    name: "tiga_websearch",
+    label: "Web search",
+    description: `Search the web and return the top results (title, URL, snippet).
+
+Each call uses Tiga credits, so write one specific query instead of several vague ones, and keep num_results small. Use search_type "news" for recent news and "maps" for local businesses. To read a result page, fetch its URL with curl in the bash tool.`,
+    parameters: Type.Object({
+      query: Type.String({ description: "The search query" }),
+      search_type: Type.Optional(StringEnum(["search", "news", "maps"], { description: 'Kind of search: "search" (default), "news", or "maps"' })),
+      num_results: Type.Optional(Type.Integer({ minimum: 1, maximum: 20, description: `Number of results to return, 1-20 (default ${DEFAULT_NUM_RESULTS})` })),
+      page: Type.Optional(Type.Integer({ minimum: 1, description: "Results page, starting at 1" })),
+    }),
+    async execute(_id, args: any) {
+      return text(() => search(args))
+    },
+  })
+}

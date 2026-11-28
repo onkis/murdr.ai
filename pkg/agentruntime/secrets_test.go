@@ -98,11 +98,11 @@ func TestSecretsSectionListsNamesNotValues(t *testing.T) {
 	}
 }
 
-func TestOpencodeProcessEnvIncludesSecretsAndBuiltinsWin(t *testing.T) {
-	env := opencodeProcessEnv("m", "p", "tiga-key", "https://x", "thread", map[string]string{
+func TestRunProcessEnvIncludesSecretsAndBuiltinsWin(t *testing.T) {
+	env := runProcessEnv("p", "tiga-key", "https://x", "thread", map[string]string{
 		"GITHUB_TOKEN": "gh",
 		"TIGA_API_KEY": "user-tried-to-override",
-	})
+	}, piEnv("m", "thread"))
 	if env["GITHUB_TOKEN"] != "gh" {
 		t.Errorf("GITHUB_TOKEN: got %q", env["GITHUB_TOKEN"])
 	}

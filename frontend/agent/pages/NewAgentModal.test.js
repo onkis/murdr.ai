@@ -2,9 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
 import NewAgentModal from "./NewAgentModal.vue"
 import AgentForm from "./AgentForm.vue"
-import { DEFAULT_MODEL_BY_RUNNER } from "./models.js"
-
-const OPENCODE_DEFAULT = DEFAULT_MODEL_BY_RUNNER.opencode
+import { DEFAULT_MODEL } from "./models.js"
 
 function makeHttp () {
 	return {
@@ -35,13 +33,13 @@ describe("NewAgentModal", () => {
 		window.AlertManager.error.mockClear()
 	})
 
-	it("defaults to the opencode default model (agents are opencode-only)", () => {
+	it("defaults to the default model", () => {
 		const wrapper = mountModal(makeHttp())
 		const formVm = getForm(wrapper)
-		expect(formVm.form.model).toBe(OPENCODE_DEFAULT)
+		expect(formVm.form.model).toBe(DEFAULT_MODEL)
 	})
 
-	it("offers the opencode model list (anthropic + openai + xai)", () => {
+	it("offers the model list (anthropic + openai + xai)", () => {
 		const wrapper = mountModal(makeHttp())
 		const formVm = getForm(wrapper)
 		// 10 anthropic + 10 openai + 2 xai, each listed once.
@@ -53,7 +51,7 @@ describe("NewAgentModal", () => {
 		expect(providers.has("xai")).toBe(true)
 	})
 
-	it("posts to /api/openhands/agents with name/model and runner=opencode", async () => {
+	it("posts to /api/openhands/agents with name and model", async () => {
 		const http = makeHttp()
 		http.post.mockResolvedValueOnce({ data: { id: "created-id", name: "My Agent" } })
 		const wrapper = mountModal(http)
@@ -68,7 +66,7 @@ describe("NewAgentModal", () => {
 		expect(url).toBe("/api/openhands/agents")
 		expect(body).toEqual({
 			name: "My Agent",
-			settings: { model: OPENCODE_DEFAULT, runner: "opencode" }
+			settings: { model: DEFAULT_MODEL }
 		})
 	})
 

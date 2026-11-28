@@ -1,4 +1,5 @@
-import { tool } from "@opencode-ai/plugin"
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import { Type } from "typebox"
 
 const REQUEST_TIMEOUT_MS = 30_000
 const MAX_ERROR_BODY_CHARS = 800
@@ -37,21 +38,34 @@ async function delegate(args: { agent: string; task: string; expected_output?: s
   return `Delegated to ${who}: task ${d.task_id.slice(0, 8)} is queued. The result will arrive later as a new message in this conversation; you don't need to wait or poll. You can delegate other independent tasks now, or end your turn.`
 }
 
-export default tool({
-  description: `Hand a task to a specialist in your working group. The specialist works on it in its own sandbox with its own tools; the result comes back to you later as a new message in this conversation.
+
+// text wraps a tool reply in the result shape pi expects. A reply that starts
+// with "Error:" is still a normal result: the model reads it and recovers.
+async function text(run: () => Promise<string> | string) {
+  let out: string
+  try {
+    out = await run()
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    out = msg.startsWith("Error:") ? msg : `Error: ${msg}`
+  }
+  return { content: [{ type: "text" as const, text: out }], details: {} }
+}
+
+export default function (pi: ExtensionAPI) {
+  pi.registerTool({
+    name: "tiga_delegate_task",
+    label: "Delegate task",
+    description: `Hand a task to a specialist in your working group. The specialist works on it in its own sandbox with its own tools; the result comes back to you later as a new message in this conversation.
 
 Write the task so it stands on its own: the specialist can't see this conversation (it does remember earlier tasks you gave it). Include names, numbers, file paths and what "done" looks like. Delegate independent tasks to different specialists to run them in parallel; tasks to the same specialist run in order.`,
-  args: {
-    agent: tool.schema.string().describe("The specialist's agent name or role name (see the active members of your working group)"),
-    task: tool.schema.string().describe("What the specialist should do, self-contained, at most 8000 characters"),
-    expected_output: tool.schema.string().optional().describe("What the result should contain, at most 2000 characters"),
-  },
-  async execute(args) {
-    try {
-      return await delegate(args)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      return msg.startsWith("Error:") ? msg : `Error: ${msg}`
-    }
-  },
-})
+    parameters: Type.Object({
+      agent: Type.String({ description: "The specialist's agent name or role name (see the active members of your working group)" }),
+      task: Type.String({ description: "What the specialist should do, self-contained, at most 8000 characters" }),
+      expected_output: Type.Optional(Type.String({ description: "What the result should contain, at most 2000 characters" })),
+    }),
+    async execute(_id, args: any) {
+      return text(() => delegate(args))
+    },
+  })
+}

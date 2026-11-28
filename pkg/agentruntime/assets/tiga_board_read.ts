@@ -1,4 +1,5 @@
-import { tool } from "@opencode-ai/plugin"
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import { Type } from "typebox"
 
 const REQUEST_TIMEOUT_MS = 30_000
 const MAX_ERROR_BODY_CHARS = 500
@@ -52,19 +53,32 @@ async function read(args: { before?: string; limit?: number; q?: string }): Prom
   return out.join("\n")
 }
 
-export default tool({
-  description: `Read your working group's shared board, newest first. Recent posts are already in your instructions; use this for older posts or to search (for example, everything mentioning an account before you contact it).`,
-  args: {
-    before: tool.schema.string().optional().describe("Return posts older than this post id (from a previous call)"),
-    limit: tool.schema.number().int().min(1).max(50).optional().describe("Number of posts, 1-50 (default 20)"),
-    q: tool.schema.string().optional().describe("Only posts whose text contains this"),
-  },
-  async execute(args) {
-    try {
-      return await read(args)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      return msg.startsWith("Error:") ? msg : `Error: ${msg}`
-    }
-  },
-})
+
+// text wraps a tool reply in the result shape pi expects. A reply that starts
+// with "Error:" is still a normal result: the model reads it and recovers.
+async function text(run: () => Promise<string> | string) {
+  let out: string
+  try {
+    out = await run()
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    out = msg.startsWith("Error:") ? msg : `Error: ${msg}`
+  }
+  return { content: [{ type: "text" as const, text: out }], details: {} }
+}
+
+export default function (pi: ExtensionAPI) {
+  pi.registerTool({
+    name: "tiga_board_read",
+    label: "Board read",
+    description: `Read your working group's shared board, newest first. Recent posts are already in your instructions; use this for older posts or to search (for example, everything mentioning an account before you contact it).`,
+    parameters: Type.Object({
+      before: Type.Optional(Type.String({ description: "Return posts older than this post id (from a previous call)" })),
+      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 50, description: "Number of posts, 1-50 (default 20)" })),
+      q: Type.Optional(Type.String({ description: "Only posts whose text contains this" })),
+    }),
+    async execute(_id, args: any) {
+      return text(() => read(args))
+    },
+  })
+}

@@ -70,7 +70,7 @@ func loadStopRow(t *testing.T, id uuid.UUID) model.AgentMessageLog {
 }
 
 func TestStopRunKillsCurrentRunAndLeavesQueue(t *testing.T) {
-	f := newStopFixture(t, "scratch-opencode-deadbeef")
+	f := newStopFixture(t, "scratch-pi-deadbeef")
 	parent := loadStopRow(t, f.parentID)
 	queued := model.AgentMessageLog{
 		OrgId:              parent.OrgId,
@@ -107,7 +107,7 @@ func TestStopRunRequiresStartedProcess(t *testing.T) {
 }
 
 func TestStopRunLeavesRunActiveWhenKillFails(t *testing.T) {
-	f := newStopFixture(t, "scratch-opencode-failed")
+	f := newStopFixture(t, "scratch-pi-failed")
 	killErr := errors.New("kill failed")
 	stubStopKill(t, killErr)
 
@@ -118,7 +118,7 @@ func TestStopRunLeavesRunActiveWhenKillFails(t *testing.T) {
 }
 
 func TestStopRunReconcilesWhenProcessAlreadyGone(t *testing.T) {
-	f := newStopFixture(t, "scratch-opencode-gone")
+	f := newStopFixture(t, "scratch-pi-gone")
 	stubStopKill(t, ErrProcessNotFound)
 
 	err := StopRun(context.Background(), database.DB, f.threadID)
@@ -130,7 +130,7 @@ func TestStopRunReconcilesWhenProcessAlreadyGone(t *testing.T) {
 }
 
 func TestFinalizeParentPreservesCancelledStatus(t *testing.T) {
-	f := newStopFixture(t, "scratch-opencode-stopped")
+	f := newStopFixture(t, "scratch-pi-stopped")
 	require.NoError(t, markRunCancelled(context.Background(), database.DB, f.threadID, f.parentID))
 
 	finalizeParent(context.Background(), database.DB, f.threadID, f.parentID, false)
@@ -151,7 +151,7 @@ func TestFinalizeParentPreservesCancelledStatus(t *testing.T) {
 // test: the SDK call has no seam, which is why the launch-side decision lives
 // in honorStopDuringLaunch.
 func TestHonorStopDuringLaunchKillsAProcessStartedWhileStopping(t *testing.T) {
-	const procName = "scratch-opencode-racing"
+	const procName = "scratch-pi-racing"
 	f := newStopFixture(t, procName)
 
 	// The stop arrives while the process is still being created.
@@ -180,7 +180,7 @@ func TestHonorStopDuringLaunchKillsAProcessStartedWhileStopping(t *testing.T) {
 // The check runs on every launch, so a run nobody stopped must reach its stream
 // untouched.
 func TestHonorStopDuringLaunchLeavesARunningLaunchAlone(t *testing.T) {
-	const procName = "scratch-opencode-healthy"
+	const procName = "scratch-pi-healthy"
 	f := newStopFixture(t, procName)
 	calls := stubStopKill(t, nil)
 
@@ -196,7 +196,7 @@ func TestHonorStopDuringLaunchLeavesARunningLaunchAlone(t *testing.T) {
 // which is what keeps the scheduler holding the agent until the process is
 // confirmed gone. Reporting success here would free the agent beside it.
 func TestHonorStopDuringLaunchReportsAFailedKill(t *testing.T) {
-	const procName = "scratch-opencode-unkillable"
+	const procName = "scratch-pi-unkillable"
 	f := newStopFixture(t, procName)
 	require.NoError(t, markRunCancelled(context.Background(), database.DB, f.threadID, f.parentID))
 	killErr := errors.New("sandbox unreachable")
@@ -212,7 +212,7 @@ func TestHonorStopDuringLaunchReportsAFailedKill(t *testing.T) {
 // Process.New: StopRun killed it, so the launch has nothing left to do and must
 // not report a failure.
 func TestHonorStopDuringLaunchTreatsAMissingProcessAsDone(t *testing.T) {
-	const procName = "scratch-opencode-already-killed"
+	const procName = "scratch-pi-already-killed"
 	f := newStopFixture(t, procName)
 	require.NoError(t, markRunCancelled(context.Background(), database.DB, f.threadID, f.parentID))
 	stubStopKill(t, ErrProcessNotFound)
@@ -227,7 +227,7 @@ func TestHonorStopDuringLaunchTreatsAMissingProcessAsDone(t *testing.T) {
 // flight. The launch lock keeps both StopRun and reconciliation from reporting
 // success until the process exists and one of them has killed it.
 func TestLaunchProcessKeepsStopUnconfirmedUntilCleanup(t *testing.T) {
-	const procName = "scratch-opencode-paused"
+	const procName = "scratch-pi-paused"
 	f := newStopFixture(t, "")
 	launchEntered := make(chan struct{})
 	continueLaunch := make(chan struct{})
@@ -253,7 +253,7 @@ func TestLaunchProcessKeepsStopUnconfirmedUntilCleanup(t *testing.T) {
 	}
 	result := make(chan launchResult, 1)
 	go func() {
-		abandon, err := launchOpencodeProcess(context.Background(), database.DB,
+		abandon, err := launchRunProcess(context.Background(), database.DB,
 			f.parentID, "sandbox-paused", procName, func() error {
 				close(launchEntered)
 				<-continueLaunch
@@ -308,7 +308,7 @@ func TestLaunchProcessKeepsStopUnconfirmedUntilCleanup(t *testing.T) {
 	require.NoError(t, KillRunProcess(context.Background(), database.DB, f.parentID))
 }
 
-// pausedLaunch starts launchOpencodeProcess in a goroutine and holds it inside
+// pausedLaunch starts launchRunProcess in a goroutine and holds it inside
 // start, with the launch lock held, until release is called.
 type pausedLaunch struct {
 	release func()
@@ -330,7 +330,7 @@ func startPausedLaunch(t *testing.T, parentID uuid.UUID, procName string) paused
 
 	result := make(chan launchOutcome, 1)
 	go func() {
-		abandon, err := launchOpencodeProcess(context.Background(), database.DB,
+		abandon, err := launchRunProcess(context.Background(), database.DB,
 			parentID, "sandbox-paused", procName, func() error {
 				close(entered)
 				<-cont
@@ -361,12 +361,12 @@ func (p pausedLaunch) wait(t *testing.T) launchOutcome {
 // The path every web run takes: nobody stopped it, so it must go on
 // to stream, and the lock must be gone so reconciliation can act on it later.
 func TestLaunchProcessHealthyRunProceeds(t *testing.T) {
-	const procName = "scratch-opencode-healthy-launch"
+	const procName = "scratch-pi-healthy-launch"
 	f := newStopFixture(t, "")
 	calls := stubStopKill(t, nil)
 	started := 0
 
-	abandon, err := launchOpencodeProcess(context.Background(), database.DB,
+	abandon, err := launchRunProcess(context.Background(), database.DB,
 		f.parentID, "sandbox-healthy", procName, func() error { started++; return nil })
 
 	require.NoError(t, err)
@@ -384,16 +384,16 @@ func TestLaunchProcessHealthyRunProceeds(t *testing.T) {
 // Process.New failed. The name is stored but nothing exists under it, and the
 // lock must be released so a later kill can confirm the process is gone.
 func TestLaunchProcessStartFailureReleasesLock(t *testing.T) {
-	const procName = "scratch-opencode-start-fails"
+	const procName = "scratch-pi-start-fails"
 	f := newStopFixture(t, "")
 	calls := stubStopKill(t, ErrProcessNotFound)
 	startErr := errors.New("sandboxd 503")
 
-	abandon, err := launchOpencodeProcess(context.Background(), database.DB,
+	abandon, err := launchRunProcess(context.Background(), database.DB,
 		f.parentID, "sandbox-start-fails", procName, func() error { return startErr })
 
 	require.ErrorIs(t, err, startErr)
-	require.ErrorContains(t, err, "start opencode process")
+	require.ErrorContains(t, err, "start pi process")
 	require.False(t, abandon)
 	require.Zero(t, *calls, "a failed start has nothing to kill")
 	require.Equal(t, procName, loadStopRow(t, f.parentID).RunnerProcName)
@@ -410,8 +410,8 @@ func TestLaunchProcessDoesNotStartWithoutLock(t *testing.T) {
 	cancel()
 	started := false
 
-	_, err := launchOpencodeProcess(ctx, database.DB, f.parentID,
-		"sandbox-nolock", "scratch-opencode-nolock", func() error { started = true; return nil })
+	_, err := launchRunProcess(ctx, database.DB, f.parentID,
+		"sandbox-nolock", "scratch-pi-nolock", func() error { started = true; return nil })
 
 	require.Error(t, err)
 	require.False(t, started)
@@ -431,8 +431,8 @@ func TestLaunchProcessDoesNotStartWhenNameWriteFails(t *testing.T) {
 		Register("test:fail_updates", func(tx *gorm.DB) { tx.AddError(writeErr) }))
 	started := false
 
-	_, err = launchOpencodeProcess(context.Background(), failing, f.parentID,
-		"sandbox-nowrite", "scratch-opencode-nowrite", func() error { started = true; return nil })
+	_, err = launchRunProcess(context.Background(), failing, f.parentID,
+		"sandbox-nowrite", "scratch-pi-nowrite", func() error { started = true; return nil })
 
 	require.ErrorIs(t, err, writeErr)
 	require.ErrorContains(t, err, "persist runner_proc_name")
@@ -444,7 +444,7 @@ func TestLaunchProcessDoesNotStartWhenNameWriteFails(t *testing.T) {
 // was in flight. The launch is the first party to know the process exists, so
 // it kills it and abandons the attempt without reporting a failure.
 func TestLaunchProcessKillsProcessCancelledDuringStart(t *testing.T) {
-	const procName = "scratch-opencode-cancelled-mid-start"
+	const procName = "scratch-pi-cancelled-mid-start"
 	f := newStopFixture(t, "")
 	var killed []string
 	original := killRunProcess
@@ -454,7 +454,7 @@ func TestLaunchProcessKillsProcessCancelledDuringStart(t *testing.T) {
 	}
 	t.Cleanup(func() { killRunProcess = original })
 
-	abandon, err := launchOpencodeProcess(context.Background(), database.DB,
+	abandon, err := launchRunProcess(context.Background(), database.DB,
 		f.parentID, "sandbox-cancelled", procName, func() error {
 			return markRunCancelled(context.Background(), database.DB, f.threadID, f.parentID)
 		})
@@ -469,10 +469,10 @@ func TestLaunchProcessKillsProcessCancelledDuringStart(t *testing.T) {
 // stop on another.
 func TestLaunchLockIsPerRun(t *testing.T) {
 	a := newStopFixture(t, "")
-	b := newStopFixture(t, "scratch-opencode-other-run")
+	b := newStopFixture(t, "scratch-pi-other-run")
 	stubStopKill(t, nil)
 
-	launch := startPausedLaunch(t, a.parentID, "scratch-opencode-slow")
+	launch := startPausedLaunch(t, a.parentID, "scratch-pi-slow")
 
 	done := make(chan error, 1)
 	go func() { done <- StopRun(context.Background(), database.DB, b.threadID) }()
@@ -496,7 +496,7 @@ func TestStopRunRechecksStatusAfterWaitingForLaunch(t *testing.T) {
 	f := newStopFixture(t, "")
 	calls := stubStopKill(t, nil)
 
-	launch := startPausedLaunch(t, f.parentID, "scratch-opencode-finishes")
+	launch := startPausedLaunch(t, f.parentID, "scratch-pi-finishes")
 
 	stopDone := make(chan error, 1)
 	go func() { stopDone <- StopRun(context.Background(), database.DB, f.threadID) }()

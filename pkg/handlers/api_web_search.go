@@ -25,7 +25,7 @@ var webSearchTypes = map[string]bool{"search": true, "news": true, "maps": true}
 
 // HandleWebSearch handles POST /api/v1/web-search.
 // It runs a web search and records the credit use for the org and agent.
-// The opencode tiga_websearch tool in each agent sandbox calls this endpoint.
+// The tiga_websearch tool in each agent sandbox calls this endpoint.
 // Web search is optional: without SCRAPING_BEE_KEY it answers 503 and records nothing.
 func HandleWebSearch(ctx fiber.Ctx) error {
 	if os.Getenv("SCRAPING_BEE_KEY") == "" {

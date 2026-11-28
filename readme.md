@@ -1,8 +1,8 @@
 # tiga-bot
 
-tiga-bot is a self-hosted harness for a team's custom agents. An admin sets up one instance, invites teammates, and everyone creates and runs agents from a web UI. Each agent is [opencode](https://opencode.ai) or [pi](https://pi.dev) running in its own sandbox: a container on your own Docker engine, isolated with [gVisor](https://gvisor.dev/). tiga-bot provides:
+tiga-bot is a self-hosted harness for a team's custom agents. An admin sets up one instance, invites teammates, and everyone creates and runs agents from a web UI. Each agent is [pi](https://pi.dev) running in its own sandbox: a container on your own Docker engine, isolated with [gVisor](https://gvisor.dev/). tiga-bot provides:
 
-- agent sandbox lifecycle: provision, warm pool, run, stop, recover, opencode updates
+- agent sandbox lifecycle: provision, warm pool, run, stop, recover, software updates
 - delegation between agents, working groups with a shared board, agent memory and contexts
 - per-agent secrets, bring-your-own-key models, plugins (skill zip upload), scheduled tasks and a shell
 - an LLM proxy that keeps provider keys out of the sandboxes and records credit use with per-model pricing
@@ -24,8 +24,7 @@ This revision runs locally with Docker Compose and assumes AWS for email and fil
   - an access key whose IAM user may `s3:GetObject`/`s3:PutObject` on the bucket, `ses:SendEmail`, and `bedrock:InvokeModel`/`bedrock:InvokeModelWithResponseStream`
 - **An https URL for the server** (`HOST`). People sign in through it: the stack runs in production mode, where the session cookie needs https. For a local install use a Cloudflare tunnel (below). Agent sandboxes do not use this URL; they call the server directly over a private network.
 - **The agent image** (built once with `make build-agent-image`; no registry needed):
-  - a checkout of the opencode fork ([anomalyco/opencode](https://github.com/anomalyco/opencode)) and [bun](https://bun.sh), to build the opencode binary the image ships. Building the image requires read access to that fork.
-  - `make` and `python3`
+  - `make`
 - Optional: a [ScrapingBee](https://www.scrapingbee.com/) key for web search; Google or Microsoft OIDC clients for single sign-on.
 
 ## Quickstart
@@ -95,10 +94,10 @@ On a host with SELinux enforcing (Fedora, RHEL), also set `SANDBOX_SELINUX_DISAB
 Set `AGENT_IMAGE` in `.env` (the example value `tiga-bot-agent:v1` is fine), then:
 
 ```bash
-make build-agent-image OPENCODE_FORK_DIR=/path/to/opencode-fork
+make build-agent-image
 ```
 
-This builds the opencode binary from the fork and builds `infra/agent-base.Dockerfile` straight into the sandbox engine, for that engine's architecture. The server creates every sandbox from `AGENT_IMAGE` and finds the image there. To share an image through a registry instead, `make push-agent-image` pushes it for that one architecture, and `make push-agent-image-multiarch TAG=<tag>` pushes it for both amd64 and arm64 (slow; half the build runs under emulation). An engine that lacks the image pulls it by name. An image built for another architecture than the engine's is refused when a sandbox is created.
+This builds `infra/agent-base.Dockerfile` straight into the sandbox engine, for that engine's architecture. The server creates every sandbox from `AGENT_IMAGE` and finds the image there. To share an image through a registry instead, `make push-agent-image` pushes it for that one architecture, and `make push-agent-image-multiarch TAG=<tag>` pushes it for both amd64 and arm64 (slow; half the build runs under emulation). An engine that lacks the image pulls it by name. An image built for another architecture than the engine's is refused when a sandbox is created.
 
 ### 5. Start the stack
 
@@ -164,22 +163,23 @@ Every sandbox runs `sandboxd` (`cmd/sandboxd`), which the server uses to run com
 
 A sandbox keeps the image it was created from. After an update of tiga-bot that changes that API, rebuild the image with `make build-agent-image` before starting the stack. The server refuses to create a sandbox from an image without the right label. At start, the service replaces existing sandboxes whose image lacks it with new ones from the current image: **the files in a replaced sandbox are lost**. A sandbox whose own image is still the old one is left in place, and its runs fail with a message that names the image, until the image is rebuilt.
 
-## Agent runners: opencode and pi
+## The agent program: pi
 
-An agent runs on one of two agent programs, chosen under **Set Model > Agent harness**:
+Every agent runs on [pi](https://pi.dev). A reply appears in the web UI while it is written. The image installs a pinned version (`PI_VERSION` in `infra/agent-base.Dockerfile`, which must equal `PiVersion` in `pkg/agentruntime/pirun.go`); to move to a new pi release, change both and rebuild the image.
 
-- **OpenCode** (the default) shows each reply when it is complete.
-- **Pi** shows a reply while it is written and starts faster. The image installs a pinned version (`PI_VERSION` in `infra/agent-base.Dockerfile`, which must equal `PiVersion` in `pkg/agentruntime/pirun.go`).
+A sandbox keeps the image it was created from. A sandbox whose image has no pi, or an older one, is brought up to date in place:
 
-Both use the same models, the LLM proxy, the same tools (memory, web search, board, delegation), skills and instructions, and an agent keeps its memory when it changes runner. A conversation stays on the runner it started with, because each runner keeps the conversation history in its own store; new conversations use the agent's current runner.
+- A sandbox with no pi installs the pinned version at the start of its next run. That run takes some seconds longer, once.
+- **Update sandbox software** under **Settings** (admin) installs the pinned version in every sandbox, along with system and language package upgrades.
 
-A sandbox created from an image without pi cannot run it: the run fails with a message that says so. As an admin, run **Update sandbox software** under **Settings** to install pi in existing sandboxes, or rebuild them from the current image.
+The image also carries a headless Chromium and the Playwright CLI (`playwright-cli`), which an agent uses through the `playwright-cli` skill. Existing sandboxes get the browser only by being rebuilt.
 
-The image also carries a headless Chromium and the Playwright CLI (`playwright-cli`), which both runners can use through the `playwright-cli` skill. Existing sandboxes get the browser only by being rebuilt.
+### Upgrading from a version that ran opencode
 
-## Updating opencode in existing sandboxes
-
-A sandbox keeps the image it was created from. To roll a new opencode build into existing sandboxes, run `make push-opencode` (uploads the binary to `S3_BUCKET`), then, as an admin, run **Update opencode** under **Settings** (it calls `POST /api/admin/update-opencode`). Rebuild the image with `make build-agent-image` so new sandboxes get it too.
+- Conversations that ran on opencode continue on pi. Their messages stay in the UI, but the agent does not remember the earlier turns of that conversation. Agent memory files are unaffected.
+- The Sub-Agents card is gone; pi has no subagents. Delegation between agents in a working group is unchanged.
+- The image no longer contains opencode, the Claude Code CLI or the OpenHands CLI. Existing sandboxes keep whatever their image had.
+- `OPENCODE_FORK_DIR` in `.env` and the `opencode-linux-*` binaries in `infra/dist/` are no longer used and can be deleted.
 
 ## Development
 

@@ -508,13 +508,6 @@ func TestReapOrphans(t *testing.T) {
 	assert.Contains(t, eng.containers, "oh-orphan2")
 }
 
-func TestOpencodeArch(t *testing.T) {
-	assert.Equal(t, "arm64", opencodeArch("aarch64"))
-	assert.Equal(t, "arm64", opencodeArch("arm64"))
-	assert.Equal(t, "x64", opencodeArch("x86_64"))
-	assert.Equal(t, "x64", opencodeArch(""))
-}
-
 func TestEnsureImageRefusesOtherArchitecture(t *testing.T) {
 	eng := newFakeEngine()
 	eng.engineArch = "aarch64"

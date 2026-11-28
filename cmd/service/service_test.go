@@ -8,9 +8,8 @@ import (
 )
 
 // TestServiceStartsQueueConsumers fails when cmd/service stops starting a worker
-// whose queue some route or cron job still feeds. Task 1 of the tiga-bot
-// extraction removed the only consumer of the opencode-update jobs that
-// POST /api/admin/update-opencode queues; this test keeps that from recurring.
+// whose queue some route or cron job still feeds. An earlier refactor removed
+// the only consumer of a maintenance queue; this test keeps that from recurring.
 func TestServiceStartsQueueConsumers(t *testing.T) {
 	file, err := parser.ParseFile(token.NewFileSet(), "service.go", nil, 0)
 	if err != nil {
@@ -30,7 +29,7 @@ func TestServiceStartsQueueConsumers(t *testing.T) {
 		return true
 	})
 	for _, want := range []string{
-		"agentruntime.SandboxMaintenanceWorker", // queue.SANDBOX_MAINTENANCE: /api/admin/update-opencode, /api/admin/update-sandbox-software
+		"agentruntime.SandboxMaintenanceWorker", // queue.SANDBOX_MAINTENANCE: /api/admin/update-sandbox-software
 		"agentruntime.TmpCleanWorker",           // queue.SANDBOX_TMP_CLEAN: cron + /api/admin/clean-sandbox-tmp
 		"agentruntime.PoolDigestSyncWorker",     // queue.SANDBOX_POOL_DIGEST_SYNC: cron
 		"agentruntime.AgentContextSyncWorker",   // queue.AGENT_CONTEXT_SYNC

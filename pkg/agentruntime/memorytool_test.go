@@ -12,20 +12,18 @@ func TestMemoryToolSourceEmbed(t *testing.T) {
 		t.Fatal("memoryToolSource is empty; go:embed of assets/memory.ts failed")
 	}
 	for _, want := range []string{
-		`"@opencode-ai/plugin"`,                               // This imports the opencode tool helper.
+		`"@earendil-works/pi-coding-agent"`,                   // This imports pi's extension API.
 		`const MEMORY_ROOT = "/root/.config/opencode/memory"`, // This is the storage root.
 		`const VIRTUAL_ROOT = "/memories"`,                    // This is the virtual path prefix.
 		`MEMORY_ROOT + path.sep`,                              // This prevents path traversal.
-		"export default tool(",                                // One default export gives the tool the name "memory".
+		`name: "memory"`,                                      // The tool name the instructions refer to.
 	} {
 		if !strings.Contains(memoryToolSource, want) {
 			t.Errorf("memory.ts missing %q", want)
 		}
 	}
-	// A named export with the default export registers a second tool (memory_<name>) in opencode.
-	// The file must contain only one export.
-	if strings.Contains(memoryToolSource, "export const") ||
-		strings.Contains(memoryToolSource, "export function") {
-		t.Error("memory.ts has named exports; these would register extra opencode tools")
+	// The file must register one tool only.
+	if strings.Count(memoryToolSource, "pi.registerTool(") != 1 {
+		t.Error("memory.ts must register exactly one tool")
 	}
 }

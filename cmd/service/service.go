@@ -58,7 +58,7 @@ func main() {
 		log.Println("🚨 problem reviving interrupted jobs", reviveErr)
 	}
 
-	// Run goroutines die with the process, but the sandbox-side opencode
+	// Run goroutines die with the process, but the sandbox-side pi
 	// processes keep executing. Recover them before starting any producers or
 	// workers that can launch a new process; otherwise recovery can observe a
 	// freshly published process name before Process.New has finished and mistake
@@ -89,7 +89,7 @@ func main() {
 	// Nightly sandbox /tmp clean
 	go agentruntime.TmpCleanWorker()
 
-	// Admin-started opencode and package updates across all sandboxes
+	// Admin-started package updates across all sandboxes
 	go agentruntime.SandboxMaintenanceWorker()
 
 	// Keep a pool of warm sandboxes ready for instant agent creation.

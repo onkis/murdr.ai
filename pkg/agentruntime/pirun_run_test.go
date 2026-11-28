@@ -49,7 +49,7 @@ const piTranscript = `Warning: No project session found with id 'SESSION'; creat
 
 // seedPiRun stores an agent, a thread and a claimed prompt, and starts a
 // process in a real sandboxd that prints transcript and exits with exitCode.
-func seedPiRun(t *testing.T, transcript string, exitCode string) (*harnessRun, *SandboxClient, model.AgentConvoThread) {
+func seedPiRun(t *testing.T, transcript string, exitCode string) (*agentRun, *SandboxClient, model.AgentConvoThread) {
 	t.Helper()
 	cfg := seedRunnerAgent(t, model.OH_AGENT_STATUS_RUNNING)
 	thread := model.AgentConvoThread{AgentConfigId: cfg.ID}
@@ -63,7 +63,7 @@ func seedPiRun(t *testing.T, transcript string, exitCode string) (*harnessRun, *
 	require.NoError(t, bx.ExecProcess(context.Background(), cfg.Settings.SandboxName, procName, "cat "+file+"; exit "+exitCode, nil, 0, ""))
 	waitDone(t, bx, cfg.Settings.SandboxName, procName)
 
-	return &harnessRun{db: database.DB, cfg: &cfg, h: harnessForProcess(procName),
+	return &agentRun{db: database.DB, cfg: &cfg,
 		threadID: thread.ID, parentID: parent.ID, procName: procName}, bx, thread
 }
 
@@ -75,7 +75,7 @@ func runRows(t *testing.T, parentID uuid.UUID) []model.AgentMessageLog {
 	return rows
 }
 
-func TestPiRun_TranscriptBecomesRowsAndPinsTheThread(t *testing.T) {
+func TestPiRun_TranscriptBecomesRows(t *testing.T) {
 	run, bx, thread := seedPiRun(t, piTranscript, "0")
 
 	require.NoError(t, run.replayLogs(context.Background(), bx))
@@ -101,12 +101,10 @@ func TestPiRun_TranscriptBecomesRowsAndPinsTheThread(t *testing.T) {
 	assert.Equal(t, []string{"", "bash — echo hi", "", "", "done", ""}, contents,
 		"the prompt, the system prompt, tool output and the stderr warning are not messages")
 
-	// The thread now belongs to pi, whatever the agent's runner becomes later.
+	// Nothing about the session is stored: pi names it after the thread.
 	var stored model.AgentConvoThread
 	require.NoError(t, database.DB.Where("id = ?", thread.ID).First(&stored).Error)
-	assert.Equal(t, piSessionPrefix+thread.ID.String(), stored.ExternalThreadId)
-	run.cfg.Settings.Runner = RunnerOpencode
-	assert.Equal(t, RunnerPi, harnessForThread(run.cfg, stored.ExternalThreadId).name())
+	assert.Empty(t, stored.ExternalThreadId)
 }
 
 func TestPiRun_ReplayAfterRestartSkipsStoredRows(t *testing.T) {

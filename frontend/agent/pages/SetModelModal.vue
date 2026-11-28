@@ -17,28 +17,6 @@ ModalWrapper(
 				@click="close"
 			)
 
-		.flex.flex-col.gap-y-1
-			.text-xs.font-semibold.text-gray-500.uppercase(
-				class="px-0.5 tracking-wide"
-			)
-				| Agent harness
-			.flex.gap-x-2
-				.flex-1.flex.flex-col.rounded-lg.border.cursor-pointer.transition-colors(
-					v-for="r in runners"
-					:key="r.value"
-					:data-test="`runner-${r.value}`"
-					@click="selectedRunner = r.value"
-					class="px-3 py-2 hover:bg-gray-50"
-					:class="r.value === selectedRunner ? 'border-blue-700 bg-blue-50' : 'border-gray-200'"
-				)
-					span.text-sm.font-medium.text-gray-800 {{ r.label }}
-					span.text-xs.font-light.text-gray-500 {{ r.hint }}
-			.text-xs.font-light.text-gray-500(
-				v-if="selectedRunner !== initialRunner"
-				class="px-0.5"
-			)
-				| New conversations use {{ selectedRunnerLabel }}. A conversation that already started keeps its harness.
-
 		.overflow-y-auto.thin-scrollbar(
 			class="max-h-64 lg:max-h-72 xl:max-h-80"
 		)
@@ -127,7 +105,7 @@ import ModalWrapper from "../components/ModalWrapper.vue"
 import FormInput from "../components/FormInput.vue"
 import TgButton from "../components/tg_base/TgButton.vue"
 import XCircleClose from "../components/tg_base/XCircleClose.vue"
-import { AGENT_RUNNERS, MODELS_BY_RUNNER, DEFAULT_MODEL_BY_RUNNER, groupModelsByProvider, runnerOf } from "./models.js"
+import { AGENT_MODELS, DEFAULT_MODEL, groupModelsByProvider } from "./models.js"
 
 const aw = window.aw
 
@@ -148,10 +126,9 @@ export default {
 	emits: ["updated", "closed"],
 	data () {
 		const s = this.agent.settings || {}
-		const runner = runnerOf(s)
-		const model = MODELS_BY_RUNNER[runner].find(m => m.value === s.model)
+		const model = AGENT_MODELS.find(m => m.value === s.model)
 			? s.model
-			: DEFAULT_MODEL_BY_RUNNER[runner]
+			: DEFAULT_MODEL
 		// The key itself never round-trips to the browser (redactAgent blanks
 		// Settings.APIKey on every response) — has_api_key is the redacted
 		// stand-in the backend sends instead.
@@ -159,9 +136,8 @@ export default {
 		return {
 			open: true,
 			submitting: false,
-			runners: AGENT_RUNNERS,
-			initialRunner: runner,
-			selectedRunner: runner,
+			modelGroups: groupModelsByProvider(AGENT_MODELS),
+			defaultModel: DEFAULT_MODEL,
 			selectedModel: model,
 			hadApiKey,
 			// Disclosure starts open when the agent is already on its own key,
@@ -173,15 +149,6 @@ export default {
 		}
 	},
 	computed: {
-		modelGroups () {
-			return groupModelsByProvider(MODELS_BY_RUNNER[this.selectedRunner])
-		},
-		defaultModel () {
-			return DEFAULT_MODEL_BY_RUNNER[this.selectedRunner]
-		},
-		selectedRunnerLabel () {
-			return this.runners.find(r => r.value === this.selectedRunner)?.label || this.selectedRunner
-		},
 		apiKeyPlaceholder () {
 			return this.hadApiKey ? "Leave blank to keep existing key" : "sk-..."
 		},
@@ -195,7 +162,7 @@ export default {
 				return
 			}
 
-			const settings = { runner: this.selectedRunner, model: this.selectedModel }
+			const settings = { model: this.selectedModel }
 			if (this.keyOpen) {
 				if (this.apiKeyTouched && this.apiKey) {
 					settings.api_key = this.apiKey

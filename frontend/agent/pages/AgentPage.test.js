@@ -44,20 +44,12 @@ function makeThread (id, title, agentId = "agent-1") {
 	}
 }
 
-const SUBAGENTS = [
-	{ name: "researcher", label: "Researcher", description: "Researches topics.", is_enabled: true },
-	{ name: "writer", label: "Writer", description: "Writes drafts.", is_enabled: false }
-]
-
 // Seed the typical mount sequence: GET agent, GET threads, then GET messages
 // for whichever thread the page selects.
-function seedLoad (http, agent, { threads = [], messagesByThread = {}, subagents = SUBAGENTS } = {}) {
+function seedLoad (http, agent, { threads = [], messagesByThread = {} } = {}) {
 	http.get.mockImplementation((url) => {
 		if (url === `/api/openhands/agents/${agent.id}`) {
 			return Promise.resolve({ data: agent })
-		}
-		if (url === `/api/openhands/agents/${agent.id}/subagents`) {
-			return Promise.resolve({ data: subagents })
 		}
 		if (url === `/api/openhands/agents/${agent.id}/threads`) {
 			return Promise.resolve({ data: threads })
@@ -581,23 +573,6 @@ describe("AgentPage", () => {
 		}
 	})
 
-	it("lists sub-agents with their stored state and dims the disabled ones", async () => {
-		const http = makeHttp()
-		const agent = { id: "agent-1", name: "Scout", status: STATUS.RUNNING, settings: {} }
-		seedLoad(http, agent)
-		const wrapper = await mountPage(http)
-
-		expect(http.get).toHaveBeenCalledWith("/api/openhands/agents/agent-1/subagents")
-		const rows = wrapper.get("#SubagentsCard").findAll("[class*='px-4']")
-			.filter(row => row.text().includes("Researcher") || row.text().includes("Writer"))
-		expect(rows).toHaveLength(2)
-		expect(rows[0].text()).toContain("Researcher")
-		expect(rows[0].text()).toContain("Researches topics.")
-		expect(rows[0].classes()).not.toContain("opacity-60")
-		expect(rows[1].text()).toContain("Writer")
-		expect(rows[1].classes()).toContain("opacity-60")
-	})
-
 	it("shows the agent's working group read-only on the Customize tab", async () => {
 		const http = makeHttp()
 		const agent = {
@@ -680,46 +655,6 @@ describe("AgentPage", () => {
 		const wrapper = await mountPage(http)
 
 		expect(wrapper.find("#WorkingGroupCard").text()).toContain("Not in a working group.")
-	})
-
-	// A sub-agent is configuration, not an installed file, so the toggle must
-	// work on a stopped agent — unlike the Skills card above it.
-	it("toggles a sub-agent on a stopped agent and applies the returned list", async () => {
-		const http = makeHttp()
-		const agent = { id: "agent-1", name: "Scout", status: STATUS.NOTFOUND, settings: {} }
-		seedLoad(http, agent)
-		const wrapper = await mountPage(http)
-		http.put.mockResolvedValue({
-			data: [
-				{ ...SUBAGENTS[0] },
-				{ ...SUBAGENTS[1], is_enabled: true }
-			]
-		})
-
-		await wrapper.vm.handleToggleSubagent(SUBAGENTS[1], true)
-		await flushPromises()
-
-		expect(http.put).toHaveBeenCalledWith(
-			"/api/openhands/agents/agent-1/subagents/writer",
-			{ is_enabled: true }
-		)
-		expect(wrapper.vm.subagents[1].is_enabled).toBe(true)
-		expect(wrapper.vm.togglingSubagent).toBe(null)
-		expect(window.AlertManager.success).toHaveBeenCalledWith("Writer enabled")
-	})
-
-	it("re-fetches sub-agents when a toggle fails so the switch matches the server", async () => {
-		const http = makeHttp()
-		const agent = { id: "agent-1", name: "Scout", status: STATUS.RUNNING, settings: {} }
-		seedLoad(http, agent)
-		const wrapper = await mountPage(http)
-		http.put.mockRejectedValue({ response: { data: "Unknown sub-agent" } })
-
-		await wrapper.vm.handleToggleSubagent(SUBAGENTS[1], true)
-		await flushPromises()
-
-		expect(window.AlertManager.error).toHaveBeenCalledWith("Unknown sub-agent")
-		expect(wrapper.vm.subagents[1].is_enabled).toBe(false)
 	})
 
 	it("styles the navigation tabs", async () => {

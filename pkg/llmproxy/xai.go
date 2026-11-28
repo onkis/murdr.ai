@@ -20,7 +20,7 @@ import (
 
 // The /llm-proxy/xai routes serve Grok through Amazon Bedrock's OpenAI-compatible
 // endpoint (bedrock-runtime.<region>.amazonaws.com/openai/v1/...). The request
-// keeps the OpenAI wire shape that opencode's @ai-sdk/xai provider sends; the
+// keeps the OpenAI wire shape that the agent's xAI client sends; the
 // proxy only rewrites the model id to a Bedrock cross-region inference profile
 // and SigV4-signs the call with the same AWS credentials the Anthropic path uses.
 

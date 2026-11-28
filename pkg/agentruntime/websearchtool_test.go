@@ -2,7 +2,6 @@ package agentruntime
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -24,22 +23,20 @@ func TestWebSearchToolSourceEmbed(t *testing.T) {
 		t.Fatal("webSearchToolSource is empty; go:embed of assets/tiga_websearch.ts failed")
 	}
 	for _, want := range []string{
-		`"@opencode-ai/plugin"`,    // This imports the opencode tool helper.
-		`/api/v1/web-search`,       // This is the Tiga endpoint that the tool calls.
-		`process.env.TIGA_BASE`,    // The base URL comes from the process environment.
-		`process.env.TIGA_API_KEY`, // The key comes from the process environment.
-		`"X-Tiga-Auth"`,            // This is the Tiga API auth header.
-		"export default tool(",     // One default export gives the tool the name "tiga_websearch".
+		`"@earendil-works/pi-coding-agent"`, // This imports pi's extension API.
+		`/api/v1/web-search`,                // This is the Tiga endpoint that the tool calls.
+		`process.env.TIGA_BASE`,             // The base URL comes from the process environment.
+		`process.env.TIGA_API_KEY`,          // The key comes from the process environment.
+		`"X-Tiga-Auth"`,                     // This is the Tiga API auth header.
+		`name: "tiga_websearch"`,            // The tool name the instructions refer to.
 	} {
 		if !strings.Contains(webSearchToolSource, want) {
 			t.Errorf("tiga_websearch.ts missing %q", want)
 		}
 	}
-	// A named export with the default export registers a second tool (tiga_websearch_<name>) in opencode.
-	// The file must contain only one export.
-	if strings.Contains(webSearchToolSource, "export const") ||
-		strings.Contains(webSearchToolSource, "export function") {
-		t.Error("tiga_websearch.ts has named exports; these would register extra opencode tools")
+	// The file must register one tool only.
+	if strings.Count(webSearchToolSource, "pi.registerTool(") != 1 {
+		t.Error("tiga_websearch.ts must register exactly one tool")
 	}
 	// The tool text must not name the search provider.
 	lower := strings.ToLower(webSearchToolSource)
@@ -47,27 +44,6 @@ func TestWebSearchToolSourceEmbed(t *testing.T) {
 		if strings.Contains(lower, banned) {
 			t.Errorf("tiga_websearch.ts mentions %q; the provider must not appear in agent-facing text", banned)
 		}
-	}
-}
-
-// TestBuildOpencodeConfigWebSearchPermission checks that tiga_websearch is "allow"
-// only when web search is enabled and absent otherwise, and that the built-in
-// websearch stays "deny" in both cases, so a search provider appearing in a future
-// image cannot open a second search path.
-func TestBuildOpencodeConfigWebSearchPermission(t *testing.T) {
-	on := buildOpencodeConfig("anthropic", nil, nil, opencodeToolFlags{WebSearch: true})["permission"].(map[string]any)
-	if on["tiga_websearch"] != "allow" {
-		t.Errorf("tiga_websearch permission: got %v, want allow", on["tiga_websearch"])
-	}
-	if on["websearch"] != "deny" {
-		t.Errorf("built-in websearch permission: got %v, want deny", on["websearch"])
-	}
-	off := buildOpencodeConfig("anthropic", nil, nil, opencodeToolFlags{})["permission"].(map[string]any)
-	if _, listed := off["tiga_websearch"]; listed {
-		t.Errorf("tiga_websearch listed while web search is disabled: %v", off["tiga_websearch"])
-	}
-	if off["websearch"] != "deny" {
-		t.Errorf("built-in websearch permission: got %v, want deny", off["websearch"])
 	}
 }
 
@@ -133,30 +109,18 @@ func seedEnvAgent(t *testing.T) *model.AgentConfig {
 	return &cfg
 }
 
-func preparedOpencodeConfig(t *testing.T, fs *fakeSandboxFS) map[string]any {
-	t.Helper()
-	raw, ok := fs.file(opencodeConfigPath)
-	require.True(t, ok, "opencode config not written")
-	doc := map[string]any{}
-	require.NoError(t, json.Unmarshal([]byte(raw), &doc))
-	return doc
-}
-
 func TestPrepareSandboxEnv_NoScrapingBeeKey_OmitsWebSearchTool(t *testing.T) {
 	t.Setenv("SCRAPING_BEE_KEY", "")
 	bx, fs := newFakeSandbox(t)
 	cfg := seedEnvAgent(t)
 
-	_, err := prepareSandboxEnv(context.Background(), bx, cfg, opencodeHarness{})
+	_, err := prepareSandboxEnv(context.Background(), bx, cfg)
 	require.NoError(t, err)
 
-	_, written := fs.file(opencodeWebSearchToolPath)
+	_, written := fs.file(piWebSearchToolPath)
 	assert.False(t, written, "tiga_websearch tool must not be written without SCRAPING_BEE_KEY")
-	doc := preparedOpencodeConfig(t, fs)
-	permission := doc["permission"].(map[string]any)
-	_, listed := permission["tiga_websearch"]
-	assert.False(t, listed, "opencode config must not list tiga_websearch without SCRAPING_BEE_KEY")
-	assert.NotContains(t, preparedConfigText(t, fs), "tiga_websearch")
+	md, _ := fs.file(piAgentsPath)
+	assert.NotContains(t, md, "tiga_websearch", "the instructions must not name a tool the agent lacks")
 }
 
 func TestPrepareSandboxEnv_WithScrapingBeeKey_WritesWebSearchTool(t *testing.T) {
@@ -164,18 +128,45 @@ func TestPrepareSandboxEnv_WithScrapingBeeKey_WritesWebSearchTool(t *testing.T) 
 	bx, fs := newFakeSandbox(t)
 	cfg := seedEnvAgent(t)
 
-	_, err := prepareSandboxEnv(context.Background(), bx, cfg, opencodeHarness{})
+	_, err := prepareSandboxEnv(context.Background(), bx, cfg)
 	require.NoError(t, err)
 
-	got, written := fs.file(opencodeWebSearchToolPath)
+	got, written := fs.file(piWebSearchToolPath)
 	require.True(t, written, "tiga_websearch tool not written")
 	assert.Equal(t, webSearchToolSource, got)
-	permission := preparedOpencodeConfig(t, fs)["permission"].(map[string]any)
-	assert.Equal(t, "allow", permission["tiga_websearch"])
+	md, _ := fs.file(piAgentsPath)
+	assert.Contains(t, md, "tiga_websearch")
 }
 
-func preparedConfigText(t *testing.T, fs *fakeSandboxFS) string {
-	t.Helper()
-	raw, _ := fs.file(opencodeConfigPath)
-	return raw
+// pi has no permission list: a tool exists exactly when its file does. Sandboxes
+// persist, so a tool the agent no longer has must be removed, not just left unwritten.
+func TestWritePiFiles_OptionalToolsFollowTheFlags(t *testing.T) {
+	bx, fs := newFakeSandbox(t)
+	in := sandboxInputs{Model: "openai/gpt-5.5", Provider: "openai", APIKey: "k",
+		Tools: toolFlags{Board: true, Delegate: true, WebSearch: true}}
+	optional := []string{piWebSearchToolPath, piBoardPostToolPath, piBoardReadToolPath, piDelegateToolPath}
+
+	require.NoError(t, writePiFiles(context.Background(), bx, "sb-test", in))
+	for _, path := range optional {
+		_, ok := fs.file(path)
+		assert.True(t, ok, "%s not written for a lead with web search", path)
+	}
+
+	// The agent leaves its group and the server loses its search key.
+	in.Tools = toolFlags{}
+	require.NoError(t, writePiFiles(context.Background(), bx, "sb-test", in))
+	for _, path := range optional {
+		_, ok := fs.file(path)
+		assert.False(t, ok, "%s left behind after the agent lost the tool", path)
+	}
+	_, ok := fs.file(piMemoryToolPath)
+	assert.True(t, ok, "the memory tool is always present")
+
+	// A member who does not lead gets the board, not the delegate tool.
+	in.Tools = toolFlags{Board: true}
+	require.NoError(t, writePiFiles(context.Background(), bx, "sb-test", in))
+	_, ok = fs.file(piBoardPostToolPath)
+	assert.True(t, ok)
+	_, ok = fs.file(piDelegateToolPath)
+	assert.False(t, ok)
 }

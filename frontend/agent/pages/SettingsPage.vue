@@ -69,14 +69,9 @@
 <script>
 const MAINTENANCE_JOBS = [
 	{
-		path: "/api/admin/update-opencode",
-		label: "Update opencode",
-		description: "Install the current opencode version in each sandbox."
-	},
-	{
 		path: "/api/admin/update-sandbox-software",
 		label: "Update sandbox software",
-		description: "Upgrade system and language packages in each sandbox."
+		description: "Upgrade system and language packages, and the pi agent, in each sandbox."
 	},
 	{
 		path: "/api/admin/clean-sandbox-tmp",

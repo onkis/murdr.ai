@@ -39,7 +39,7 @@ func SandboxReaperWorker(db *gorm.DB) {
 
 // reaperReferenced lists the sandbox names in use: every agent's sandbox and
 // every warm-pool row. This package variable lets tests supply the list.
-var reaperReferenced = opencodeUpdateTargets
+var reaperReferenced = sandboxMaintenanceTargets
 
 // reapOrphanSandboxes deletes this instance's sandboxes that are older than
 // sandboxOrphanAge and that no agent config or pool row names. If the list of

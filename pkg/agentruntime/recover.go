@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"tiga-bot/pkg/model"
@@ -85,7 +86,7 @@ func RecoverStuckRuns(db *gorm.DB) {
 // recoverAgentMessage reconnects one orphaned RUNNING user_prompt row to its active sandbox process.
 // It uses the RunAgentMessage flow after "config loaded", but does not prepare the environment or start a process.
 // It skips N rows to prevent duplicates from before the failure.
-// The log replay starts at the beginning of the process output. parseOpencodeLine always produces the same result.
+// The log replay starts at the beginning of the process output. parsePiLine always produces the same result.
 // Thus, the first N parsed rows match the N rows in the DB.
 func recoverAgentMessage(ctx context.Context, db *gorm.DB, parent model.AgentMessageLog) (retErr error) {
 	threadID, parentID, procName := parent.AgentConvoThreadId, parent.ID, parent.RunnerProcName
@@ -110,6 +111,12 @@ func recoverAgentMessage(ctx context.Context, db *gorm.DB, parent model.AgentMes
 		return fmt.Errorf("agent %s has no SandboxName; expected a running sandbox", cfg.ID)
 	}
 
+	// A run that an earlier version started with opencode cannot be finished:
+	// its output is not pi's, and parsing it as such would store nothing useful.
+	if !strings.HasPrefix(procName, runProcPrefix+RunnerPi+"-") {
+		return fmt.Errorf("process %q was started by a runner that no longer exists; send the message again", procName)
+	}
+
 	client, err := sandboxClient()
 	if err != nil {
 		return err
@@ -130,17 +137,9 @@ func recoverAgentMessage(ctx context.Context, db *gorm.DB, parent model.AgentMes
 		return fmt.Errorf("count existing children of %s: %w", parentID, err)
 	}
 
-	// Set the session ID before emit runs, so emit does not save the current thread value again.
-	// If the initial value is empty, the replay causes one redundant update with the same value.
-	var thread model.AgentConvoThread
-	if err := db.Where("id = ?", threadID).First(&thread).Error; err != nil {
-		log.Printf("recover run %s: load thread %s: %v", parentID, threadID, err)
-	}
-
-	run := &harnessRun{db: db, cfg: &cfg, h: harnessForProcess(procName), threadID: threadID,
+	run := &agentRun{db: db, cfg: &cfg, threadID: threadID,
 		parentID: parentID, procName: procName,
-		sessionID: thread.ExternalThreadId,
-		skip:      replaySkipper{remaining: int(already)}}
+		skip: replaySkipper{remaining: int(already)}}
 	log.Printf("recover run %s: proc %q done=%t, skipping %d already-persisted rows",
 		parentID, procName, proc.Done, already)
 

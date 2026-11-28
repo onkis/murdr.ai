@@ -36,7 +36,7 @@ Sandbox lifecycle is in `pkg/agentruntime/dockersandbox.go`. Inside every sandbo
 - **A sandbox keeps the image it was created from**, and so the `sandboxd` it was created with. The server refuses an image without the `tiga.sandboxd.api` label, and the service replaces sandboxes that lack it at start (`RecreateLegacySandboxes`); their files are lost.
 - **`sandboxd` uses only the Go standard library**, so the image build downloads nothing for it. Keep it that way.
 
-Also: sandbox processes run with `Timeout=0`; `waitHealthy` is a fast retry, not a slow poll; BYOK base URLs go through `normalizeBYOKBaseURL`; the warm pool syncs image IDs. The web search tool id must stay `tiga_websearch` (opencode hides `websearch`).
+Also: sandbox processes run with `Timeout=0`; `waitHealthy` is a fast retry, not a slow poll; BYOK base URLs go through `normalizeBYOKBaseURL`; the warm pool syncs image IDs. The web search tool id must stay `tiga_websearch`: the instructions and the credit records name it.
 
 ## Style conventions to enforce
 

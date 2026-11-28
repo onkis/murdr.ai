@@ -1,13 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
-	CLAUDE_MODELS,
-	OPENHANDS_MODELS,
-	OPENCODE_MODELS,
-	MODELS_BY_RUNNER,
-	DEFAULT_MODEL_BY_RUNNER,
-	AGENT_RUNNERS,
-	DEFAULT_RUNNER,
-	runnerOf,
+	AGENT_MODELS,
+	DEFAULT_MODEL,
 	PROVIDER_LABELS,
 	STATUS,
 	statusLabel,
@@ -87,71 +81,11 @@ describe("isTransitioning", () => {
 	})
 })
 
-describe("CLAUDE_MODELS", () => {
-	it("has exactly ten { value, label } options", () => {
-		expect(Array.isArray(CLAUDE_MODELS)).toBe(true)
-		expect(CLAUDE_MODELS).toHaveLength(10)
-		for (const opt of CLAUDE_MODELS) {
-			expect(typeof opt.value).toBe("string")
-			expect(opt.value.length).toBeGreaterThan(0)
-			expect(typeof opt.label).toBe("string")
-			expect(opt.label.length).toBeGreaterThan(0)
-		}
-	})
-
-	it("uses canonical Claude Code CLI model IDs (no provider prefix, dashed version)", () => {
-		// e.g. claude-fable-5-1, claude-opus-5, claude-sonnet-4-6
-		for (const opt of CLAUDE_MODELS) {
-			expect(opt.value).toMatch(/^claude-(fable|opus|sonnet|haiku)-\d+(-\d+)?$/)
-		}
-	})
-
-	it("includes the current frontier models", () => {
-		const values = CLAUDE_MODELS.map(m => m.value)
-		expect(values).toContain("claude-fable-5-1")
-		expect(values).toContain("claude-opus-5")
-		expect(values).toContain("claude-opus-4-8")
-		expect(values).toContain("claude-sonnet-5")
-	})
-
-	it("includes the Claude 5.5 family", () => {
-		const values = CLAUDE_MODELS.map(m => m.value)
-		expect(values).toContain("claude-opus-5-5")
-		expect(values).toContain("claude-sonnet-5-5")
-		expect(values).toContain("claude-haiku-5-5")
-	})
-})
-
-describe("OPENHANDS_MODELS", () => {
-	it("has exactly eight { value, label } options", () => {
-		expect(Array.isArray(OPENHANDS_MODELS)).toBe(true)
-		expect(OPENHANDS_MODELS).toHaveLength(8)
-		for (const opt of OPENHANDS_MODELS) {
-			expect(typeof opt.value).toBe("string")
-			expect(opt.value.length).toBeGreaterThan(0)
-			expect(typeof opt.label).toBe("string")
-			expect(opt.label.length).toBeGreaterThan(0)
-		}
-	})
-
-	it("uses LiteLLM provider/model format and targets gpt-5.x / gpt-6.x variants", () => {
-		// e.g. openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-5.5, openai/gpt-5.4-mini
-		for (const opt of OPENHANDS_MODELS) {
-			expect(opt.value).toMatch(/^[a-z0-9_-]+\/.+/)
-			expect(opt.value).toMatch(/^openai\/gpt-(5\.[456]|6(\.1)?)(-(mini|sol|terra|luna))?$/)
-		}
-	})
-
-	it("includes GPT-6.1 Terra", () => {
-		expect(OPENHANDS_MODELS.map(m => m.value)).toContain("openai/gpt-6.1-terra")
-	})
-})
-
-describe("OPENCODE_MODELS", () => {
+describe("AGENT_MODELS", () => {
 	it("has twenty-two { value, label } options spanning anthropic + openai + xai", () => {
-		expect(Array.isArray(OPENCODE_MODELS)).toBe(true)
-		expect(OPENCODE_MODELS).toHaveLength(22)
-		for (const opt of OPENCODE_MODELS) {
+		expect(Array.isArray(AGENT_MODELS)).toBe(true)
+		expect(AGENT_MODELS).toHaveLength(22)
+		for (const opt of AGENT_MODELS) {
 			expect(typeof opt.value).toBe("string")
 			expect(opt.value.length).toBeGreaterThan(0)
 			expect(typeof opt.label).toBe("string")
@@ -159,52 +93,52 @@ describe("OPENCODE_MODELS", () => {
 		}
 	})
 
-	it("uses opencode's provider/model identifier shape", () => {
+	it("uses the provider/model identifier shape", () => {
 		// e.g. anthropic/claude-sonnet-4-6, openai/gpt-5.5, xai/grok-4.6
-		for (const opt of OPENCODE_MODELS) {
+		for (const opt of AGENT_MODELS) {
 			expect(opt.value).toMatch(/^(anthropic|openai|xai)\/.+/)
 		}
 	})
 
 	it("includes the anthropic, openai, and xai providers", () => {
-		const providers = new Set(OPENCODE_MODELS.map(m => m.value.split("/")[0]))
+		const providers = new Set(AGENT_MODELS.map(m => m.value.split("/")[0]))
 		expect(providers.has("anthropic")).toBe(true)
 		expect(providers.has("openai")).toBe(true)
 		expect(providers.has("xai")).toBe(true)
 	})
 
 	it("labels every provider it lists", () => {
-		for (const provider of new Set(OPENCODE_MODELS.map(m => m.value.split("/")[0]))) {
+		for (const provider of new Set(AGENT_MODELS.map(m => m.value.split("/")[0]))) {
 			expect(PROVIDER_LABELS[provider]).toBeTruthy()
 		}
 	})
 
 	it("includes Grok 4.6 under the xai provider", () => {
-		const grok = OPENCODE_MODELS.find(m => m.value === "xai/grok-4.6")
+		const grok = AGENT_MODELS.find(m => m.value === "xai/grok-4.6")
 		expect(grok).toBeDefined()
 		expect(grok.label).toBe("Grok 4.6")
 	})
 
 	it("includes the current frontier anthropic models", () => {
-		const values = OPENCODE_MODELS.map(m => m.value)
+		const values = AGENT_MODELS.map(m => m.value)
 		expect(values).toContain("anthropic/claude-fable-5-1")
 		expect(values).toContain("anthropic/claude-opus-5")
 		expect(values).toContain("anthropic/claude-opus-4-8")
 		expect(values).toContain("anthropic/claude-sonnet-5")
 	})
 
-	it("includes GPT-5.6 Terra for OpenCode", () => {
-		const values = OPENCODE_MODELS.map(m => m.value)
+	it("includes GPT-5.6 Terra", () => {
+		const values = AGENT_MODELS.map(m => m.value)
 		expect(values).toContain("openai/gpt-5.6-terra")
 	})
 
-	it("includes GPT-6 Astra for OpenCode", () => {
-		const values = OPENCODE_MODELS.map(m => m.value)
+	it("includes GPT-6 Astra", () => {
+		const values = AGENT_MODELS.map(m => m.value)
 		expect(values).toContain("openai/gpt-6-astra")
 	})
 
 	it("includes Grok 4.7, GPT-6.1 Sol, GPT-6 Luna and the Claude 5.5 family", () => {
-		const values = OPENCODE_MODELS.map(m => m.value)
+		const values = AGENT_MODELS.map(m => m.value)
 		expect(values).toContain("xai/grok-4.7")
 		expect(values).toContain("openai/gpt-6.1-sol")
 		expect(values).toContain("openai/gpt-6.1-terra")
@@ -215,46 +149,13 @@ describe("OPENCODE_MODELS", () => {
 	})
 })
 
-describe("MODELS_BY_RUNNER", () => {
-	it("maps each runner to its model list", () => {
-		expect(MODELS_BY_RUNNER.claude).toBe(CLAUDE_MODELS)
-		expect(MODELS_BY_RUNNER.openhands).toBe(OPENHANDS_MODELS)
-		expect(MODELS_BY_RUNNER.opencode).toBe(OPENCODE_MODELS)
-		expect(MODELS_BY_RUNNER.pi).toBe(OPENCODE_MODELS)
-	})
-})
-
-describe("AGENT_RUNNERS", () => {
-	it("offers opencode and pi, each with models and a default model", () => {
-		expect(AGENT_RUNNERS.map(r => r.value)).toEqual(["opencode", "pi"])
-		for (const r of AGENT_RUNNERS) {
-			const values = MODELS_BY_RUNNER[r.value].map(m => m.value)
-			expect(values).toContain(DEFAULT_MODEL_BY_RUNNER[r.value])
-		}
-		expect(AGENT_RUNNERS.map(r => r.value)).toContain(DEFAULT_RUNNER)
+describe("DEFAULT_MODEL", () => {
+	it("is a model the catalogue offers", () => {
+		expect(AGENT_MODELS.map(m => m.value)).toContain(DEFAULT_MODEL)
 	})
 
-	it("reads an agent's runner, falling back to the default", () => {
-		expect(runnerOf({ runner: "pi" })).toBe("pi")
-		expect(runnerOf({ runner: "opencode" })).toBe("opencode")
-		expect(runnerOf({})).toBe("opencode")
-		expect(runnerOf(undefined)).toBe("opencode")
-		expect(runnerOf({ runner: "claude" })).toBe("opencode")
-	})
-})
-
-describe("DEFAULT_MODEL_BY_RUNNER", () => {
-	it("defaults to a value that exists in the matching runner's list", () => {
-		const claudeValues = CLAUDE_MODELS.map(m => m.value)
-		const openhandsValues = OPENHANDS_MODELS.map(m => m.value)
-		const opencodeValues = OPENCODE_MODELS.map(m => m.value)
-		expect(claudeValues).toContain(DEFAULT_MODEL_BY_RUNNER.claude)
-		expect(openhandsValues).toContain(DEFAULT_MODEL_BY_RUNNER.openhands)
-		expect(opencodeValues).toContain(DEFAULT_MODEL_BY_RUNNER.opencode)
-	})
-
-	it("defaults opencode to openai/gpt-5.6-terra", () => {
-		expect(DEFAULT_MODEL_BY_RUNNER.opencode).toBe("openai/gpt-5.6-terra")
+	it("is openai/gpt-5.6-terra", () => {
+		expect(DEFAULT_MODEL).toBe("openai/gpt-5.6-terra")
 	})
 })
 

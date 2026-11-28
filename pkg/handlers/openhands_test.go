@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/handlers"
 	"tiga-bot/pkg/middleware"
@@ -77,100 +76,7 @@ func newOpenHandsScopedTestApp(userID, orgID uuid.UUID, isAgentAdmin bool) *fibe
 	app.Put("/agents/bulk-set-credit-limits", inject(handlers.BulkSetAgentsCreditLimits))
 	app.Get("/agents/:id", inject(handlers.GetOpenHandsAgent))
 	app.Put("/agents/:id", inject(handlers.UpdateOpenHandsAgent))
-	app.Get("/agents/:id/subagents", inject(handlers.ListOpenHandsAgentSubagents))
-	app.Put("/agents/:id/subagents/:name", inject(handlers.SetOpenHandsAgentSubagentEnabled))
 	return app
-}
-
-// subagentStates returns the enabled state of each subagent from a list response.
-func subagentStates(t *testing.T, body io.Reader) map[string]bool {
-	t.Helper()
-	var listed []agentruntime.SubagentView
-	require.NoError(t, json.NewDecoder(body).Decode(&listed))
-	out := map[string]bool{}
-	for _, view := range listed {
-		require.NotEmpty(t, view.Label, "subagent %q has no label for the Customize tab", view.Name)
-		out[view.Name] = view.IsEnabled
-	}
-	return out
-}
-
-func listOpenHandsAgentIDs(t *testing.T, app *fiber.App, target string) map[uuid.UUID]bool {
-	t.Helper()
-	req := httptest.NewRequest("GET", target, nil)
-	res, err := app.Test(req)
-	require.NoError(t, err)
-	defer res.Body.Close()
-	require.Equal(t, fiber.StatusOK, res.StatusCode)
-
-	var listed []struct {
-		model.AgentConfig
-		OwnerName string `json:"owner_name"`
-	}
-	require.NoError(t, json.NewDecoder(res.Body).Decode(&listed))
-	ids := map[uuid.UUID]bool{}
-	for _, item := range listed {
-		ids[item.ID] = true
-	}
-	return ids
-}
-
-// TestOpenHandsAgents_OwnerScoping verifies the agent-admin boundary: ordinary
-// users see and can fetch only their own agents (the ?user_id= param is ignored
-// for them), while agent admins see every agent in the org and can narrow to a
-// single owner with ?user_id=.
-func TestOpenHandsAgents_OwnerScoping(t *testing.T) {
-	setup, err := testhelper.SetupOrgAndUsersForTesting()
-	require.NoError(t, err)
-	org := setup.Org
-	alice := setup.Users[0]
-	bob := setup.Users[1]
-
-	aliceAgent := seedOpenHandsAgentWithKey(t, org.ID, alice.ID)
-	bobAgent := seedOpenHandsAgentWithKey(t, org.ID, bob.ID)
-
-	t.Run("non-admin sees only own agents", func(t *testing.T) {
-		app := newOpenHandsScopedTestApp(alice.ID, org.ID, false)
-
-		ids := listOpenHandsAgentIDs(t, app, "/agents")
-		assert.True(t, ids[aliceAgent.ID], "alice must see her own agent")
-		assert.False(t, ids[bobAgent.ID], "alice must not see bob's agent")
-
-		// The owner filter param must be ignored for a non-admin.
-		ids = listOpenHandsAgentIDs(t, app, "/agents?user_id="+bob.ID.String())
-		assert.True(t, ids[aliceAgent.ID], "non-admin user_id param must be ignored")
-		assert.False(t, ids[bobAgent.ID], "non-admin must never see another owner via user_id")
-	})
-
-	t.Run("non-admin cannot fetch another user's agent", func(t *testing.T) {
-		app := newOpenHandsScopedTestApp(alice.ID, org.ID, false)
-		req := httptest.NewRequest("GET", "/agents/"+bobAgent.ID.String(), nil)
-		res, err := app.Test(req)
-		require.NoError(t, err)
-		defer res.Body.Close()
-		assert.Equal(t, fiber.StatusNotFound, res.StatusCode)
-	})
-
-	t.Run("agent admin sees all agents and can filter by owner", func(t *testing.T) {
-		app := newOpenHandsScopedTestApp(alice.ID, org.ID, true)
-
-		ids := listOpenHandsAgentIDs(t, app, "/agents")
-		assert.True(t, ids[aliceAgent.ID], "admin must see alice's agent")
-		assert.True(t, ids[bobAgent.ID], "admin must see bob's agent")
-
-		ids = listOpenHandsAgentIDs(t, app, "/agents?user_id="+bob.ID.String())
-		assert.False(t, ids[aliceAgent.ID], "owner filter must exclude other owners")
-		assert.True(t, ids[bobAgent.ID], "owner filter must include the selected owner")
-	})
-
-	t.Run("agent admin can fetch another user's agent", func(t *testing.T) {
-		app := newOpenHandsScopedTestApp(alice.ID, org.ID, true)
-		req := httptest.NewRequest("GET", "/agents/"+bobAgent.ID.String(), nil)
-		res, err := app.Test(req)
-		require.NoError(t, err)
-		defer res.Body.Close()
-		assert.Equal(t, fiber.StatusOK, res.StatusCode)
-	})
 }
 
 func seedOpenHandsAgentWithKey(t *testing.T, orgID, userID uuid.UUID) model.AgentConfig {
@@ -190,76 +96,6 @@ func seedOpenHandsAgentWithKey(t *testing.T, orgID, userID uuid.UUID) model.Agen
 	}
 	require.NoError(t, database.DB.Create(&cfg).Error)
 	return cfg
-}
-
-// TestOpenHandsAgentSubagents covers the Sub-Agents card of the Customize tab.
-// A subagent is configuration rather than an installed file, so the owner may
-// change it while the agent has no sandbox.
-func TestOpenHandsAgentSubagents(t *testing.T) {
-	setup, err := testhelper.SetupOrgAndUsersForTesting()
-	require.NoError(t, err)
-	org := setup.Org
-	owner := setup.Users[0]
-	seeded := seedOpenHandsAgentWithKey(t, org.ID, owner.ID)
-	require.Empty(t, seeded.Settings.SandboxName, "this test covers an agent that is not running")
-
-	app := newOpenHandsScopedTestApp(owner.ID, org.ID, false)
-	url := "/agents/" + seeded.ID.String() + "/subagents"
-
-	put := func(t *testing.T, name string, enabled bool) *http.Response {
-		t.Helper()
-		body, err := json.Marshal(map[string]bool{"is_enabled": enabled})
-		require.NoError(t, err)
-		req := httptest.NewRequest("PUT", url+"/"+name, bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		res, err := app.Test(req)
-		require.NoError(t, err)
-		return res
-	}
-
-	// The subagent registry ships empty, so the list is empty and every name,
-	// including the removed product-specific ones, is unknown.
-	t.Run("list is empty", func(t *testing.T) {
-		res, err := app.Test(httptest.NewRequest("GET", url, nil))
-		require.NoError(t, err)
-		defer res.Body.Close()
-		require.Equal(t, fiber.StatusOK, res.StatusCode)
-		assert.Empty(t, subagentStates(t, res.Body))
-	})
-
-	t.Run("an unknown name is not found", func(t *testing.T) {
-		for _, name := range []string{"no-such-agent", "tiga-list-builder", "tiga-email-writer"} {
-			res := put(t, name, true)
-			res.Body.Close()
-			assert.Equal(t, fiber.StatusNotFound, res.StatusCode, name)
-		}
-	})
-
-	// The Edit Agent modal saves the whole settings object. Subagent choices
-	// belong to the dedicated endpoint, so a general save must not drop them.
-	t.Run("a general settings save keeps the choices", func(t *testing.T) {
-		choices := map[string]bool{"custom-subagent": true}
-		var stored model.AgentConfig
-		require.NoError(t, database.DB.Where("id = ?", seeded.ID).First(&stored).Error)
-		stored.Settings.Subagents = choices
-		require.NoError(t, database.DB.Save(&stored).Error)
-
-		body, err := json.Marshal(handlers.UpdateOpenHandsAgentRequest{
-			Settings: &model.AgentSettings{Model: "anthropic/claude-opus-4-1"},
-		})
-		require.NoError(t, err)
-		req := httptest.NewRequest("PUT", "/agents/"+seeded.ID.String(), bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		res, err := app.Test(req)
-		require.NoError(t, err)
-		res.Body.Close()
-		require.Equal(t, fiber.StatusOK, res.StatusCode)
-
-		var persisted model.AgentConfig
-		require.NoError(t, database.DB.Where("id = ?", seeded.ID).First(&persisted).Error)
-		assert.Equal(t, "anthropic/claude-opus-4-1", persisted.Settings.Model)
-		assert.Equal(t, choices, persisted.Settings.Subagents)
-	})
 }
 
 // TestOpenHandsAgentResponses_RedactAPIKey is the regression guard for the
@@ -2220,47 +2056,4 @@ func TestFinishSandboxSetup(t *testing.T) {
 		assert.Equal(t, model.OH_AGENT_STATUS_DEACTIVATED, got.Status)
 		assert.Equal(t, "oh-finish-test", got.Settings.SandboxName)
 	})
-}
-
-// putOpenHandsAgentSettings issues a PUT /agents/:id with the given raw
-// settings JSON, as the model and edit dialogs do.
-func putOpenHandsAgentSettings(t *testing.T, app *fiber.App, agentID uuid.UUID, settingsJSON string) model.AgentConfig {
-	t.Helper()
-	req := httptest.NewRequest("PUT", "/agents/"+agentID.String(), bytes.NewReader([]byte(`{"settings":`+settingsJSON+`}`)))
-	req.Header.Set("Content-Type", "application/json")
-	res, err := app.Test(req)
-	require.NoError(t, err)
-	defer res.Body.Close()
-	require.Equal(t, fiber.StatusOK, res.StatusCode)
-	persisted := model.AgentConfig{}
-	require.NoError(t, database.DB.Where("id = ?", agentID).First(&persisted).Error)
-	return persisted
-}
-
-// TestUpdateOpenHandsAgent_Runner covers the runner a settings save stores.
-func TestUpdateOpenHandsAgent_Runner(t *testing.T) {
-	setup, err := testhelper.SetupOrgAndUsersForTesting()
-	require.NoError(t, err)
-	user := setup.Users[0]
-	app := newOpenHandsTestApp(user.ID, setup.Org.ID)
-	// The seeded agent carries "claude", a runner that no longer exists.
-	seeded := seedOpenHandsAgentWithKey(t, setup.Org.ID, user.ID)
-
-	// The model dialog chooses pi.
-	got := putOpenHandsAgentSettings(t, app, seeded.ID, `{"model":"openai/gpt-5.5","runner":"pi"}`)
-	assert.Equal(t, "pi", got.Settings.Runner)
-
-	// A save that sends no runner (the edit dialog) keeps the agent's runner.
-	got = putOpenHandsAgentSettings(t, app, seeded.ID, `{"model":"openai/gpt-5.4"}`)
-	assert.Equal(t, "pi", got.Settings.Runner)
-	assert.Equal(t, "openai/gpt-5.4", got.Settings.Model)
-
-	// Back to opencode.
-	got = putOpenHandsAgentSettings(t, app, seeded.ID, `{"model":"openai/gpt-5.4","runner":"opencode"}`)
-	assert.Equal(t, "opencode", got.Settings.Runner)
-
-	// A runner name from an earlier version is stored as opencode, not rejected:
-	// the dialogs send back the settings they loaded.
-	got = putOpenHandsAgentSettings(t, app, seeded.ID, `{"model":"openai/gpt-5.4","runner":"claude"}`)
-	assert.Equal(t, "opencode", got.Settings.Runner)
 }

@@ -27,7 +27,6 @@ func TestAdminSandboxRoutesRefuseNonAdmins(t *testing.T) {
 
 	ptr := func(h any) uintptr { return reflect.ValueOf(h).Pointer() }
 	routes := map[string]fiber.Handler{
-		"/api/admin/update-opencode":         handlers.RunOpencodeUpdate,
 		"/api/admin/update-sandbox-software": handlers.RunSoftwareUpdate,
 		"/api/admin/clean-sandbox-tmp":       handlers.RunSandboxTmpClean,
 	}

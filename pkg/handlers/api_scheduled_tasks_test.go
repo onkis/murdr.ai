@@ -23,7 +23,7 @@ func TestApiAgentScheduledTasks(t *testing.T) {
 	cfg := model.AgentConfig{
 		OrgId: setup.Org.ID, UserId: setup.Users[0].ID, Name: "Scheduler API agent",
 		Status:   model.OH_AGENT_STATUS_RUNNING,
-		Settings: model.AgentSettings{Runner: "opencode", Model: "openai/gpt-5.5", SandboxName: "scheduler-api"},
+		Settings: model.AgentSettings{Model: "openai/gpt-5.5", SandboxName: "scheduler-api"},
 	}
 	require.NoError(t, database.DB.Create(&cfg).Error)
 	boundKey := model.ApiKey{OrgId: setup.Org.ID, UserId: setup.Users[0].ID, AgentId: cfg.ID}

@@ -40,8 +40,8 @@ type runCall struct {
 	prompt                      string
 }
 
-// stubRunOpencode records calls instead of running opencode.
-func stubRunOpencode(t *testing.T) *[]runCall {
+// stubRunAgent records calls instead of running pi.
+func stubRunAgent(t *testing.T) *[]runCall {
 	t.Helper()
 	calls := &[]runCall{}
 	original := runAgent
@@ -84,8 +84,8 @@ func TestPromptSource(t *testing.T) {
 	assert.Equal(t, "", promptSource(nil).Source)
 }
 
-func TestRunOnePendingPrompt_PlainRunsOpencode(t *testing.T) {
-	calls := stubRunOpencode(t)
+func TestRunOnePendingPrompt_PlainRunsTheAgent(t *testing.T) {
+	calls := stubRunAgent(t)
 	cfg := seedRunnerAgent(t, model.OH_AGENT_STATUS_RUNNING)
 	thread := uuid.New()
 	row := seedClaimedPrompt(t, cfg, thread, `{}`)
@@ -96,7 +96,7 @@ func TestRunOnePendingPrompt_PlainRunsOpencode(t *testing.T) {
 }
 
 func TestRunOnePendingPrompt_NotRunningFailsRow(t *testing.T) {
-	calls := stubRunOpencode(t)
+	calls := stubRunAgent(t)
 	kicks := recordKicks(t)
 	cfg := seedRunnerAgent(t, model.OH_AGENT_STATUS_TERMINATED)
 	thread := uuid.New()
@@ -214,7 +214,7 @@ func TestRecoverStuckRuns(t *testing.T) {
 	recoverableThread := uuid.New()
 	recoverable := insertPromptRow(t, recoverableThread, model.OH_MSG_STATUS_RUNNING, base)
 	require.NoError(t, database.DB.Model(&model.AgentMessageLog{}).
-		Where("id = ?", recoverable).Update("runner_proc_name", "scratch-opencode-deadbeef").Error)
+		Where("id = ?", recoverable).Update("runner_proc_name", "scratch-pi-deadbeef").Error)
 
 	RecoverStuckRuns(database.DB)
 
@@ -254,17 +254,17 @@ func TestRecoverStuckRuns(t *testing.T) {
 	require.NotNil(t, gotRecoverable.CompletedAt)
 }
 
-// TestRecoverOpencodeMessage_MissingConfigErrors checks the synchronous recovery path.
+// TestRecoverAgentMessage_MissingConfigErrors checks the synchronous recovery path.
 // A stuck row with a missing agent configuration must complete as ERRORED with recovery-specific details.
 // Its thread must accept claims again after recovery.
-func TestRecoverOpencodeMessage_MissingConfigErrors(t *testing.T) {
+func TestRecoverAgentMessage_MissingConfigErrors(t *testing.T) {
 	threadID := uuid.New()
 	base := time.Now().Add(-time.Hour)
 
 	stuck := insertPromptRow(t, threadID, model.OH_MSG_STATUS_RUNNING, base)
 	queued := insertPromptRow(t, threadID, model.OH_MSG_STATUS_PENDING, base.Add(time.Minute))
 	require.NoError(t, database.DB.Model(&model.AgentMessageLog{}).
-		Where("id = ?", stuck).Update("runner_proc_name", "scratch-opencode-deadbeef").Error)
+		Where("id = ?", stuck).Update("runner_proc_name", "scratch-pi-deadbeef").Error)
 
 	var parent model.AgentMessageLog
 	require.NoError(t, database.DB.Where("id = ?", stuck).First(&parent).Error)

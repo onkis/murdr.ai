@@ -193,9 +193,8 @@ type AgentSettings struct {
 	MaxIters int    `json:"max_iters"` // Max agent iterations (default 50)
 	WorkDir  string `json:"work_dir"`  // Default working directory
 
-	// Which agent runner runs inside the sandbox when a message is
-	// submitted: "opencode" (also the meaning of "") or "pi". A thread keeps
-	// the runner it started with; see pkg/agentruntime/harness.go.
+	// Deprecated: no longer used. Every agent runs on pi. Stored values
+	// ("opencode", "pi", and older names) are ignored.
 	Runner string `json:"runner,omitempty"`
 
 	// Sandbox identity. Populated by ProvisionSandbox at agent
@@ -203,7 +202,7 @@ type AgentSettings struct {
 	SandboxName string `json:"sandbox_name,omitempty"`
 
 	// Image used when creating the sandbox. Empty falls back to
-	// the default opencode image in pkg/agentruntime.
+	// the default image in pkg/agentruntime.
 	ContainerImage string `json:"container_image,omitempty"`
 
 	// Deprecated: no longer used. The sandbox image is pre-baked; tiga-bot
@@ -221,10 +220,8 @@ type AgentSettings struct {
 
 	Skills []AgentSkill `json:"skills"`
 
-	// Subagents holds the explicit choice of the user for each opencode
-	// subagent, keyed by subagent name. A missing key means the agent uses the
-	// default of the subagent registry in pkg/agentruntime. Recording only the
-	// explicit choices lets a new subagent ship with its own default and
+	// Deprecated: no longer used. It held the user's choice for each opencode
+	// subagent; pi has none. The field stays so that stored settings load
 	// without a migration.
 	Subagents map[string]bool `json:"subagents,omitempty"`
 
@@ -821,7 +818,7 @@ type AgentSkill struct {
 	IsEnabled bool   `json:"is_enabled"`
 }
 
-// ProviderFromModel maps an opencode "provider/model" id to a proxy provider key.
+// ProviderFromModel maps a "provider/model" id to a proxy provider key.
 func (a AgentSettings) ProviderFromModel() string {
 	switch {
 	case strings.HasPrefix(a.Model, "anthropic/"):

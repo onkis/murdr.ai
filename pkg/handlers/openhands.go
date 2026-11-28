@@ -64,7 +64,6 @@ func CreateOpenHandsAgent(c fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).SendString("name is required")
 	}
 
-	req.Settings.Runner = agentruntime.NormalizeRunner(req.Settings.Runner)
 	if req.Settings.APIKey != "" {
 		if err := agentruntime.ValidateProviderKey(c.RequestCtx(), req.Settings); err != nil {
 			return c.Status(fiber.StatusBadRequest).SendString(err.Error())
@@ -547,19 +546,9 @@ func UpdateOpenHandsAgent(c fiber.Ctx) error {
 		// session manager, not the client.
 		prevSandbox := cfg.Settings.SandboxName
 		prevKey := cfg.Settings.APIKey
-		prevSubagents := cfg.Settings.Subagents
 		prevSecrets := cfg.Settings.Secrets
-		prevRunner := cfg.Settings.Runner
 		cfg.Settings = *req.Settings
-		// A client that does not send a runner is not choosing one.
-		if cfg.Settings.Runner == "" {
-			cfg.Settings.Runner = prevRunner
-		}
-		cfg.Settings.Runner = agentruntime.NormalizeRunner(cfg.Settings.Runner)
 		cfg.Settings.SandboxName = prevSandbox
-		// Subagent choices are writable only through the dedicated endpoint, so
-		// a general settings save cannot drop them.
-		cfg.Settings.Subagents = prevSubagents
 		// Secrets are writable only through the secrets endpoints. The client
 		// never receives them, so a settings save would otherwise drop them.
 		cfg.Settings.Secrets = prevSecrets
@@ -1145,39 +1134,6 @@ type setEnabledRequest struct {
 	IsEnabled bool `json:"is_enabled"`
 }
 
-// ListOpenHandsAgentSubagents returns every registered opencode subagent with
-// the saved choice of this agent applied over the registry default.
-func ListOpenHandsAgentSubagents(c fiber.Ctx) error {
-	cfg, err := loadOwnedAgent(c)
-	if err != nil {
-		return err
-	}
-	return c.JSON(agentruntime.MergedSubagents(cfg))
-}
-
-// SetOpenHandsAgentSubagentEnabled turns one subagent on or off for an agent.
-// A subagent is configuration rather than an installed file, so this handler
-// needs no sandbox: prepareSandboxEnv rewrites opencode.json and AGENTS.md
-// before every message, and the choice applies to the next message even while
-// the agent is stopped.
-func SetOpenHandsAgentSubagentEnabled(c fiber.Ctx) error {
-	cfg, err := loadOwnedAgent(c)
-	if err != nil {
-		return err
-	}
-	req := setEnabledRequest{}
-	if err := c.Bind().Body(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).SendString("Failed to parse request body")
-	}
-	if !agentruntime.SetSubagentEnabled(cfg, c.Params("name"), req.IsEnabled) {
-		return c.Status(fiber.StatusNotFound).SendString("Unknown sub-agent")
-	}
-	if err := database.DB.Save(cfg).Error; err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("Failed to save sub-agent state")
-	}
-	return c.JSON(agentruntime.MergedSubagents(cfg))
-}
-
 // SetOpenHandsAgentSkillEnabled toggles a plugin on or off for an agent: it
 // installs or removes the plugin in the running sandbox and records the choice
 // on the agent. The sandbox is reconciled first; the new state is only
@@ -1589,7 +1545,7 @@ func SubmitOpenHandsMessage(c fiber.Ctx) error {
 		Kind:               model.OH_MSG_KIND_USER_PROMPT,
 		Content:            content,
 		Status:             model.OH_MSG_STATUS_RUNNING,
-		RunnerUsed:         "opencode",
+		RunnerUsed:         agentruntime.RunnerPi,
 	}
 	err = database.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", thread.ID.String()).Error; err != nil {
@@ -1653,7 +1609,7 @@ func SubmitOpenHandsMessage(c fiber.Ctx) error {
 // vanishing. One bad file never stops the rest from being processed.
 //
 // Returns one human-readable line per file, meant to be appended to the
-// prompt sent to opencode so the agent knows the file exists and where to
+// prompt sent to the agent so it knows the file exists and where to
 // find it (or that it failed to upload).
 func uploadAttachments(
 	c fiber.Ctx,
@@ -2219,15 +2175,6 @@ func loadOwnedThread(c fiber.Ctx) (*model.AgentConvoThread, *model.AgentConfig, 
 	}
 
 	return thread, cfg, nil
-}
-
-// RunOpencodeUpdate queues an opencode update across every agent sandbox.
-func RunOpencodeUpdate(c fiber.Ctx) error {
-	if _, err := agentruntime.PushOpencodeUpdateJob(); err != nil {
-		return c.Status(500).SendString("failed to push opencode update job: " + err.Error())
-	}
-
-	return c.SendStatus(200)
 }
 
 // RunSoftwareUpdate queues a system and language package upgrade across every agent sandbox.

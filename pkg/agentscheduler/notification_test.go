@@ -124,7 +124,7 @@ func TestGeneratedNotificationCannotTurnNeedsInputIntoSuccess(t *testing.T) {
 
 func seedNotificationAgent(t *testing.T, orgID, userID uuid.UUID) model.AgentConfig {
 	t.Helper()
-	cfg := model.AgentConfig{OrgId: orgID, UserId: userID, Name: "agent", Status: model.OH_AGENT_STATUS_RUNNING, Settings: model.AgentSettings{Runner: "opencode", SandboxName: "sandbox"}}
+	cfg := model.AgentConfig{OrgId: orgID, UserId: userID, Name: "agent", Status: model.OH_AGENT_STATUS_RUNNING, Settings: model.AgentSettings{SandboxName: "sandbox"}}
 	require.NoError(t, database.DB.Create(&cfg).Error)
 	return cfg
 }

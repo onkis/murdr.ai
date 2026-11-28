@@ -52,7 +52,7 @@ func newClientWithSandboxd(t *testing.T, name string) *SandboxClient {
 }
 
 // TestScanStreamLogs_LargeLine prevents a recurrence of the "bufio.Scanner: token too long" error.
-// The stream must keep one opencode JSON line that exceeds the default 64 KiB scanner limit.
+// The stream must keep one JSON line that exceeds the default 64 KiB scanner limit.
 func TestScanStreamLogs_LargeLine(t *testing.T) {
 	for _, size := range []int{64<<10 + 1, 1 << 20} { // The sizes are more than 64 KiB and exactly 1 MiB.
 		big := strings.Repeat("x", size)

@@ -22,7 +22,7 @@ func TestKillRunProcessKillsRegardlessOfMessageStatus(t *testing.T) {
 	// The scheduler calls this after RunAgentMessage has already finalized
 	// the message as errored. StopRun cannot help there — it only looks for a
 	// message still marked running — but the process is still alive.
-	fixture := newStopFixture(t, "scratch-opencode-abc123")
+	fixture := newStopFixture(t, "scratch-pi-abc123")
 	require.NoError(t, database.DB.Model(&model.AgentMessageLog{}).
 		Where("id = ?", fixture.parentID).
 		Update("status", model.OH_MSG_STATUS_ERRORED).Error)
@@ -34,7 +34,7 @@ func TestKillRunProcessKillsRegardlessOfMessageStatus(t *testing.T) {
 }
 
 func TestKillRunProcessTreatsAMissingProcessAsStopped(t *testing.T) {
-	fixture := newStopFixture(t, "scratch-opencode-def456")
+	fixture := newStopFixture(t, "scratch-pi-def456")
 	stubStopKill(t, ErrProcessNotFound)
 
 	// The caller asked whether anything is still running. Nothing is.
@@ -43,7 +43,7 @@ func TestKillRunProcessTreatsAMissingProcessAsStopped(t *testing.T) {
 
 func TestKillRunProcessReportsAnUnknownProcess(t *testing.T) {
 	// No name recorded. Because the name is now written before the process
-	// starts, this means opencode never started — but the caller is told so
+	// starts, this means pi never started — but the caller is told so
 	// explicitly rather than being handed a nil error it would read as
 	// "confirmed stopped".
 	fixture := newStopFixture(t, "")
@@ -57,7 +57,7 @@ func TestKillRunProcessReportsAnUnknownProcess(t *testing.T) {
 func TestKillRunProcessPropagatesAFailedKill(t *testing.T) {
 	// The case the scheduler must not mistake for success: the sandbox is
 	// unreachable, so the process may well still be running.
-	fixture := newStopFixture(t, "scratch-opencode-ghi789")
+	fixture := newStopFixture(t, "scratch-pi-ghi789")
 	boom := errors.New("sandbox unreachable")
 	stubStopKill(t, boom)
 
@@ -78,7 +78,7 @@ func TestKillRunProcessWithoutASandboxHasNothingToKill(t *testing.T) {
 		Kind:               model.OH_MSG_KIND_USER_PROMPT,
 		Content:            "work",
 		Status:             model.OH_MSG_STATUS_ERRORED,
-		RunnerProcName:     "scratch-opencode-jkl012",
+		RunnerProcName:     "scratch-pi-jkl012",
 	}
 	require.NoError(t, database.DB.Create(&parent).Error)
 

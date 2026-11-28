@@ -58,7 +58,7 @@ var bedrockUnsupportedTopLevelFields = []string{
 
 // bedrockUnsupportedToolFields are per-tool fields — keys inside each element
 // of the top-level "tools" array — that Bedrock rejects with "Extra inputs are
-// not permitted" (e.g. tools.0.custom.eager_input_streaming). OpenCode attaches
+// not permitted" (e.g. tools.0.custom.eager_input_streaming). The agent harness attaches
 // eager_input_streaming as an Anthropic beta hint that Bedrock's Anthropic build
 // doesn't accept. Same maintenance rule as bedrockUnsupportedTopLevelFields: add
 // entries when a 400 names a tools.N.<field> path.
@@ -73,7 +73,7 @@ var bedrockUnsupportedToolFields = []string{
 // header"), so the header can't be forwarded verbatim. Every entry here was
 // tested against us.anthropic.claude-fable-5-1 on 2026-09-17; add a value only
 // after testing it the same way. thinking-binding-controls is what lets
-// opencode's thinking.block_binding through for Claude 5.1+ models.
+// the harness's thinking.block_binding through for Claude 5.1+ models.
 // context-1m-2025-08-07 is accepted but changes the billing tier, so it is
 // deliberately left out.
 var bedrockForwardedBetas = map[string]bool{

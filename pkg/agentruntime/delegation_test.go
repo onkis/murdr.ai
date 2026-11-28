@@ -266,7 +266,7 @@ func TestCompleteDelegation_ErroredCancelledAndCap(t *testing.T) {
 }
 
 func TestRunOnePendingPrompt_DelegationMarksRunning(t *testing.T) {
-	calls := stubRunOpencode(t)
+	calls := stubRunAgent(t)
 	f := newDelegationFixture(t)
 	created, err := CreateDelegation(context.Background(), database.DB, f.req("Scout Agent", "x"))
 	require.NoError(t, err)
@@ -282,7 +282,7 @@ func TestRunOnePendingPrompt_DelegationMarksRunning(t *testing.T) {
 }
 
 func TestRunOnePendingPrompt_DelegationSpecialistNotRunnable(t *testing.T) {
-	calls := stubRunOpencode(t)
+	calls := stubRunAgent(t)
 	f := newDelegationFixture(t)
 	created, err := CreateDelegation(context.Background(), database.DB, f.req("Scout Agent", "x"))
 	require.NoError(t, err)

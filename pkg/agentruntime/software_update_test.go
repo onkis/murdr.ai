@@ -27,11 +27,11 @@ func TestSoftwareUpdateCmd(t *testing.T) {
 	}
 }
 
-// TestSoftwareUpdateCmdKeepsTheOpencodePlugin guards the pinned @opencode-ai/plugin.
-// A version that does not agree with the opencode binary broke each new sandbox on 2026-08-07.
-func TestSoftwareUpdateCmdKeepsTheOpencodePlugin(t *testing.T) {
+// TestSoftwareUpdateCmdLeavesAgentDataAlone guards what the upgrade must never
+// touch: the agent's memory, its pi sessions and its workspace.
+func TestSoftwareUpdateCmdLeavesAgentDataAlone(t *testing.T) {
 	cmd := softwareUpdateCmd()
-	for _, bad := range []string{".config/opencode", "@opencode-ai/plugin", opencodeBinPath} {
+	for _, bad := range []string{MemoryRoot, piAgentDir, sandboxWorkDir, "rm -rf /root", "rm -rf /home"} {
 		if strings.Contains(cmd, bad) {
 			t.Errorf("softwareUpdateCmd() touches %q", bad)
 		}

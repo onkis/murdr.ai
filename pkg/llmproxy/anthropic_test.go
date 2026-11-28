@@ -227,7 +227,7 @@ func TestTranslateAnthropicBodyForBedrock_StripsBedrockUnsupportedFields(t *test
 }
 
 func TestTranslateAnthropicBodyForBedrock_StripsUnsupportedToolFields(t *testing.T) {
-	// OpenCode sends eager_input_streaming on a custom tool; Bedrock rejects it
+	// The agent harness sends eager_input_streaming on a custom tool; Bedrock rejects it
 	// with "tools.0.custom.eager_input_streaming: Extra inputs are not permitted".
 	body := []byte(`{"model":"claude-opus-4-7","messages":[{"role":"user","content":"hi"}],"tools":[{"name":"bash","description":"run a command","input_schema":{"type":"object"},"eager_input_streaming":true}]}`)
 	out, _, _, err := translateAnthropicBodyForBedrock(body, nil)

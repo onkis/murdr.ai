@@ -1,10 +1,14 @@
-// This Claude-style memory tool for opencode matches Anthropic's
+// This Claude-style memory tool for pi matches Anthropic's
 // memory_20250818 tool (https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool).
 // The `memory` tool uses a `command` field to select an operation. It uses a virtual
 // /memories directory that maps to MEMORY_ROOT in the sandbox. Its return
 // strings match Anthropic's specification. Thus, this match makes models use the tool
-// in the same way. prepareSandboxEnv (opencoderun.go) deploys it to the sandbox.
-import { tool } from "@opencode-ai/plugin"
+// in the same way. writePiFiles (pirun.go) deploys it to the sandbox.
+// MEMORY_ROOT must equal MemoryRoot in memory.go, which the Memory tab reads.
+// Its name is historical; existing sandboxes keep their memory there.
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import { StringEnum } from "@earendil-works/pi-ai"
+import { Type } from "typebox"
 import fs from "node:fs"
 import path from "node:path"
 
@@ -230,8 +234,12 @@ function rename(args: Record<string, unknown>): string {
   return `Successfully renamed ${toVirtual(oldReal)} to ${toVirtual(newReal)}`
 }
 
-export default tool({
-  description: `Persistent memory across conversations, stored as files under the virtual ${VIRTUAL_ROOT} directory.
+export default function (pi: ExtensionAPI) {
+  const O = (d: string) => Type.Optional(Type.String({ description: d }))
+  pi.registerTool({
+    name: "memory",
+    label: "Memory",
+    description: `Persistent memory across conversations, stored as files under the virtual ${VIRTUAL_ROOT} directory.
 
 ALWAYS VIEW YOUR MEMORY DIRECTORY BEFORE DOING ANYTHING ELSE.
 MEMORY PROTOCOL:
@@ -248,49 +256,37 @@ Commands:
 - rename: move old_path to new_path; the destination must not exist
 
 All paths must be within ${VIRTUAL_ROOT}. Keep the directory organized: keep contents up to date, coherent and tidy; rename or delete files that are no longer relevant; do not create new files unless necessary.`,
-  args: {
-    command: tool.schema
-      .enum(["view", "create", "str_replace", "insert", "delete", "rename"])
-      .describe("The memory operation to perform"),
-    path: tool.schema
-      .string()
-      .optional()
-      .describe(`Path within ${VIRTUAL_ROOT}, e.g. ${VIRTUAL_ROOT}/notes.md (view, create, str_replace, insert, delete)`),
-    file_text: tool.schema.string().optional().describe("Content to write (create)"),
-    old_str: tool.schema.string().optional().describe("Exact text to replace; must appear exactly once (str_replace)"),
-    new_str: tool.schema.string().optional().describe("Replacement text; omit to delete old_str (str_replace)"),
-    insert_line: tool.schema.number().int().optional().describe("Line to insert after; 0 inserts at the start (insert)"),
-    insert_text: tool.schema.string().optional().describe("Text to insert (insert)"),
-    old_path: tool.schema.string().optional().describe("Existing path to move (rename)"),
-    new_path: tool.schema.string().optional().describe("Destination path (rename)"),
-    view_range: tool.schema
-      .array(tool.schema.number().int())
-      .length(2)
-      .optional()
-      .describe("[start_line, end_line] for file views; end_line -1 means end of file (view)"),
-  },
-  async execute(args) {
-    try {
-      fs.mkdirSync(MEMORY_ROOT, { recursive: true })
-      switch (args.command) {
-        case "view":
-          return view(args)
-        case "create":
-          return create(args)
-        case "str_replace":
-          return strReplace(args)
-        case "insert":
-          return insert(args)
-        case "delete":
-          return del(args)
-        case "rename":
-          return rename(args)
-        default:
-          return `Error: unknown command ${String(args.command)}`
+    parameters: Type.Object({
+      command: StringEnum(["view", "create", "str_replace", "insert", "delete", "rename"], { description: "The memory operation to perform" }),
+      path: O(`Path within ${VIRTUAL_ROOT}, e.g. ${VIRTUAL_ROOT}/notes.md (view, create, str_replace, insert, delete)`),
+      file_text: O("Content to write (create)"),
+      old_str: O("Exact text to replace; must appear exactly once (str_replace)"),
+      new_str: O("Replacement text; omit to delete old_str (str_replace)"),
+      insert_line: Type.Optional(Type.Integer({ description: "Line to insert after; 0 inserts at the start (insert)" })),
+      insert_text: O("Text to insert (insert)"),
+      old_path: O("Existing path to move (rename)"),
+      new_path: O("Destination path (rename)"),
+      view_range: Type.Optional(Type.Array(Type.Integer(), { minItems: 2, maxItems: 2, description: "[start_line, end_line] for file views; end_line -1 means end of file (view)" })),
+    }),
+    async execute(_id, args: any) {
+      const run = (): string => {
+        try {
+          fs.mkdirSync(MEMORY_ROOT, { recursive: true })
+          switch (args.command) {
+            case "view": return view(args)
+            case "create": return create(args)
+            case "str_replace": return strReplace(args)
+            case "insert": return insert(args)
+            case "delete": return del(args)
+            case "rename": return rename(args)
+            default: return `Error: unknown command ${String(args.command)}`
+          }
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e)
+          return msg.startsWith("Error:") ? msg : `Error: ${msg}`
+        }
       }
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      return msg.startsWith("Error:") ? msg : `Error: ${msg}`
-    }
-  },
-})
+      return { content: [{ type: "text", text: run() }], details: {} }
+    },
+  })
+}

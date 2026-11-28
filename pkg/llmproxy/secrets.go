@@ -8,7 +8,7 @@ import (
 
 // Secret scrubbing: the sandbox holds real credentials (the agent's Tiga API
 // key and its proxy bearer token). When those values show up in a prompt —
-// tool output from `env`, a cat of opencode.json, an echoed header — the proxy
+// tool output from `env`, a cat of models.json, an echoed header — the proxy
 // swaps them for a placeholder before the provider sees them, and swaps the
 // placeholder back in the provider's reply so the agent's tool calls still
 // carry working credentials.

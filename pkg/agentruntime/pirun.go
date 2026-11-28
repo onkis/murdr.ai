@@ -2,7 +2,6 @@ package agentruntime
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -13,8 +12,8 @@ import (
 )
 
 // This file runs an agent with pi (https://pi.dev, npm package
-// @earendil-works/pi-coding-agent) instead of opencode. The image installs a
-// pinned version; see infra/agent-base.Dockerfile.
+// @earendil-works/pi-coding-agent). The image installs a pinned version; see
+// infra/agent-base.Dockerfile.
 //
 // A run is one `pi --mode json` process. It writes one JSON object per line
 // (docs/json.md in the pi package), including the text of the answer as it is
@@ -48,51 +47,37 @@ const (
 	sandboxSkillsDir = "/root/.claude/skills"
 )
 
-// The pi versions of the custom tools. Each is the opencode tool of the same
-// name with pi's registration around the same body; keep the two in step
-// until opencode is retired.
-var (
-	//go:embed assets/pi/memory.ts
-	piMemoryToolSource string
-	//go:embed assets/pi/tiga_websearch.ts
-	piWebSearchToolSource string
-	//go:embed assets/pi/tiga_board_post.ts
-	piBoardPostToolSource string
-	//go:embed assets/pi/tiga_board_read.ts
-	piBoardReadToolSource string
-	//go:embed assets/pi/tiga_delegate_task.ts
-	piDelegateToolSource string
-)
+// piInstallCmd installs the pinned pi. --ignore-scripts: the package needs no
+// install script, and none should run as root in the sandbox.
+const piInstallCmd = "npm install -g --ignore-scripts --no-audit --no-fund " + piPackage + "@" + PiVersion
+
+// piMissingMessage is what a run reports when pi is absent and cannot be installed.
+const piMissingMessage = "pi is not installed in this sandbox and installing it failed. Check that the sandbox can reach the npm registry, or rebuild the sandbox from the current image."
 
 // piRunCmd is the pi command for one headless run.
+//
+// The first clause covers a sandbox created from an image without pi: every
+// sandbox from before pi was the runner. It installs the pinned version once,
+// which takes some seconds, and the run goes on. Its output is discarded
+// because stdout carries pi's JSON lines. If the install fails, the message it
+// prints ends up in the run's error row.
 //
 // The prompt arrives on stdin, not as an argument: pi reads an argument that
 // starts with "@" as a file to attach, even after "--", so a prompt such as
 // "@dana can you check this" would fail with "File not found".
 //
-// --session-id opens the session with that ID or creates it, so a thread needs
-// no lookup of an ID that pi chose: the run passes the thread's own ID.
+// --session-id opens the session with that ID or creates it. The run passes
+// the thread's own ID, so nothing about the session is stored on the server.
 //
 // pi has no permission prompts, so a headless run needs no approval flag.
-//
-// The first clause covers a sandbox created from an image without pi: the
-// message it prints ends up in the run's error row instead of a bare "exit 127".
-const piRunCmd = `command -v pi >/dev/null 2>&1 || { echo "` + piMissingMessage + `" >&2; exit 127; }; ` +
+const piRunCmd = `command -v pi >/dev/null 2>&1 || ` + piInstallCmd + ` >/dev/null 2>&1 || ` +
+	`{ echo "` + piMissingMessage + `" >&2; exit 127; }; ` +
 	`printf '%s' "$AGENT_PROMPT" | pi --mode json` +
 	` --model "$PI_MODEL" --session-id "$PI_SESSION_ID"` +
 	` --skill ` + sandboxSkillsDir
 
-// piMissingMessage tells an admin how to get pi into an older sandbox.
-const piMissingMessage = "pi is not installed in this sandbox. An admin can install it with Settings > Update sandbox software, or rebuild the sandbox from the current image."
-
-// piHarness runs pi.
-type piHarness struct{}
-
-func (piHarness) name() string { return RunnerPi }
-
-func (piHarness) command(string) string { return piRunCmd }
-
-func (piHarness) env(modelName, threadID, _ string) map[string]string {
+// piEnv returns pi's own process variables.
+func piEnv(modelName, threadID string) map[string]string {
 	return map[string]string{
 		"PI_MODEL":      modelName,
 		"PI_SESSION_ID": threadID,
@@ -114,8 +99,8 @@ func piProxyBaseURL(root, provider string) string {
 	return base + "/v1"
 }
 
-// piBYOKBaseURL adapts a BYOK base URL, which users enter in opencode's form
-// (the full versioned prefix), to what pi expects for the provider.
+// piBYOKBaseURL adapts a BYOK base URL, which users enter as the full versioned
+// prefix (".../v1"), to what pi expects for the provider.
 func piBYOKBaseURL(baseURL, provider string) string {
 	if provider == "anthropic" {
 		return strings.TrimSuffix(strings.TrimRight(baseURL, "/"), "/v1")
@@ -147,30 +132,21 @@ func buildPiModels(in sandboxInputs) map[string]any {
 	return map[string]any{"providers": map[string]any{in.Provider: provider}}
 }
 
-// piAgentsMD adapts the shared instructions to pi's tools: pi has no webfetch
-// tool, so a page is read with curl.
-func piAgentsMD(md string) string {
-	return strings.NewReplacer(
-		"Use\n\"webfetch\" to read a page from a result URL.",
-		"To read a\npage from a result URL, fetch it with curl in the bash tool.",
-	).Replace(md)
-}
-
-// writeFiles writes models.json, AGENTS.md and the custom tools.
-func (piHarness) writeFiles(ctx context.Context, bx *SandboxClient, sandbox string, in sandboxInputs) error {
+// writePiFiles writes models.json, AGENTS.md and the custom tools.
+func writePiFiles(ctx context.Context, bx *SandboxClient, sandbox string, in sandboxInputs) error {
 	body, err := json.Marshal(buildPiModels(in))
 	if err != nil {
 		return fmt.Errorf("marshal pi models: %w", err)
 	}
 	return syncSandboxFiles(ctx, bx, sandbox, []sandboxFile{
 		{path: piModelsPath, body: string(body), required: true},
-		{path: piAgentsPath, body: piAgentsMD(in.AgentsMD)},
-		{path: piMemoryToolPath, body: piMemoryToolSource},
+		{path: piAgentsPath, body: in.AgentsMD},
+		{path: piMemoryToolPath, body: memoryToolSource},
 		// pi has no permission list: a tool exists exactly when its file does.
-		toolFile(piWebSearchToolPath, piWebSearchToolSource, in.Tools.WebSearch),
-		toolFile(piBoardPostToolPath, piBoardPostToolSource, in.Tools.Board),
-		toolFile(piBoardReadToolPath, piBoardReadToolSource, in.Tools.Board),
-		toolFile(piDelegateToolPath, piDelegateToolSource, in.Tools.Delegate),
+		toolFile(piWebSearchToolPath, webSearchToolSource, in.Tools.WebSearch),
+		toolFile(piBoardPostToolPath, boardPostToolSource, in.Tools.Board),
+		toolFile(piBoardReadToolPath, boardReadToolSource, in.Tools.Board),
+		toolFile(piDelegateToolPath, delegateToolSource, in.Tools.Delegate),
 	})
 }
 
@@ -201,9 +177,8 @@ func piToolTitle(tool string, args gjson.Result) string {
 	return title
 }
 
-// parseLine maps one line of `pi --mode json` output.
+// parsePiLine maps one line of `pi --mode json` output.
 //
-//	session                       the session ID, stored on the thread
 //	turn_start                    step_start (the UI shows a "thinking" marker)
 //	message_update / text_delta   a live text delta, never stored
 //	message_end, assistant        assistant_text with the whole text of the message
@@ -214,7 +189,7 @@ func piToolTitle(tool string, args gjson.Result) string {
 // Every other event is dropped: pi repeats each message several times (start,
 // end, turn_end, agent_end), and stores them itself in the session file.
 // A line that is not JSON is a diagnostic from stderr.
-func (piHarness) parseLine(line string, _ bool) lineEvents {
+func parsePiLine(line string) lineEvents {
 	raw := strings.TrimSpace(line)
 	if raw == "" {
 		return lineEvents{}
@@ -224,11 +199,6 @@ func (piHarness) parseLine(line string, _ bool) lineEvents {
 	}
 	ev := gjson.Parse(raw)
 	switch ev.Get("type").String() {
-	case "session":
-		if id := ev.Get("id").String(); id != "" {
-			return lineEvents{sessionID: piSessionPrefix + id}
-		}
-
 	case "turn_start":
 		return lineEvents{rows: []parsedRow{{kind: model.OH_MSG_KIND_STEP_START}}}
 
@@ -292,7 +262,7 @@ func (piHarness) parseLine(line string, _ bool) lineEvents {
 }
 
 // piResultPayload keeps what a result row needs: why the turn stopped and
-// what it used, in the shape the opencode result row has.
+// what it used.
 func piResultPayload(msg gjson.Result) []byte {
 	result := map[string]any{}
 	if reason := msg.Get("stopReason").String(); reason != "" {
@@ -315,7 +285,7 @@ func piResultPayload(msg gjson.Result) []byte {
 }
 
 // piErrorRow turns the error text of a failed model call into an error row in
-// the format parseOpencodeError writes.
+// the format the UI and delegation expect: "Agent error: <message>".
 func piErrorRow(msg string) parsedRow {
 	msg = strings.TrimSpace(msg)
 	if msg == "" {

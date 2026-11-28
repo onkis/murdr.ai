@@ -20,24 +20,24 @@ func TestWithProcessTimeoutOverridesDefault(t *testing.T) {
 		"the last option wins")
 }
 
-func TestOpencodeProcessRequestDefaultRun(t *testing.T) {
-	r := opencodeProcessRequest("scratch-opencode-abc", "opencode run", map[string]string{"K": "v"}, "", 30*time.Minute)
+func TestRunProcessRequestDefaultRun(t *testing.T) {
+	r := runProcessRequest("scratch-pi-abc", "pi --mode json", map[string]string{"K": "v"}, "", 30*time.Minute)
 
 	require.Equal(t, int64(1800), r.TimeoutSeconds)
-	require.Equal(t, "scratch-opencode-abc", r.Name)
-	require.Equal(t, "opencode run", r.Command)
+	require.Equal(t, "scratch-pi-abc", r.Name)
+	require.Equal(t, "pi --mode json", r.Command)
 	require.Equal(t, map[string]string{"K": "v"}, r.Env)
 	require.Equal(t, sandboxWorkDir, r.Workdir, "an empty WorkDir falls back to the sandbox workspace")
 }
 
-func TestOpencodeProcessRequestKeepsConfiguredWorkDir(t *testing.T) {
-	r := opencodeProcessRequest("p", "c", nil, "/custom", time.Minute)
+func TestRunProcessRequestKeepsConfiguredWorkDir(t *testing.T) {
+	r := runProcessRequest("p", "c", nil, "/custom", time.Minute)
 	require.Equal(t, "/custom", r.Workdir)
 }
 
 // A scheduled run passes 0 for "no limit", and sandboxd reads 0 that way.
-func TestOpencodeProcessRequestNoLimit(t *testing.T) {
+func TestRunProcessRequestNoLimit(t *testing.T) {
 	for _, d := range []time.Duration{0, -time.Minute} {
-		require.Zero(t, opencodeProcessRequest("p", "c", nil, "", d).TimeoutSeconds, "timeout for %v", d)
+		require.Zero(t, runProcessRequest("p", "c", nil, "", d).TimeoutSeconds, "timeout for %v", d)
 	}
 }

@@ -10,8 +10,7 @@ import (
 )
 
 // The board tools are written only for active working-group members (see
-// prepareSandboxEnv); each file holds one default export so opencode names
-// the tool after the file.
+// prepareSandboxEnv); each file is a pi extension that registers one tool.
 //
 //go:embed assets/tiga_board_post.ts
 var boardPostToolSource string
@@ -106,11 +105,11 @@ func boardSection(board *model.BoardDigestData) string {
 
 const specialistDescriptionMax = 400
 
-// leadInstructions say "group specialist" throughout: the primary
-// instructions already call the in-sandbox subagents "specialists".
+// leadInstructions say "group specialist" throughout, so a specialist is never
+// confused with the lead's own tools and skills.
 const leadInstructions = `### How to lead this group
-- When a group specialist's role covers the work, delegate it to that group specialist with tiga_delegate_task, even if one of your own subagents (Task tool) could do it. This overrides the subagent routing in your primary instructions; use your own subagents only for work no group specialist covers.
-- A group specialist that takes work owns that workflow: pass the user's request and the context you have, and act on its result. The input-gathering and review steps in the subagent sections don't apply to it.
+- When a group specialist's role covers the work, delegate it to that group specialist with tiga_delegate_task, even if you could do it yourself. Do work yourself only when no group specialist covers it.
+- A group specialist that takes work owns that workflow: pass the user's request and the context you have, and act on its result.
 - For multi-step work, plan first: split the job into self-contained tasks, one per group specialist, and delegate independent tasks in parallel. A group specialist can't see this conversation, so put every name, number, file path and what "done" looks like into the task.
 - After delegating, tell the user what is in flight and that results arrive as messages, then end your turn. Don't wait or poll.
 - Do quick lookups and short answers yourself.
@@ -142,7 +141,7 @@ func leadGuidance(members []model.WorkingGroupMemberView) string {
 		b.WriteString(line + "\n")
 	}
 	if n == 0 {
-		// Neutral on purpose: the agent's own subagents and skills still apply.
+		// Neutral on purpose: the agent's own tools and skills still apply.
 		b.WriteString("No group specialists are available right now; handle work as described in the rest of these instructions.\n")
 		return b.String()
 	}

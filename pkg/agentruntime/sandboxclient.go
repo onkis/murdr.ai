@@ -216,7 +216,7 @@ func processStatus(p api.Process) ProcessStatus {
 }
 
 // streamLineCap is the longest log line streamProcessLogs passes on in one piece.
-// An opencode --format json tool_use event can be several MiB.
+// One JSON line of pi output can be several MiB, e.g. a tool result that holds a screenshot.
 // A longer line ends the stream with an error; the caller then reads the
 // output again with readProcessOutput, which has no limit.
 const streamLineCap = 8 << 20

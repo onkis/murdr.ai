@@ -17,7 +17,7 @@ var agentsMDMain string
 //go:embed assets/agentsmd/websearch.md
 var agentsMDWebSearch string
 
-// buildAgentsDotMD builds the root OpenCode instructions for an agent.
+// buildAgentsDotMD builds the global instructions (AGENTS.md) for an agent.
 //
 // coreInstructions are appended after every other section — see
 // model.AgentConfig.GetAdditionalCoreInstructions, which the caller uses to
@@ -31,21 +31,18 @@ var agentsMDWebSearch string
 //
 // board, when non-nil, adds the Working group section after memory (see
 // boardSection); nil for non-members. The Secrets section (secretsSection)
-// follows it when the agent has secrets. The Routing section covers the
-// subagents that this agent runs, and it is empty when the agent runs none.
+// follows it when the agent has secrets.
 func buildAgentsDotMD(cfg model.AgentConfig, coreInstructions []string, board *model.BoardDigestData) string {
 	webSearch := ""
 	if webSearchEnabled() {
 		webSearch = agentsMDWebSearch
 	}
-	leading := board != nil && board.MemberRole == model.WorkingGroupRoleLead
 	sections := []string{
 		fmt.Sprintf(agentsMDMain, sandboxTigaBase()),
 		webSearch,
 		agentsMDMemory,
 		boardSection(board),
 		secretsSection(&cfg),
-		subagentRoutingFor(&cfg, leading),
 	}
 	return joinAgentsMDSections(append(sections, coreInstructions...)...)
 }

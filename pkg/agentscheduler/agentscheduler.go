@@ -57,7 +57,7 @@ const (
 	reconcileBatchSize = 100
 	// maxScheduledRunDuration is a leak-stopper, not a product limit. A
 	// scheduled run passes no process timeout, so without this a wedged
-	// opencode process keeps its run in an active status forever and
+	// pi process keeps its run in an active status forever and
 	// EnqueueDueRuns stops enqueueing every task on that agent. Raise it freely;
 	// nothing else depends on the value.
 	maxScheduledRunDuration = 12 * time.Hour
@@ -522,7 +522,7 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 	prompt := strings.TrimSpace(task.Prompt) + scheduledTaskExecutionContract
 
 	// Stream the run in its own goroutine and let the job finish here.
-	// RunAgentMessage blocks on the sandbox log stream until opencode exits,
+	// RunAgentMessage blocks on the sandbox log stream until pi exits,
 	// and a scheduled run passes no process timeout, so waiting on it would hold
 	// a queue worker for as long as the task takes. createThreadAndPrompt has
 	// already committed everything needed to finish this run without the job:
@@ -543,7 +543,7 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 		if err == nil {
 			return
 		}
-		// RunAgentMessage can fail before opencode even starts, and its
+		// RunAgentMessage can fail before pi even starts, and its
 		// deferred finalizeParent records only a status on the message, not a
 		// reason. Record the reason on the run here, or the reconciler has
 		// nothing to read it from and falls back to the generic "agent run
@@ -565,7 +565,7 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 
 		// Kill the sandbox process before failing the run.
 		//
-		// RunAgentMessage can return an error with opencode still running:
+		// RunAgentMessage can return an error with pi still running:
 		// it starts the process, then attaches to its log stream, and a failure
 		// to attach returns without stopping anything. Scheduled runs pass
 		// WithProcessTimeout(0), so sandboxd will not kill it either, and the
@@ -679,7 +679,7 @@ func createThreadAndPrompt(ctx context.Context, db *gorm.DB, task model.AgentSch
 			Kind:               model.OH_MSG_KIND_USER_PROMPT,
 			Content:            task.Prompt,
 			Status:             model.OH_MSG_STATUS_RUNNING,
-			RunnerUsed:         "opencode",
+			RunnerUsed:         agentruntime.RunnerPi,
 			SourceMetadata:     datatypes.JSON(metadata),
 		}
 		if err := tx.Create(&msg).Error; err != nil {
@@ -875,9 +875,9 @@ func ReconcileRunningRuns(ctx context.Context, db *gorm.DB) error {
 //
 // It kills the sandbox process before it frees the agent, and leaves the run
 // active when it cannot confirm the kill. Freeing the agent first would let
-// EnqueueDueRuns start a new run beside an opencode process that is still
+// EnqueueDueRuns start a new run beside an pi process that is still
 // executing: two agents would then share one sandbox, duplicating whatever
-// outbound work the task does and rewriting each other's opencode config (see
+// outbound work the task does and rewriting each other's pi config (see
 // prepareSandboxEnv). A run left active is retried on the next sweep and is
 // visible in the run list; a duplicated send is neither.
 //
@@ -977,7 +977,7 @@ func stopOverdueRun(ctx context.Context, db *gorm.DB, run *model.AgentScheduledT
 // Every caller is about to finalize the run, and finalizing is what frees the
 // agent: EnqueueDueRuns and createThreadAndPrompt both gate on an active run
 // row, so the moment the row is terminal the next scheduled task launches into
-// the same sandbox. Starting one beside an opencode process that is still
+// the same sandbox. Starting one beside an pi process that is still
 // executing duplicates whatever outbound work the task does and rewrites the
 // config the live process is reading (see prepareSandboxEnv). A scheduled run
 // passes WithProcessTimeout(0), so sandboxd will not end that process either --
@@ -987,7 +987,7 @@ func stopOverdueRun(ctx context.Context, db *gorm.DB, run *model.AgentScheduledT
 // through StopRun, which selects the newest message still marked RUNNING. A run
 // reaching here has usually had its message finalized already --
 // RunAgentMessage's deferred finalizeParent marks it ERRORED on every error
-// path, including the ones that return with opencode still running -- so StopRun
+// path, including the ones that return with pi still running -- so StopRun
 // would report ErrNoActiveRun and kill nothing.
 func confirmRunProcessStopped(ctx context.Context, db *gorm.DB, run *model.AgentScheduledTaskRun) bool {
 	if run.MessageId == nil {
@@ -1009,7 +1009,7 @@ func confirmRunProcessStopped(ctx context.Context, db *gorm.DB, run *model.Agent
 		return false
 	case errors.Is(err, agentruntime.ErrRunProcessUnknown):
 		// The process name is stored before the process starts, so an empty
-		// name means opencode never started. Nothing to leak.
+		// name means pi never started. Nothing to leak.
 		return true
 	case errors.Is(err, agentruntime.ErrSandboxNotFound),
 		errors.Is(err, agentruntime.ErrSessionNotRunning):
@@ -1112,7 +1112,7 @@ func reconcileRunFromMessage(ctx context.Context, db *gorm.DB, run *model.AgentS
 		}
 		return true, finishRun(ctx, db, run, model.AgentScheduledTaskRunStatusFailed, detail)
 	case model.OH_MSG_STATUS_ERRORED:
-		// An ERRORED message is not evidence that opencode stopped:
+		// An ERRORED message is not evidence that pi stopped:
 		// RunAgentMessage's deferred finalizeParent writes that status on
 		// every error path, and a failure to attach to the log stream happens
 		// after the process has started and returns without stopping it.

@@ -22,7 +22,7 @@ var errNoAgentImage = errors.New(agentImageEnvVar + " is not set; build the agen
 
 // DefaultSandboxImage supplies the image when AgentConfig.Settings.ContainerImage is empty.
 // It is read from AGENT_IMAGE on each call; an empty result means no image is configured.
-// The image contains opencode and skills, so it does not require a runtime bootstrap.
+// The image contains pi and skills, so it does not require a runtime bootstrap.
 func DefaultSandboxImage() string {
 	return strings.TrimSpace(os.Getenv(agentImageEnvVar))
 }

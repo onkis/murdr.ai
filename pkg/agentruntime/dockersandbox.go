@@ -813,27 +813,3 @@ func sandboxServerBase() (base string, direct bool) {
 	}
 	return "http://" + sandboxServerAlias + ":" + bx.cfg.ServerPort, true
 }
-
-// opencodeArch maps an engine architecture, as `docker info` reports it, to the
-// name the opencode build uses for it.
-func opencodeArch(engineArch string) string {
-	switch strings.ToLower(engineArch) {
-	case "aarch64", "arm64":
-		return "arm64"
-	}
-	return "x64"
-}
-
-// sandboxOpencodeArch returns the opencode build name for the architecture
-// sandboxes run on. Sandboxes run natively on the engine, so it is the engine's.
-func sandboxOpencodeArch(ctx context.Context) string {
-	bx, err := sandboxClient()
-	if err != nil {
-		return opencodeArch("")
-	}
-	info, err := bx.eng.Info(ctx)
-	if err != nil {
-		return opencodeArch("")
-	}
-	return opencodeArch(info.Architecture)
-}

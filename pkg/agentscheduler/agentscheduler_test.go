@@ -42,7 +42,6 @@ func seedSchedulerAgent(t *testing.T, orgID, userID uuid.UUID, status int, sandb
 		Name:   "scheduler-agent",
 		Status: status,
 		Settings: model.AgentSettings{
-			Runner:      "opencode",
 			Model:       "openai/gpt-5.5",
 			SandboxName: sandboxName,
 		},
@@ -885,7 +884,7 @@ func TestScheduledAndManualEnqueueSerializeOnAgent(t *testing.T) {
 
 // An overdue run whose process cannot be confirmed stopped must keep its agent,
 // or EnqueueDueRuns would start a second run in the same sandbox beside an
-// opencode process that is still executing. Soft-deleting the AgentConfig makes
+// pi process that is still executing. Soft-deleting the AgentConfig makes
 // StopRun fail deterministically without needing a sandbox.
 func TestFailOverdueRunsKeepsTheAgentUntilTheKillIsConfirmed(t *testing.T) {
 	ctx := context.Background()
@@ -898,7 +897,7 @@ func TestFailOverdueRunsKeepsTheAgentUntilTheKillIsConfirmed(t *testing.T) {
 	msg := seedSchedulerThreadAndMessage(t, cfg, &run, model.OH_MSG_STATUS_RUNNING)
 	// A proc name is what makes StopRun try to kill rather than report
 	// ErrNoActiveRun, which would count as confirmed.
-	require.NoError(t, database.DB.Model(&msg).UpdateColumn("runner_proc_name", "scratch-opencode-deadbeef").Error)
+	require.NoError(t, database.DB.Model(&msg).UpdateColumn("runner_proc_name", "scratch-pi-deadbeef").Error)
 	require.NoError(t, database.DB.Model(&run).UpdateColumn("started_at", base).Error)
 	require.NoError(t, database.DB.Delete(&cfg).Error)
 
@@ -1017,7 +1016,7 @@ func TestRunTaskRunDefersWhenTheScheduledRunLimitIsReached(t *testing.T) {
 }
 
 // A failure to attach to the log stream returns from RunAgentMessage with
-// opencode already started and still running, and its deferred finalizeParent
+// pi already started and still running, and its deferred finalizeParent
 // has marked the parent message ERRORED on the way out. Reconciling that
 // message is what frees the agent, so it must wait for a confirmed kill: the
 // next occurrence would otherwise launch into the same sandbox beside a process
@@ -1039,7 +1038,7 @@ func TestReconcileRunningRunsHoldsTheAgentWhenTheKillFails(t *testing.T) {
 	msg := seedSchedulerThreadAndMessage(t, cfg, &run, model.OH_MSG_STATUS_ERRORED)
 	require.NoError(t, database.DB.Model(&run).UpdateColumn("started_at", now).Error)
 
-	// A stored proc name means opencode started, so the kill has to be
+	// A stored proc name means pi started, so the kill has to be
 	// confirmed rather than assumed. Pointing the message at a deleted agent
 	// row makes KillRunProcess fail at its config lookup, which stands in for
 	// an unreachable sandbox without needing a sandbox client. The run keeps the
@@ -1048,7 +1047,7 @@ func TestReconcileRunningRunsHoldsTheAgentWhenTheKillFails(t *testing.T) {
 	unreachable := seedSchedulerAgent(t, org.ID, user.ID, model.OH_AGENT_STATUS_RUNNING, "sandbox-unreachable")
 	require.NoError(t, database.DB.Delete(&unreachable).Error)
 	require.NoError(t, database.DB.Model(&msg).UpdateColumns(map[string]any{
-		"runner_proc_name": "scratch-opencode-deadbeef",
+		"runner_proc_name": "scratch-pi-deadbeef",
 		"agent_config_id":  unreachable.ID,
 	}).Error)
 
@@ -1101,7 +1100,7 @@ func TestFailOverdueRunsConfirmsTheProcessWhenTheMessageIsAlreadyErrored(t *test
 	unreachable := seedSchedulerAgent(t, org.ID, user.ID, model.OH_AGENT_STATUS_RUNNING, "sandbox-errored-unreachable")
 	require.NoError(t, database.DB.Delete(&unreachable).Error)
 	require.NoError(t, database.DB.Model(&msg).UpdateColumns(map[string]any{
-		"runner_proc_name": "scratch-opencode-c0ffee",
+		"runner_proc_name": "scratch-pi-c0ffee",
 		"agent_config_id":  unreachable.ID,
 	}).Error)
 
@@ -1146,7 +1145,7 @@ func TestReconcileRunningRunsHoldsTheAgentWhenACancelledRunCannotBeKilled(t *tes
 	unreachable := seedSchedulerAgent(t, org.ID, user.ID, model.OH_AGENT_STATUS_RUNNING, "sandbox-stopped-unreachable")
 	require.NoError(t, database.DB.Delete(&unreachable).Error)
 	require.NoError(t, database.DB.Model(&msg).UpdateColumns(map[string]any{
-		"runner_proc_name": "scratch-opencode-racing",
+		"runner_proc_name": "scratch-pi-racing",
 		"agent_config_id":  unreachable.ID,
 	}).Error)
 
@@ -1174,7 +1173,7 @@ func TestReconcileRunningRunsWaitsForPendingLaunch(t *testing.T) {
 	run := seedSchedulerRun(t, task, model.AgentScheduledTaskRunStatusRunning)
 	msg := seedSchedulerThreadAndMessage(t, cfg, &run, model.OH_MSG_STATUS_CANCELLED)
 	require.NoError(t, database.DB.Model(&msg).
-		UpdateColumn("runner_proc_name", "scratch-opencode-pending").Error)
+		UpdateColumn("runner_proc_name", "scratch-pi-pending").Error)
 
 	lockKey := int64(binary.BigEndian.Uint64(msg.ID[:8]))
 	launchTx := database.DB.WithContext(ctx).Begin()

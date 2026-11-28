@@ -250,12 +250,7 @@ func TestSandboxIntegration_RuntimeNetworkAndRestart(t *testing.T) {
 		t.Fatalf("outbound HTTPS by name from the sandbox failed: exit=%d output=%q", code, out)
 	}
 
-	// opencode is the image's reason to exist; confirm the binary runs here.
-	if code, out := runInSandbox(t, ctx, client, a, "/root/.opencode/bin/opencode --version"); code != 0 {
-		t.Fatalf("opencode --version failed in the sandbox: exit=%d output=%q", code, out)
-	}
-
-	// pi is the second harness; the image must carry the version this server
+	// pi runs every agent; the image must carry the version this server
 	// expects, on PATH, because the run command calls it by name.
 	if code, out := runInSandbox(t, ctx, client, a, "pi --version"); code != 0 || !strings.Contains(out, PiVersion) {
 		t.Fatalf("pi --version in the sandbox: exit=%d output=%q, want version %s", code, out, PiVersion)

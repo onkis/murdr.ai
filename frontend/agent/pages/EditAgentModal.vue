@@ -100,7 +100,6 @@ export default {
 				name: this.agent.name,
 				model: s.model,
 				modelProvider,
-				runner: s.runner,
 				apiKey: "",
 				baseUrl: s.base_url || ""
 			},

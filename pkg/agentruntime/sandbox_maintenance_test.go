@@ -23,7 +23,8 @@ func TestSandboxMaintenanceTask(t *testing.T) {
 		data []byte
 		want string
 	}{
-		{"opencode update", []byte(`{"task":"opencode-update"}`), opencodeUpdateTask},
+		// A task that no longer exists is accepted here so that the worker can drop it.
+		{"retired opencode update", []byte(`{"task":"opencode-update"}`), "opencode-update"},
 		{"software update", []byte(`{"task":"software-update"}`), softwareUpdateTask},
 	}
 	for _, tc := range cases {
@@ -42,7 +43,7 @@ func TestSandboxMaintenanceTask(t *testing.T) {
 // stubMaintenanceOps replaces the fleet operations of the maintenance worker and
 // records the calls. After the test, the worker goroutine keeps polling, so the
 // cleanup installs failing operations rather than the real ones: a stray job
-// can never reach S3 or a real sandbox from the test binary.
+// can never reach a real sandbox from the test binary.
 func stubMaintenanceOps(t *testing.T) func() []string {
 	t.Helper()
 	var mu sync.Mutex
@@ -56,13 +57,12 @@ func stubMaintenanceOps(t *testing.T) func() []string {
 		}
 	}
 	sandboxMaintenanceOps = map[string]func(context.Context) error{
-		opencodeUpdateTask: record(opencodeUpdateTask),
 		softwareUpdateTask: record(softwareUpdateTask),
 	}
 	t.Cleanup(func() {
 		stale := func(context.Context) error { return errors.New("maintenance op called after its test") }
 		sandboxMaintenanceOps = map[string]func(context.Context) error{
-			opencodeUpdateTask: stale, softwareUpdateTask: stale,
+			softwareUpdateTask: stale,
 		}
 	})
 	return func() []string {
@@ -78,14 +78,14 @@ func clearMaintenanceJobs(t *testing.T) {
 	t.Cleanup(func() { database.DB.Exec("DELETE FROM jobs WHERE channel = ?", queue.SANDBOX_MAINTENANCE) })
 }
 
-// TestSandboxMaintenanceWorker_ConsumesOpencodeUpdateJob proves that the job that
-// POST /api/admin/update-opencode queues is picked up by the worker that
-// cmd/service registers, and that it runs the opencode update and nothing else.
-func TestSandboxMaintenanceWorker_ConsumesOpencodeUpdateJob(t *testing.T) {
+// TestSandboxMaintenanceWorker_ConsumesSoftwareUpdateJob proves that the job that
+// POST /api/admin/update-sandbox-software queues is picked up by the worker that
+// cmd/service registers, and that it runs the package upgrade.
+func TestSandboxMaintenanceWorker_ConsumesSoftwareUpdateJob(t *testing.T) {
 	clearMaintenanceJobs(t)
 	calls := stubMaintenanceOps(t)
 
-	job, err := PushOpencodeUpdateJob()
+	job, err := PushSoftwareUpdateJob()
 	require.NoError(t, err)
 	assert.Equal(t, queue.SANDBOX_MAINTENANCE, job.Channel)
 
@@ -97,8 +97,16 @@ func TestSandboxMaintenanceWorker_ConsumesOpencodeUpdateJob(t *testing.T) {
 			return false
 		}
 		return got.Status == queue.SUCCESS
-	}, 10*time.Second, 50*time.Millisecond, "the opencode update job was not consumed")
-	assert.Equal(t, []string{opencodeUpdateTask}, calls())
+	}, 10*time.Second, 50*time.Millisecond, "the software update job was not consumed")
+	assert.Equal(t, []string{softwareUpdateTask}, calls())
+}
+
+// An opencode-update job queued before an upgrade must leave the queue quietly:
+// failing it would make the queue retry something no version can do.
+func TestProcessSandboxMaintenanceJob_DropsRetiredTask(t *testing.T) {
+	calls := stubMaintenanceOps(t)
+	require.NoError(t, processSandboxMaintenanceJob(&model.Job{Data: []byte(`{"task":"opencode-update"}`)}))
+	assert.Empty(t, calls(), "a retired task runs nothing")
 }
 
 // TestPushSoftwareUpdateJob checks the payload of the software update job.

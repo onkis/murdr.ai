@@ -69,8 +69,8 @@ describe("SettingsPage", () => {
 		await wrapper.vm.runJob(wrapper.vm.maintenanceJobs[0])
 		await flushPromises()
 
-		expect(http.post).toHaveBeenCalledWith("/api/admin/update-opencode")
-		expect(window.AlertManager.success).toHaveBeenCalledWith("Update opencode queued")
+		expect(http.post).toHaveBeenCalledWith("/api/admin/update-sandbox-software")
+		expect(window.AlertManager.success).toHaveBeenCalledWith("Update sandbox software queued")
 	})
 
 	it("tells non-admins they cannot change settings", async () => {

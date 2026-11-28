@@ -13,7 +13,7 @@ import (
 	"github.com/go-resty/resty/v2"
 )
 
-// ValidateProviderKey checks BYOK credentials against the endpoint that opencode uses.
+// ValidateProviderKey checks BYOK credentials against the endpoint that the agent uses.
 func ValidateProviderKey(ctx context.Context, s model.AgentSettings) error {
 	if strings.TrimSpace(s.APIKey) == "" {
 		return errors.New("API key is required")
