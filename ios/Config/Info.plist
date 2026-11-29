@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- App Transport Security blocks plain HTTP. A tiga-bot dev server runs
+	     at http://localhost:3000, so the app needs an exemption to reach it.
+
+	     NSAllowsLocalNetworking permits loopback, .local, and unqualified
+	     hostnames only. It does NOT weaken ATS for the public internet, which
+	     is why it is used here instead of NSAllowsArbitraryLoads: a real
+	     server is HTTPS and stays fully protected.
+
+	     This file sits outside TigaBot/ on purpose, so it is not also copied
+	     into the app bundle as a stray resource.
+
+	     Everything else in Info.plist is generated, via
+	     GENERATE_INFOPLIST_FILE and the INFOPLIST_KEY_* build settings. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

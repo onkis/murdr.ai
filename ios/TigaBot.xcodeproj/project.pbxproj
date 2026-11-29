@@ -1,0 +1,608 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		07A1642EDC8433AA0E019F40 /* SSEParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF601F4F81C5F1A1AE4631B4 /* SSEParserTests.swift */; };
+		11A60A013892586CE911A86A /* CurrentUser.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA92FA085E68B0C5864C993E /* CurrentUser.swift */; };
+		19C56CFAC42FD9D1DF3C46D5 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37E59A7B62BE8F241FD341FF /* LoginView.swift */; };
+		2E0ECC62CFB472B103BEFEF8 /* AgentMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9056704B32F4E69162498E7 /* AgentMessage.swift */; };
+		399D5C477F8AF015AB582248 /* ModelDecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71B767B49DDC8218BA012F3D /* ModelDecodingTests.swift */; };
+		3A684502B6F06AC0168F65EF /* ServerURL.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B047D2B4FE3A327D35E10BA /* ServerURL.swift */; };
+		43B92CD606C350C2A3E853ED /* ServerURLTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57264B4FB153A0A6957B37AE /* ServerURLTests.swift */; };
+		44B565B8FE2C49EA4A8964DA /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D4342C3409A2A837E06C93B /* Agent.swift */; };
+		45FD457DEC142E64BD2276D1 /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56EB8F89ADB89DADFA807C93 /* Transcript.swift */; };
+		4AECAA94B0BF61F440CE1465 /* AuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B769C6274CD421C05C5541 /* AuthStore.swift */; };
+		4C90666BAE1E657928A00DF4 /* HTTPSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56BF1F337FFEE78BA2367217 /* HTTPSession.swift */; };
+		4FCE16485A184BCC5F114D05 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 658F334A53724A4303E94DB0 /* Components.swift */; };
+		5BA753E2EA628CCFFC98F632 /* TranscriptFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 246F34C687DDF33903A26C78 /* TranscriptFormatting.swift */; };
+		60AA8EF66C22A058BE204838 /* SSEParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4327CCD8D4B13C8965D362CA /* SSEParser.swift */; };
+		6416BC927EA7FD7EFF598FD2 /* AgentMessageStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35D35F1AEF9C9D10A205C8EB /* AgentMessageStream.swift */; };
+		76512F0CB199AB7B93FA5441 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EA8E986241970D660DC332B /* RootTabView.swift */; };
+		77E0791DD64E8079A591B847 /* AgentThread.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93E18A6D58640ECD7487B054 /* AgentThread.swift */; };
+		796BACC96823E2F8AE00DE28 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FDC257D0F4316EB4114BD6CD /* Assets.xcassets */; };
+		82962ECF69AEA3F60BD6FD40 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54C87D25E4B3F5750A75120D /* APIClient.swift */; };
+		8BCCFE3E40130F73C8E38A32 /* LoginService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 201292D27181C9E6483FA814 /* LoginService.swift */; };
+		93008A8AE9FADA55CB0FD365 /* TranscriptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DB26C9A021EC12A27A0E154 /* TranscriptTests.swift */; };
+		9348885BA2AAB39D1248C29E /* AvatarPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0DE6886A2A38EC5A7F5F4C4 /* AvatarPalette.swift */; };
+		96BBC6FB3B364EC33DA110EA /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A116C6B48FA528D437C8EFE /* AccountView.swift */; };
+		9C8B8E18299EDCCC260CD341 /* LiveText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 445B59BED24A0410F2263B1B /* LiveText.swift */; };
+		A0A6038BFD2A7A4B8839B892 /* Typography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 226F4F583396F6BDA029DF60 /* Typography.swift */; };
+		BD281652956D9E6643B693C3 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76444821F124EE71F59187DC /* Palette.swift */; };
+		C67127B8EF2C72A317FC3690 /* RelativeDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FD86DE8A8D4966C6E60DE6A /* RelativeDate.swift */; };
+		C97D7A1C86BF1B63E2D27868 /* LoginResponseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EADB2BE448AF49CA4011492 /* LoginResponseTests.swift */; };
+		CA464A00E59285F8ED29BF94 /* AgentsHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED0459DD75E2F154D45098B /* AgentsHomeView.swift */; };
+		E58969862557566D34EDB323 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB6DBDC80D319F9BAA6BD3FF /* ChatView.swift */; };
+		F33A1965D800107A6C5F55F0 /* TigaBotApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39B7761FAE122536B6E89FCC /* TigaBotApp.swift */; };
+		F6C512F40C7109B6201EB8C8 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28E368E3FF8348436037DEFA /* KeychainStore.swift */; };
+		F6E409258597D07473FE21B7 /* SessionCookie.swift in Sources */ = {isa = PBXBuildFile; fileRef = F69017D666A3BE89E4F7D559 /* SessionCookie.swift */; };
+		FD67B7A8ACB949A854095952 /* SessionCookieTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68EDB836C58DEEAE7D2F8210 /* SessionCookieTests.swift */; };
+		FDDCBD568F96C168C8B225C1 /* APIError.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5A1970016620A83FDEE4CE /* APIError.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6A243A2EAAF4CB48D1BD4921 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 907D3E6E1F8E5043120A97F8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D877D0351F4AE476AB6D581B;
+			remoteInfo = TigaBot;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		201292D27181C9E6483FA814 /* LoginService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginService.swift; sourceTree = "<group>"; };
+		226F4F583396F6BDA029DF60 /* Typography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Typography.swift; sourceTree = "<group>"; };
+		246F34C687DDF33903A26C78 /* TranscriptFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptFormatting.swift; sourceTree = "<group>"; };
+		28E368E3FF8348436037DEFA /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		35D35F1AEF9C9D10A205C8EB /* AgentMessageStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentMessageStream.swift; sourceTree = "<group>"; };
+		37E59A7B62BE8F241FD341FF /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		39B7761FAE122536B6E89FCC /* TigaBotApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TigaBotApp.swift; sourceTree = "<group>"; };
+		4327CCD8D4B13C8965D362CA /* SSEParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSEParser.swift; sourceTree = "<group>"; };
+		445B59BED24A0410F2263B1B /* LiveText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveText.swift; sourceTree = "<group>"; };
+		54C87D25E4B3F5750A75120D /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		56BF1F337FFEE78BA2367217 /* HTTPSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPSession.swift; sourceTree = "<group>"; };
+		56EB8F89ADB89DADFA807C93 /* Transcript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcript.swift; sourceTree = "<group>"; };
+		57264B4FB153A0A6957B37AE /* ServerURLTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerURLTests.swift; sourceTree = "<group>"; };
+		658F334A53724A4303E94DB0 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		68EDB836C58DEEAE7D2F8210 /* SessionCookieTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCookieTests.swift; sourceTree = "<group>"; };
+		6B047D2B4FE3A327D35E10BA /* ServerURL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerURL.swift; sourceTree = "<group>"; };
+		6FD86DE8A8D4966C6E60DE6A /* RelativeDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelativeDate.swift; sourceTree = "<group>"; };
+		705364EF3618ED9712369881 /* TigaBot.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TigaBot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		71B767B49DDC8218BA012F3D /* ModelDecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDecodingTests.swift; sourceTree = "<group>"; };
+		76444821F124EE71F59187DC /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
+		7A116C6B48FA528D437C8EFE /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		8DB26C9A021EC12A27A0E154 /* TranscriptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptTests.swift; sourceTree = "<group>"; };
+		8EADB2BE448AF49CA4011492 /* LoginResponseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginResponseTests.swift; sourceTree = "<group>"; };
+		93116792D5000B552FEFBC4B /* TigaBotTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TigaBotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		93E18A6D58640ECD7487B054 /* AgentThread.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentThread.swift; sourceTree = "<group>"; };
+		9D4342C3409A2A837E06C93B /* Agent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agent.swift; sourceTree = "<group>"; };
+		9EA8E986241970D660DC332B /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
+		9ED0459DD75E2F154D45098B /* AgentsHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentsHomeView.swift; sourceTree = "<group>"; };
+		D0DE6886A2A38EC5A7F5F4C4 /* AvatarPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarPalette.swift; sourceTree = "<group>"; };
+		DA92FA085E68B0C5864C993E /* CurrentUser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentUser.swift; sourceTree = "<group>"; };
+		DB6DBDC80D319F9BAA6BD3FF /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		DC5A1970016620A83FDEE4CE /* APIError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIError.swift; sourceTree = "<group>"; };
+		E9B769C6274CD421C05C5541 /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthStore.swift; sourceTree = "<group>"; };
+		F69017D666A3BE89E4F7D559 /* SessionCookie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCookie.swift; sourceTree = "<group>"; };
+		F9056704B32F4E69162498E7 /* AgentMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentMessage.swift; sourceTree = "<group>"; };
+		FDC257D0F4316EB4114BD6CD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FF601F4F81C5F1A1AE4631B4 /* SSEParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSEParserTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		010110B1ABC22E006C65000A /* TigaBot */ = {
+			isa = PBXGroup;
+			children = (
+				FDC257D0F4316EB4114BD6CD /* Assets.xcassets */,
+				9EA8E986241970D660DC332B /* RootTabView.swift */,
+				39B7761FAE122536B6E89FCC /* TigaBotApp.swift */,
+				A277B03A27480038A6C6B7AF /* Design */,
+				F8950F8BF1F08E60189B8388 /* Features */,
+				BFCC1350910736991D425A1A /* Models */,
+				25074DA7199ADCFDDEB24049 /* Networking */,
+			);
+			path = TigaBot;
+			sourceTree = "<group>";
+		};
+		1A6D2DF178357CC183FB2576 /* Agents */ = {
+			isa = PBXGroup;
+			children = (
+				9ED0459DD75E2F154D45098B /* AgentsHomeView.swift */,
+				DB6DBDC80D319F9BAA6BD3FF /* ChatView.swift */,
+			);
+			path = Agents;
+			sourceTree = "<group>";
+		};
+		25074DA7199ADCFDDEB24049 /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				35D35F1AEF9C9D10A205C8EB /* AgentMessageStream.swift */,
+				54C87D25E4B3F5750A75120D /* APIClient.swift */,
+				DC5A1970016620A83FDEE4CE /* APIError.swift */,
+				E9B769C6274CD421C05C5541 /* AuthStore.swift */,
+				56BF1F337FFEE78BA2367217 /* HTTPSession.swift */,
+				28E368E3FF8348436037DEFA /* KeychainStore.swift */,
+				201292D27181C9E6483FA814 /* LoginService.swift */,
+				6B047D2B4FE3A327D35E10BA /* ServerURL.swift */,
+				F69017D666A3BE89E4F7D559 /* SessionCookie.swift */,
+				4327CCD8D4B13C8965D362CA /* SSEParser.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		36E50744C7786F862D0C92AC = {
+			isa = PBXGroup;
+			children = (
+				010110B1ABC22E006C65000A /* TigaBot */,
+				D517DA81C649AA1AF8D18A15 /* TigaBotTests */,
+				EF76E546192F20B541C65F99 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		973D924F7F97D709D3678151 /* Account */ = {
+			isa = PBXGroup;
+			children = (
+				7A116C6B48FA528D437C8EFE /* AccountView.swift */,
+			);
+			path = Account;
+			sourceTree = "<group>";
+		};
+		9A3D39B3ABB6722CB16CEFE4 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				37E59A7B62BE8F241FD341FF /* LoginView.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
+		A277B03A27480038A6C6B7AF /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				D0DE6886A2A38EC5A7F5F4C4 /* AvatarPalette.swift */,
+				658F334A53724A4303E94DB0 /* Components.swift */,
+				76444821F124EE71F59187DC /* Palette.swift */,
+				226F4F583396F6BDA029DF60 /* Typography.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
+		BFCC1350910736991D425A1A /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				9D4342C3409A2A837E06C93B /* Agent.swift */,
+				F9056704B32F4E69162498E7 /* AgentMessage.swift */,
+				93E18A6D58640ECD7487B054 /* AgentThread.swift */,
+				DA92FA085E68B0C5864C993E /* CurrentUser.swift */,
+				445B59BED24A0410F2263B1B /* LiveText.swift */,
+				6FD86DE8A8D4966C6E60DE6A /* RelativeDate.swift */,
+				56EB8F89ADB89DADFA807C93 /* Transcript.swift */,
+				246F34C687DDF33903A26C78 /* TranscriptFormatting.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		D517DA81C649AA1AF8D18A15 /* TigaBotTests */ = {
+			isa = PBXGroup;
+			children = (
+				8EADB2BE448AF49CA4011492 /* LoginResponseTests.swift */,
+				71B767B49DDC8218BA012F3D /* ModelDecodingTests.swift */,
+				57264B4FB153A0A6957B37AE /* ServerURLTests.swift */,
+				68EDB836C58DEEAE7D2F8210 /* SessionCookieTests.swift */,
+				FF601F4F81C5F1A1AE4631B4 /* SSEParserTests.swift */,
+				8DB26C9A021EC12A27A0E154 /* TranscriptTests.swift */,
+			);
+			path = TigaBotTests;
+			sourceTree = "<group>";
+		};
+		EF76E546192F20B541C65F99 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				705364EF3618ED9712369881 /* TigaBot.app */,
+				93116792D5000B552FEFBC4B /* TigaBotTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F8950F8BF1F08E60189B8388 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				973D924F7F97D709D3678151 /* Account */,
+				1A6D2DF178357CC183FB2576 /* Agents */,
+				9A3D39B3ABB6722CB16CEFE4 /* Auth */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9C68F9A2145497F258962328 /* TigaBotTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 587C8713C9C074978BD94C39 /* Build configuration list for PBXNativeTarget "TigaBotTests" */;
+			buildPhases = (
+				78565D688D639445305BD8D0 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				533E309623EF4F10A067E13E /* PBXTargetDependency */,
+			);
+			name = TigaBotTests;
+			packageProductDependencies = (
+			);
+			productName = TigaBotTests;
+			productReference = 93116792D5000B552FEFBC4B /* TigaBotTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		D877D0351F4AE476AB6D581B /* TigaBot */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 981EBED9655EBED161E0E6D1 /* Build configuration list for PBXNativeTarget "TigaBot" */;
+			buildPhases = (
+				C487F97CD32D43465668E205 /* Sources */,
+				675FA81564E8251B4F1B3B67 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TigaBot;
+			packageProductDependencies = (
+			);
+			productName = TigaBot;
+			productReference = 705364EF3618ED9712369881 /* TigaBot.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		907D3E6E1F8E5043120A97F8 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					9C68F9A2145497F258962328 = {
+						DevelopmentTeam = WM83C9L523;
+					};
+					D877D0351F4AE476AB6D581B = {
+						DevelopmentTeam = WM83C9L523;
+					};
+				};
+			};
+			buildConfigurationList = E57FA277759F145680E08FDA /* Build configuration list for PBXProject "TigaBot" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 36E50744C7786F862D0C92AC;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = EF76E546192F20B541C65F99 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D877D0351F4AE476AB6D581B /* TigaBot */,
+				9C68F9A2145497F258962328 /* TigaBotTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		675FA81564E8251B4F1B3B67 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				796BACC96823E2F8AE00DE28 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		78565D688D639445305BD8D0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C97D7A1C86BF1B63E2D27868 /* LoginResponseTests.swift in Sources */,
+				399D5C477F8AF015AB582248 /* ModelDecodingTests.swift in Sources */,
+				07A1642EDC8433AA0E019F40 /* SSEParserTests.swift in Sources */,
+				43B92CD606C350C2A3E853ED /* ServerURLTests.swift in Sources */,
+				FD67B7A8ACB949A854095952 /* SessionCookieTests.swift in Sources */,
+				93008A8AE9FADA55CB0FD365 /* TranscriptTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C487F97CD32D43465668E205 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				82962ECF69AEA3F60BD6FD40 /* APIClient.swift in Sources */,
+				FDDCBD568F96C168C8B225C1 /* APIError.swift in Sources */,
+				96BBC6FB3B364EC33DA110EA /* AccountView.swift in Sources */,
+				44B565B8FE2C49EA4A8964DA /* Agent.swift in Sources */,
+				2E0ECC62CFB472B103BEFEF8 /* AgentMessage.swift in Sources */,
+				6416BC927EA7FD7EFF598FD2 /* AgentMessageStream.swift in Sources */,
+				77E0791DD64E8079A591B847 /* AgentThread.swift in Sources */,
+				CA464A00E59285F8ED29BF94 /* AgentsHomeView.swift in Sources */,
+				4AECAA94B0BF61F440CE1465 /* AuthStore.swift in Sources */,
+				9348885BA2AAB39D1248C29E /* AvatarPalette.swift in Sources */,
+				E58969862557566D34EDB323 /* ChatView.swift in Sources */,
+				4FCE16485A184BCC5F114D05 /* Components.swift in Sources */,
+				11A60A013892586CE911A86A /* CurrentUser.swift in Sources */,
+				4C90666BAE1E657928A00DF4 /* HTTPSession.swift in Sources */,
+				F6C512F40C7109B6201EB8C8 /* KeychainStore.swift in Sources */,
+				9C8B8E18299EDCCC260CD341 /* LiveText.swift in Sources */,
+				8BCCFE3E40130F73C8E38A32 /* LoginService.swift in Sources */,
+				19C56CFAC42FD9D1DF3C46D5 /* LoginView.swift in Sources */,
+				BD281652956D9E6643B693C3 /* Palette.swift in Sources */,
+				C67127B8EF2C72A317FC3690 /* RelativeDate.swift in Sources */,
+				76512F0CB199AB7B93FA5441 /* RootTabView.swift in Sources */,
+				60AA8EF66C22A058BE204838 /* SSEParser.swift in Sources */,
+				3A684502B6F06AC0168F65EF /* ServerURL.swift in Sources */,
+				F6E409258597D07473FE21B7 /* SessionCookie.swift in Sources */,
+				F33A1965D800107A6C5F55F0 /* TigaBotApp.swift in Sources */,
+				45FD457DEC142E64BD2276D1 /* Transcript.swift in Sources */,
+				5BA753E2EA628CCFFC98F632 /* TranscriptFormatting.swift in Sources */,
+				A0A6038BFD2A7A4B8839B892 /* Typography.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		533E309623EF4F10A067E13E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D877D0351F4AE476AB6D581B /* TigaBot */;
+			targetProxy = 6A243A2EAAF4CB48D1BD4921 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		43B1ACB2A938F9559AEF068A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ai.tiga.TigaBotTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TigaBot.app/TigaBot";
+			};
+			name = Debug;
+		};
+		5C2A00A1098653A8A1E58629 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Tiga Bot";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ai.tiga.TigaBot;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		6C6730238621E6727E647B71 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ai.tiga.TigaBotTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TigaBot.app/TigaBot";
+			};
+			name = Release;
+		};
+		92A932E1CEB4740C915E3DF5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Tiga Bot";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ai.tiga.TigaBot;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		EB4B9D9C8156279518594ED7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = WM83C9L523;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		FC882534993808B2EA010429 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = WM83C9L523;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		587C8713C9C074978BD94C39 /* Build configuration list for PBXNativeTarget "TigaBotTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				43B1ACB2A938F9559AEF068A /* Debug */,
+				6C6730238621E6727E647B71 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		981EBED9655EBED161E0E6D1 /* Build configuration list for PBXNativeTarget "TigaBot" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C2A00A1098653A8A1E58629 /* Debug */,
+				92A932E1CEB4740C915E3DF5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E57FA277759F145680E08FDA /* Build configuration list for PBXProject "TigaBot" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EB4B9D9C8156279518594ED7 /* Debug */,
+				FC882534993808B2EA010429 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 907D3E6E1F8E5043120A97F8 /* Project object */;
+}

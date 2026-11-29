@@ -3,6 +3,8 @@
 .env.*
 .git
 docs/
+# The iOS client is built with Xcode, never in an image.
+ios/
 tmp/*
 bin/*
 **/node_modules/

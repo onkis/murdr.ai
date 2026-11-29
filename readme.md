@@ -237,6 +237,10 @@ make test-sandbox-integration     # real sandboxes; needs `make sandbox-host` an
 
 Repository layout: `cmd/` (server, service, admin, llmproxy, and sandboxd, which is built into the agent image), `pkg/` (Go packages; `pkg/agentruntime` runs agents and their sandboxes, `pkg/sandboxd` is the daemon inside each sandbox), `frontend/agent` (the Vue app), `pkg/views` (Pug pages), `infra/` (the agent image and the gVisor installer).
 
+### The iOS app
+
+A native iPhone client (sign in, agent list, chat) lives in `ios/`. It talks to the same server and needs no server changes; see [ios/README.md](ios/README.md).
+
 ## License
 
 tiga-bot is licensed under the [Apache License, Version 2.0](LICENSE).
