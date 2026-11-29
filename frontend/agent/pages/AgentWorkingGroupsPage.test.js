@@ -41,7 +41,6 @@ async function mountPage ({ isAdmin = true } = {}) {
 		global: {
 			mocks: { $http: http, $router: router },
 			stubs: {
-				AgentsPageNav: true,
 				WorkingGroupFormModal: true,
 				AddWorkingGroupMemberModal: true,
 				EditAgentRoleModal: true,

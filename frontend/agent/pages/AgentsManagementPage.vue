@@ -1,7 +1,7 @@
 <template lang="pug">
 #AgentsManagementPage.flex.flex-col.gap-y-4.h-full.pb-4
 	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-slate-50.shadow(
-		class="top-0 px-6 pt-4 md:px-6 lg:px-4"
+		class="top-0 px-6 py-4 md:px-6 lg:px-4"
 	)
 		.flex.items-center.gap-x-3
 			.text-gray-800.text-2xl.font-bold.tracking-wide
@@ -124,8 +124,6 @@
 					:class="statGroup === g ? 'bg-blue-700' : 'bg-gray-300'"
 					@click="_setStatGroup(g)"
 				)
-
-		AgentsPageNav
 
 	//- Table (search, bulk-selection bar, and the table itself — all scroll
 	//- with the page now, only the header above stays pinned)
@@ -430,7 +428,6 @@ import SetModelModal from "./SetModelModal.vue"
 import BulkSetModelModal from "./BulkSetModelModal.vue"
 import SetCreditLimitsModal from "./SetCreditLimitsModal.vue"
 import AssignOwnerModal from "../components/AssignOwnerModal.vue"
-import AgentsPageNav from "./AgentsPageNav.vue"
 
 const { $confirm } = window
 
@@ -493,7 +490,6 @@ export default {
 		AnimatedProgressBar,
 		AssignOwnerModal,
 		BulkSetModelModal,
-		AgentsPageNav,
 		SetCreditLimitsModal
 	},
 	setup () {

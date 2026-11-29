@@ -1,7 +1,7 @@
 <template lang="pug">
 #AgentContextManagementPage.flex.flex-col.gap-y-4.h-full.pb-4
 	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-slate-50.shadow(
-		class="top-0 px-6 pt-4 md:px-6 lg:px-4"
+		class="top-0 px-6 py-4 md:px-6 lg:px-4"
 	)
 		.flex.items-center.gap-x-3
 			.text-gray-800.text-2xl.font-bold.tracking-wide
@@ -21,8 +21,6 @@
 					PlusIcon.w-4.h-4
 					span.select-none
 						| New Context
-
-		AgentsPageNav
 
 	.flex-auto.min-h-0.px-4.flex.flex-col.gap-y-3
 		.flex.justify-end
@@ -241,7 +239,6 @@ import NewAgentContextModal from "./NewAgentContextModal.vue"
 import EditAgentContextModal from "./EditAgentContextModal.vue"
 import AssignAgentContextModal from "./AssignAgentContextModal.vue"
 import RemoveAgentContextModal from "./RemoveAgentContextModal.vue"
-import AgentsPageNav from "./AgentsPageNav.vue"
 
 const { $confirm } = window
 
@@ -283,8 +280,7 @@ export default {
 		TgButton,
 		TigaLabsSearchInput,
 		GridTable,
-		TigaLabsPagination,
-		AgentsPageNav
+		TigaLabsPagination
 	},
 	setup () {
 		const modalManager = inject("modalManager")

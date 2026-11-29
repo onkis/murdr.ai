@@ -1,7 +1,7 @@
 <template lang="pug">
 #AgentWorkingGroupsPage.flex.flex-col.gap-y-4.h-full.pb-4
 	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-slate-50.shadow(
-		class="top-0 px-6 pt-4 md:px-6 lg:px-4"
+		class="top-0 px-6 py-4 md:px-6 lg:px-4"
 	)
 		.flex.items-center.gap-x-3
 			.text-gray-800.text-2xl.font-bold.tracking-wide
@@ -15,7 +15,6 @@
 				.flex.items-center.gap-x-1
 					PlusIcon.w-4.h-4
 					span New Group
-		AgentsPageNav
 
 	.flex-auto.min-h-0.overflow-y-auto.px-4.flex.flex-col.gap-y-4
 		.text-center.text-gray-400.py-10(v-if="loaded && !groups.length")
@@ -114,7 +113,6 @@
 import { ChatBubbleLeftRightIcon, PencilSquareIcon, PlusIcon, TrashIcon, UserPlusIcon, XMarkIcon } from "@heroicons/vue/20/solid"
 import TgButton from "../components/tg_base/TgButton.vue"
 import TigaLabsToggle from "../components/TigaLabsToggle.vue"
-import AgentsPageNav from "./AgentsPageNav.vue"
 import WorkingGroupFormModal from "./WorkingGroupFormModal.vue"
 import AddWorkingGroupMemberModal from "./AddWorkingGroupMemberModal.vue"
 import EditAgentRoleModal from "./EditAgentRoleModal.vue"
@@ -137,7 +135,6 @@ export default {
 		XMarkIcon,
 		TgButton,
 		TigaLabsToggle,
-		AgentsPageNav,
 		WorkingGroupFormModal,
 		AddWorkingGroupMemberModal,
 		EditAgentRoleModal
