@@ -36,14 +36,19 @@ func newLiveRoleTestApp(t *testing.T) *fiber.App {
 		if err := database.DB.Where("user_id = ? AND org_id = ?", c.Params("user"), c.Params("org")).First(&role).Error; err != nil {
 			return err
 		}
-		sess := middleware.GetSession(c)
+		sess, sessErr := middleware.GetSession(c)
+		if sessErr != nil {
+			return sessErr
+		}
 		sess.Set("user_id", c.Params("user"))
 		sess.Set("org_id", c.Params("org"))
 		sess.Set("user_email", "someone@example.test")
 		sess.Set("user_name", "Someone")
 		sess.Set("is_agent_admin", role.Permissions.IsAgentAdmin)
 		sess.Set("is_admin", role.IsAdmin)
-		middleware.SaveSession(sess)
+		if err := middleware.SaveSession(sess); err != nil {
+			return err
+		}
 		return c.SendStatus(200)
 	})
 	app.Get("/api/member", middleware.RequiresUser, func(c fiber.Ctx) error { return c.SendStatus(200) })

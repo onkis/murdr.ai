@@ -38,7 +38,7 @@ func seedSandboxAgent(t *testing.T, sandbox, image string) model.AgentConfig {
 }
 
 func TestCreateSandbox_RefusesImageWithoutSandboxd(t *testing.T) {
-	b, eng := newTestSandboxClient(t, peerRoleService)
+	b, eng := newTestSandboxClient(t, peerRoleServer)
 	eng.images["agent:old"] = "sha256:old"
 	eng.legacyImages = map[string]bool{"agent:old": true}
 
@@ -53,7 +53,7 @@ func TestCreateSandbox_RefusesImageWithoutSandboxd(t *testing.T) {
 
 func TestRecreateLegacySandboxes(t *testing.T) {
 	t.Setenv(agentImageEnvVar, "agent:test")
-	b, eng := newTestSandboxClient(t, peerRoleService)
+	b, eng := newTestSandboxClient(t, peerRoleServer)
 	eng.images["agent:old"] = "sha256:old"
 	eng.legacyImages = map[string]bool{"agent:old": true}
 	ctx := context.Background()

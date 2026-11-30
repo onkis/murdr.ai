@@ -208,18 +208,13 @@ func EnqueueDueRuns(ctx context.Context, db *gorm.DB, now time.Time) (int, error
 	for enqueued < dueBatchSize {
 		claimed := false
 		err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			// Agent is the serialization boundary for the active-run invariant.
-			// Lock it before the task, matching EnqueueManualRun. SKIP LOCKED lets
-			// another producer or manual request own one agent without preventing
-			// this producer from finding due work for a different agent.
+			// The active-run invariant is per agent. This transaction holds the
+			// database write lock from BEGIN (see database.OpenSQLite), so no
+			// manual request or other producer can enqueue for the agent between
+			// the checks below and the insert.
 			lockedAgent := model.AgentConfig{}
 			agentQuery := eligibleDueTasks(tx.Model(&model.AgentConfig{}).
 				Select("agent_configs.*").
-				Clauses(clause.Locking{
-					Strength: "UPDATE",
-					Table:    clause.Table{Name: "agent_configs"},
-					Options:  "SKIP LOCKED",
-				}).
 				Joins("JOIN agent_scheduled_tasks ON agent_scheduled_tasks.agent_config_id = agent_configs.id AND agent_scheduled_tasks.deleted_at IS NULL"))
 			agentResult := agentQuery.Where(`NOT EXISTS (
 					SELECT 1 FROM agent_scheduled_task_runs
@@ -244,9 +239,9 @@ func EnqueueDueRuns(ctx context.Context, db *gorm.DB, now time.Time) (int, error
 				return nil
 			}
 
-			// Recheck after acquiring the agent lock. Any manual or scheduled
-			// enqueuer for this agent must acquire the same lock before inserting,
-			// so this count and the insert below are one serialized decision.
+			// Recheck inside the transaction. Any manual or scheduled enqueuer
+			// for this agent also inserts inside one, and transactions run one at
+			// a time, so this count and the insert below are one decision.
 			var agentActive int64
 			if err := tx.Model(&model.AgentScheduledTaskRun{}).
 				Where("agent_config_id = ?", lockedAgent.ID).
@@ -260,10 +255,6 @@ func EnqueueDueRuns(ctx context.Context, db *gorm.DB, now time.Time) (int, error
 
 			task := model.AgentScheduledTask{}
 			taskQuery := eligibleDueTasks(tx.Model(&model.AgentScheduledTask{}).
-				Clauses(clause.Locking{
-					Strength: "UPDATE",
-					Table:    clause.Table{Name: "agent_scheduled_tasks"},
-				}).
 				Where("agent_scheduled_tasks.agent_config_id = ?", lockedAgent.ID))
 			taskResult := taskQuery.
 				Order("agent_scheduled_tasks.next_run_at ASC").
@@ -335,19 +326,18 @@ func EnqueueManualRun(ctx context.Context, db *gorm.DB, task model.AgentSchedule
 		// queue.ErrTryLater for the length of the first run, which no longer has
 		// a duration limit.
 		//
-		// Blocking FOR UPDATE rather than SKIP LOCKED: the second request has to
-		// wait and then observe the first request's committed run. Agent before
-		// task is also the only lock order here, so it cannot deadlock against
-		// createThreadAndPrompt or EnqueueDueRuns.
+		// The transaction holds the database write lock from BEGIN, so the
+		// second request waits here and then observes the first request's
+		// committed run.
 		lockedAgent := model.AgentConfig{}
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		if err := tx.
 			Where("id = ? AND org_id = ?", task.AgentConfigId, task.OrgId).
 			First(&lockedAgent).Error; err != nil {
 			return err
 		}
 
 		lockedTask := model.AgentScheduledTask{}
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		if err := tx.
 			Where("id = ?", task.ID).
 			First(&lockedTask).Error; err != nil {
 			return err
@@ -593,7 +583,7 @@ func RunTaskRun(ctx context.Context, db *gorm.DB, runID uuid.UUID, jobID *uuid.U
 func loadRunForUpdate(ctx context.Context, db *gorm.DB, runID uuid.UUID) (model.AgentScheduledTaskRun, error) {
 	run := model.AgentScheduledTaskRun{}
 	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		return tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		return tx.
 			Where("id = ?", runID).
 			First(&run).Error
 	})
@@ -620,7 +610,7 @@ func createThreadAndPrompt(ctx context.Context, db *gorm.DB, task model.AgentSch
 	var msg model.AgentMessageLog
 	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		lockedAgent := model.AgentConfig{}
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
+		if err := tx.
 			Where("id = ? AND org_id = ?", task.AgentConfigId, task.OrgId).
 			First(&lockedAgent).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -1005,7 +995,7 @@ func confirmRunProcessStopped(ctx context.Context, db *gorm.DB, run *model.Agent
 		return true
 	case errors.Is(err, agentruntime.ErrRunLaunchPending):
 		// Process.New still owns this name. A not-found response cannot prove
-		// anything until the launcher returns and releases its advisory lock.
+		// anything until the launcher returns and releases its launch lock.
 		return false
 	case errors.Is(err, agentruntime.ErrRunProcessUnknown):
 		// The process name is stored before the process starts, so an empty
@@ -1157,7 +1147,7 @@ func scheduledTaskOutcomeFromTranscript(ctx context.Context, db *gorm.DB, run mo
 		Where("agent_config_id = ?", run.AgentConfigId).
 		Where("parent_user_message_id = ?", *run.MessageId).
 		Where("kind = ?", model.OH_MSG_KIND_ASSISTANT_TEXT).
-		Where("COALESCE((payload ->> 'subagent')::boolean, false) = ?", false).
+		Where("COALESCE(payload ->> 'subagent', 0) IN (0, 'false')").
 		Order("created_at DESC, id DESC").
 		First(&lastAnswer).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -1261,8 +1251,10 @@ func finishRun(ctx context.Context, db *gorm.DB, run *model.AgentScheduledTaskRu
 				if err != nil {
 					return err
 				}
+				// data is stored as text: compare it with a string. A []byte would be
+				// bound as a blob, which never equals text.
 				var count int64
-				if err := tx.Model(&model.Job{}).Where("channel = ? AND data = ?", queue.AGENT_SCHEDULED_TASK_NOTIFY, payload).Count(&count).Error; err != nil {
+				if err := tx.Model(&model.Job{}).Where("channel = ? AND data = ?", queue.AGENT_SCHEDULED_TASK_NOTIFY, string(payload)).Count(&count).Error; err != nil {
 					return err
 				}
 				if count == 0 {

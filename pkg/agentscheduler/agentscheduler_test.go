@@ -2,21 +2,21 @@ package agentscheduler_test
 
 import (
 	"context"
-	"encoding/binary"
 	"os"
 	"strconv"
 	"testing"
 	"time"
 
+	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/agentscheduler"
 	"tiga-bot/pkg/database"
+	"tiga-bot/pkg/keylock"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/queue"
 	"tiga-bot/pkg/testhelper"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm/clause"
 )
 
 func TestMain(m *testing.M) {
@@ -804,11 +804,12 @@ func TestEnqueueManualRunRejectsABusyAgent(t *testing.T) {
 	require.Zero(t, created)
 }
 
-// Manual and scheduled enqueueing use the agent row as their shared lock. A
-// scheduled producer must skip an agent already being considered by a manual
-// request instead of locking a different task row and inserting concurrently.
+// Manual and scheduled enqueueing each check "this agent has no active run"
+// and then insert one. Both do it in a transaction, and a transaction holds
+// the database write lock from BEGIN, so the two cannot interleave: whichever
+// goes second sees the first one's run and adds none.
 func TestScheduledAndManualEnqueueSerializeOnAgent(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	setup, err := testhelper.SetupOrgAndUsersForTesting()
 	require.NoError(t, err)
@@ -817,16 +818,16 @@ func TestScheduledAndManualEnqueueSerializeOnAgent(t *testing.T) {
 	scheduledTask := seedSchedulerTask(t, cfg, true, now.Add(-time.Hour))
 	manualTask := seedSchedulerTask(t, cfg, true, now.Add(time.Hour))
 
-	// Hold the serialization lock long enough for both public enqueue paths to
-	// reach it. The scheduled producer uses SKIP LOCKED and therefore returns;
-	// the manual request waits and becomes the sole enqueue after release.
+	// Hold the write lock long enough for both public enqueue paths to reach
+	// their BEGIN.
 	blocker := database.DB.Begin()
 	require.NoError(t, blocker.Error)
-	t.Cleanup(func() { _ = blocker.Rollback().Error })
-	lockedAgent := model.AgentConfig{}
-	require.NoError(t, blocker.Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("id = ?", cfg.ID).
-		First(&lockedAgent).Error)
+	released := false
+	t.Cleanup(func() {
+		if !released {
+			_ = blocker.Rollback().Error
+		}
+	})
 
 	type manualResult struct {
 		run *model.AgentScheduledTaskRun
@@ -849,37 +850,45 @@ func TestScheduledAndManualEnqueueSerializeOnAgent(t *testing.T) {
 
 	select {
 	case got := <-dueDone:
-		require.NoError(t, got.err)
-		require.Zero(t, got.count)
-	case <-time.After(2 * time.Second):
-		t.Fatal("scheduled enqueue blocked behind the agent lock instead of skipping it")
-	}
-	select {
+		t.Fatalf("scheduled enqueue returned while another transaction was open: count=%d err=%v", got.count, got.err)
 	case got := <-manualDone:
-		t.Fatalf("manual enqueue returned before its agent lock was released: run=%v err=%v", got.run, got.err)
-	default:
+		t.Fatalf("manual enqueue returned while another transaction was open: run=%v err=%v", got.run, got.err)
+	case <-time.After(300 * time.Millisecond):
 	}
 
-	require.NoError(t, blocker.Commit().Error)
-	select {
-	case got := <-manualDone:
-		require.NoError(t, got.err)
-		require.NotNil(t, got.run)
-		require.Equal(t, manualTask.ID, got.run.AgentScheduledTaskId)
-	case <-time.After(2 * time.Second):
-		t.Fatal("manual enqueue did not finish after the agent lock was released")
-	}
+	require.NoError(t, blocker.Rollback().Error)
+	released = true
 
-	var scheduledRuns int64
+	var manual manualResult
+	var due dueResult
+	for i := 0; i < 2; i++ {
+		select {
+		case manual = <-manualDone:
+		case due = <-dueDone:
+		case <-time.After(5 * time.Second):
+			t.Fatal("an enqueue did not finish after the write lock was released")
+		}
+	}
+	require.NoError(t, due.err)
+
+	// Exactly one of them enqueued; the other saw that run.
+	var scheduledRuns, manualRuns int64
 	require.NoError(t, database.DB.Model(&model.AgentScheduledTaskRun{}).
 		Where("agent_scheduled_task_id = ?", scheduledTask.ID).
 		Count(&scheduledRuns).Error)
-	require.Zero(t, scheduledRuns)
-	var allRuns int64
 	require.NoError(t, database.DB.Model(&model.AgentScheduledTaskRun{}).
-		Where("agent_config_id = ?", cfg.ID).
-		Count(&allRuns).Error)
-	require.Equal(t, int64(1), allRuns)
+		Where("agent_scheduled_task_id = ?", manualTask.ID).
+		Count(&manualRuns).Error)
+	require.Equal(t, int64(1), scheduledRuns+manualRuns, "one agent must get exactly one active run")
+	if manualRuns == 1 {
+		require.NoError(t, manual.err)
+		require.NotNil(t, manual.run)
+		require.Equal(t, manualTask.ID, manual.run.AgentScheduledTaskId)
+		require.Zero(t, due.count)
+	} else {
+		require.ErrorIs(t, manual.err, agentscheduler.ErrAgentBusy)
+		require.Equal(t, 1, due.count)
+	}
 }
 
 // An overdue run whose process cannot be confirmed stopped must keep its agent,
@@ -1175,18 +1184,8 @@ func TestReconcileRunningRunsWaitsForPendingLaunch(t *testing.T) {
 	require.NoError(t, database.DB.Model(&msg).
 		UpdateColumn("runner_proc_name", "scratch-pi-pending").Error)
 
-	lockKey := int64(binary.BigEndian.Uint64(msg.ID[:8]))
-	launchTx := database.DB.WithContext(ctx).Begin()
-	require.NoError(t, launchTx.Error)
-	require.NoError(t, launchTx.Exec("SELECT pg_advisory_xact_lock(?)", lockKey).Error)
-	locked := true
-	releaseLaunch := func() {
-		if !locked {
-			return
-		}
-		require.NoError(t, launchTx.Rollback().Error)
-		locked = false
-	}
+	// Stand in for a launch whose Process.New has not returned yet.
+	releaseLaunch := keylock.Lock(agentruntime.RunLaunchLockKey(msg.ID))
 	t.Cleanup(releaseLaunch)
 
 	require.NoError(t, agentscheduler.ReconcileRunningRuns(ctx, database.DB))

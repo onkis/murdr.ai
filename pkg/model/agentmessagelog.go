@@ -68,12 +68,12 @@ const (
 // pkg/openhands/messageloop.go picks it up, runs the configured runner via
 // docker exec, and appends an assistant (or error) row with the result.
 type AgentMessageLog struct {
-	ID            uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	OrgId         uuid.UUID `gorm:"type:uuid;index" json:"org_id"`
-	UserId        uuid.UUID `gorm:"type:uuid;" json:"user_id"`
-	AgentConfigId uuid.UUID `gorm:"type:uuid;index:idx_oh_msg_agent_created" json:"agent_config_id"`
+	ID            uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
+	OrgId         uuid.UUID `gorm:"type:text;index" json:"org_id"`
+	UserId        uuid.UUID `gorm:"type:text;" json:"user_id"`
+	AgentConfigId uuid.UUID `gorm:"type:text;index:idx_oh_msg_agent_created" json:"agent_config_id"`
 
-	AgentConvoThreadId uuid.UUID `gorm:"type:uuid;index:idx_oh_msg_thread_created" json:"agent_convo_thread_id"`
+	AgentConvoThreadId uuid.UUID `gorm:"type:text;index:idx_oh_msg_thread_created" json:"agent_convo_thread_id"`
 
 	Role        string `gorm:"type:varchar(32)" json:"role"`
 	Content     string `gorm:"type:text" json:"content"`
@@ -90,16 +90,16 @@ type AgentMessageLog struct {
 	// rows back to the originating user_prompt row, so the frontend can
 	// group a single turn's children for rendering. Null on user_prompt
 	// rows themselves.
-	ParentUserMessageID *uuid.UUID `gorm:"type:uuid;index:idx_oh_msg_parent" json:"parent_user_message_id,omitempty"`
+	ParentUserMessageID *uuid.UUID `gorm:"type:text;index:idx_oh_msg_parent" json:"parent_user_message_id,omitempty"`
 	// AgentScheduledTaskRunId is set only on the application-owned terminal
 	// status row for a scheduled run. Its unique index makes the acknowledgement
 	// idempotent when a queue retry or reconciler observes the same terminal run.
-	AgentScheduledTaskRunId *uuid.UUID `gorm:"type:uuid;uniqueIndex:idx_oh_msg_scheduled_task_run" json:"agent_scheduled_task_run_id,omitempty"`
+	AgentScheduledTaskRunId *uuid.UUID `gorm:"type:text;uniqueIndex:idx_oh_msg_scheduled_task_run" json:"agent_scheduled_task_run_id,omitempty"`
 	// Payload is structured metadata for the stream event. Tool rows omit input
 	// and output because they can contain secrets or large responses; result rows
 	// retain the step finish reason, token breakdown, and cost. Payloads are
 	// capped at 4 KiB before persistence and oversize events get a `_truncated` marker.
-	Payload datatypes.JSON `gorm:"type:jsonb" json:"payload,omitempty"`
+	Payload datatypes.JSON `gorm:"type:text" json:"payload,omitempty"`
 
 	CreatedAt   time.Time  `gorm:"autoCreateTime;index:idx_oh_msg_agent_created;index:idx_oh_msg_thread_created" json:"created_at"`
 	UpdatedAt   time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
@@ -109,11 +109,11 @@ type AgentMessageLog struct {
 	// rows it stays empty ('{}'). A system-queued prompt names its origin, e.g.
 	// {source:"delegation_task", delegation_task_id} for a delegated task (see
 	// pkg/agentruntime/delegation.go); the thread runner dispatches on it.
-	SourceMetadata datatypes.JSON `gorm:"type:jsonb;default:'{}';not null" json:"source_metadata"`
+	SourceMetadata datatypes.JSON `gorm:"type:text;default:'{}';not null" json:"source_metadata"`
 
 	// RunnerProcName is the sandbox process name this run executes
 	// under ("scratch-<runner>-<uuid8>"). Set on the parent user_prompt row
-	// immediately before Process.New while the launch advisory lock is held,
+	// immediately before Process.New while the launch lock is held,
 	// so a restarted server can find the still-running (or finished) process
 	// and reattach instead of discarding the run (see RecoverStuckRuns). Empty
 	// on child rows and on runs that died before process creation began.

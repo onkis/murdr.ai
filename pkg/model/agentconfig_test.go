@@ -6,13 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/testhelper"
-	"tiga-bot/pkg/tigaredis"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 )
 
@@ -74,7 +73,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 
 	t.Run("no usage returns false", func(t *testing.T) {
 		ac := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{})
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.False(t, reached)
 		require.False(t, status.IsDailyLimitExceeded)
@@ -90,7 +89,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		})
 		insertAgentApiUse(t, orgId, ac.ID, 100, now)
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.False(t, reached)
 		require.False(t, status.Reached())
@@ -104,7 +103,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		})
 		insertAgentApiUse(t, orgId, ac.ID, 500, now)
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.True(t, reached)
 		require.True(t, status.IsDailyLimitExceeded)
@@ -116,13 +115,13 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		ac := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{})
 		insertAgentApiUse(t, orgId, ac.ID, 30000, now)
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.False(t, reached, "30000 < default 35000 daily limit")
 		require.False(t, status.IsDailyLimitExceeded)
 
 		insertAgentApiUse(t, orgId, ac.ID, 5000, now)
-		reached, status, err = ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err = ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.True(t, reached, "35000 >= default 35000 daily limit")
 		require.True(t, status.IsDailyLimitExceeded)
@@ -154,7 +153,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		insertAgentApiUse(t, orgId, ac.ID, 300, yesterday)
 		insertAgentApiUse(t, orgId, ac.ID, 300, now)
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.True(t, reached)
 		require.False(t, status.IsDailyLimitExceeded)
@@ -168,7 +167,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		})
 		insertAgentApiUse(t, orgId, ac.ID, 50000, now.Add(-72*time.Hour))
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.False(t, reached)
 		require.False(t, status.Reached())
@@ -186,7 +185,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		insertAgentApiUse(t, orgId, ac.ID, 400, now.Add(-30*24*time.Hour))
 		insertAgentApiUse(t, orgId, ac.ID, 400, now)
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.False(t, reached)
 		require.False(t, status.IsDailyLimitExceeded)
@@ -203,7 +202,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		insertAgentApiUse(t, orgId, ac.ID, 400, now.Add(-30*24*time.Hour))
 		insertAgentApiUse(t, orgId, ac.ID, 400, now)
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.True(t, reached)
 		require.True(t, status.IsDailyLimitExceeded, "400 today >= 300 daily limit")
@@ -216,7 +215,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		otherAc := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{})
 		insertAgentApiUse(t, orgId, otherAc.ID, 1000, now)
 
-		reached, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.False(t, reached)
 	})
@@ -228,7 +227,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		ac := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{DailyLimit: 100})
 		insertAgentApiUse(t, otherOrgAndUser.Org.ID, ac.ID, 1000, now)
 
-		reached, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.False(t, reached)
 	})
@@ -237,7 +236,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		ac := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{DailyLimit: 500})
 		insertAgentApiUse(t, orgId, ac.ID, 499, now)
 
-		reached, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.False(t, reached)
 	})
@@ -248,7 +247,7 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		insertAgentApiUse(t, orgId, ac.ID, 200, now)
 		insertAgentApiUse(t, orgId, ac.ID, 100, now)
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.True(t, reached, "200+200+100 == 500 daily limit")
 		require.True(t, status.IsDailyLimitExceeded)
@@ -257,21 +256,18 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 	t.Run("validation errors", func(t *testing.T) {
 		ac := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{})
 
-		_, _, err := ac.HasAgentReachedSpendingLimit(nil, database.DB, database.REDIS)
+		_, _, err := ac.HasAgentReachedSpendingLimit(nil, database.DB)
 		require.EqualError(t, err, "ctx is nil | util.go#hasAgentReachedSpendingLimit")
 
-		_, _, err = ac.HasAgentReachedSpendingLimit(ctx, nil, database.REDIS)
+		_, _, err = ac.HasAgentReachedSpendingLimit(ctx, nil)
 		require.EqualError(t, err, "db is nil | util.go#hasAgentReachedSpendingLimit")
 
-		_, _, err = ac.HasAgentReachedSpendingLimit(ctx, database.DB, nil)
-		require.EqualError(t, err, "redisClient is nil | util.go#hasAgentReachedSpendingLimit")
-
 		noOrg := model.AgentConfig{ID: uuid.New()}
-		_, _, err = noOrg.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		_, _, err = noOrg.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.EqualError(t, err, "agent orgId is nil | util.go#hasAgentReachedSpendingLimit")
 
 		unsaved := model.AgentConfig{OrgId: orgId}
-		_, _, err = unsaved.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		_, _, err = unsaved.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.EqualError(t, err, "agent id is nil | util.go#hasAgentReachedSpendingLimit")
 	})
 
@@ -282,14 +278,14 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		})
 		insertAgentApiUse(t, orgId, ac.ID, 100, now)
 
-		_, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		_, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 
-		key := tigaredis.AgentIsUnderLimit(ac.ID)
-		t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+		key := cache.AgentIsUnderLimit(ac.ID)
+		t.Cleanup(func() { cache.Del(key) })
 
-		val, redisErr := database.REDIS.Get(ctx, key).Result()
-		require.NoError(t, redisErr)
+		val, cached := cache.Get(key)
+		require.True(t, cached)
 		underLimit, parseErr := strconv.ParseBool(val)
 		require.NoError(t, parseErr)
 		require.True(t, underLimit)
@@ -302,29 +298,29 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		// Usage that would trip the (very low) daily limit if actually summed.
 		insertAgentApiUse(t, orgId, ac.ID, 1000, now)
 
-		key := tigaredis.AgentIsUnderLimit(ac.ID)
-		require.NoError(t, database.REDIS.Set(ctx, key, true, time.Minute).Err())
-		t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+		key := cache.AgentIsUnderLimit(ac.ID)
+		cache.Set(key, "true", time.Minute)
+		t.Cleanup(func() { cache.Del(key) })
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 		require.False(t, reached, "cached under-limit flag should short-circuit the spend check")
 		require.False(t, status.Reached())
 	})
 
-	t.Run("falls back to querying Postgres when the cache value is corrupt", func(t *testing.T) {
+	t.Run("falls back to querying the database when the cache value is corrupt", func(t *testing.T) {
 		ac := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{
 			DailyLimit: 100,
 		})
 		insertAgentApiUse(t, orgId, ac.ID, 1000, now) // exceeds the daily limit
 
-		key := tigaredis.AgentIsUnderLimit(ac.ID)
-		require.NoError(t, database.REDIS.Set(ctx, key, "not-a-bool", time.Minute).Err())
-		t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+		key := cache.AgentIsUnderLimit(ac.ID)
+		cache.Set(key, "not-a-bool", time.Minute)
+		t.Cleanup(func() { cache.Del(key) })
 
-		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		reached, status, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err, "a corrupt cache value should not surface as an error")
-		require.True(t, reached, "should fall through to Postgres and find the limit exceeded")
+		require.True(t, reached, "should fall through to the database and find the limit exceeded")
 		require.True(t, status.IsDailyLimitExceeded)
 	})
 
@@ -335,12 +331,11 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		})
 		insertAgentApiUse(t, orgId, ac.ID, 6000, now) // 9000 remaining, <= 10,000 buffer
 
-		_, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		_, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 
-		key := tigaredis.AgentIsUnderLimit(ac.ID)
-		_, redisErr := database.REDIS.Get(ctx, key).Result()
-		require.ErrorIs(t, redisErr, redis.Nil)
+		key := cache.AgentIsUnderLimit(ac.ID)
+		require.False(t, cache.Exists(key))
 	})
 
 	t.Run("no weekly limit configured still caches when comfortably under the daily limit", func(t *testing.T) {
@@ -349,14 +344,14 @@ func TestHasAgentReachedSpendingLimit(t *testing.T) {
 		})
 		insertAgentApiUse(t, orgId, ac.ID, 100, now)
 
-		_, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+		_, _, err := ac.HasAgentReachedSpendingLimit(ctx, database.DB)
 		require.NoError(t, err)
 
-		key := tigaredis.AgentIsUnderLimit(ac.ID)
-		t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+		key := cache.AgentIsUnderLimit(ac.ID)
+		t.Cleanup(func() { cache.Del(key) })
 
-		val, redisErr := database.REDIS.Get(ctx, key).Result()
-		require.NoError(t, redisErr)
+		val, cached := cache.Get(key)
+		require.True(t, cached)
 		underLimit, parseErr := strconv.ParseBool(val)
 		require.NoError(t, parseErr)
 		require.True(t, underLimit)

@@ -214,14 +214,15 @@ func RunAgentMessage(ctx context.Context, db *gorm.DB, agentID, threadID, parent
 // launchRunProcess owns the interval between publishing a process name
 // and Process.New returning. Reconciliation must not treat ProcessNotFound as
 // a confirmed stop during that interval because start can still create the
-// process afterward. The advisory lock makes that interval visible across
-// service instances and disappears automatically if the launcher crashes.
+// process afterward. The launch lock makes that interval visible to StopRun and
+// KillRunProcess, and disappears with the process if the server crashes.
 func launchRunProcess(ctx context.Context, db *gorm.DB, parentID uuid.UUID, sandbox, procName string, start func() error) (bool, error) {
-	launchLock, err := acquireRunLaunchLock(ctx, db, parentID)
-	if err != nil {
-		return false, fmt.Errorf("lock process launch for run %s: %w", parentID, err)
+	defer acquireRunLaunchLock(parentID)()
+	// Waiting for the lock is not bounded by ctx. If the run was abandoned
+	// meanwhile, publish nothing and start nothing.
+	if err := ctx.Err(); err != nil {
+		return false, fmt.Errorf("launch of run %s abandoned: %w", parentID, err)
 	}
-	defer releaseRunLaunchLock(launchLock, parentID)
 
 	if err := db.Model(&model.AgentMessageLog{}).
 		Where("id = ?", parentID).

@@ -6,10 +6,9 @@ import (
 	"errors"
 	"time"
 
-	"tiga-bot/pkg/tigaredis"
+	"tiga-bot/pkg/cache"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -17,17 +16,15 @@ import (
 // skipped ClearLiveRoleCache (e.g. a manual DB edit).
 const LiveRoleCacheTTL = 60 * time.Second
 
-// FindLiveRole returns the user's undeleted role in the org, cached in Redis
+// FindLiveRole returns the user's undeleted role in the org, cached
 // for LiveRoleCacheTTL. found is false when the user has no live role
 // (disabled or removed); that answer is never cached, so reactivation takes
 // effect at once.
-func FindLiveRole(ctx context.Context, db *gorm.DB, redisClient *redis.Client, userId, orgId uuid.UUID) (role Role, found bool, err error) {
-	key := tigaredis.LiveRole(orgId, userId)
-	if redisClient != nil {
-		if cached, getErr := redisClient.Get(ctx, key).Result(); getErr == nil {
-			if json.Unmarshal([]byte(cached), &role) == nil {
-				return role, true, nil
-			}
+func FindLiveRole(ctx context.Context, db *gorm.DB, userId, orgId uuid.UUID) (role Role, found bool, err error) {
+	key := cache.LiveRole(orgId, userId)
+	if cached, ok := cache.Get(key); ok {
+		if json.Unmarshal([]byte(cached), &role) == nil {
+			return role, true, nil
 		}
 	}
 
@@ -38,21 +35,16 @@ func FindLiveRole(ctx context.Context, db *gorm.DB, redisClient *redis.Client, u
 		return Role{}, false, findErr
 	}
 
-	if redisClient != nil {
-		if encoded, encErr := json.Marshal(role); encErr == nil {
-			redisClient.Set(ctx, key, encoded, LiveRoleCacheTTL)
-		}
+	if encoded, encErr := json.Marshal(role); encErr == nil {
+		cache.Set(key, string(encoded), LiveRoleCacheTTL)
 	}
 	return role, true, nil
 }
 
 // ClearLiveRoleCache drops the cached role so the next request re-reads it.
 // Call it after any change to a role's is_admin, permissions or deleted_at.
-func ClearLiveRoleCache(ctx context.Context, redisClient *redis.Client, orgId, userId uuid.UUID) {
-	if ctx == nil || redisClient == nil {
-		return
-	}
-	redisClient.Del(ctx, tigaredis.LiveRole(orgId, userId))
+func ClearLiveRoleCache(orgId, userId uuid.UUID) {
+	cache.Del(cache.LiveRole(orgId, userId))
 }
 
 // CountLiveAdmins counts the org's admins whose role is not deleted.

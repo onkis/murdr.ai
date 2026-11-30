@@ -16,8 +16,8 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"golang.org/x/oauth2"
+	"gorm.io/gorm"
 )
 
 const (
@@ -109,8 +109,8 @@ func NewService(store TransactionStore, httpClient *http.Client, configs ...Prov
 	return service, nil
 }
 
-func NewServiceFromEnvironment(redisClient *redis.Client) (*Service, error) {
-	store, err := NewRedisTransactionStore(redisClient)
+func NewServiceFromEnvironment(db *gorm.DB) (*Service, error) {
+	store, err := NewGormTransactionStore(db)
 	if err != nil {
 		return nil, err
 	}

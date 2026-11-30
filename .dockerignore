@@ -16,3 +16,6 @@ infra/*
 !infra/agent-base.entrypoint.sh
 !infra/agent-tools.md
 !infra/playwright-cli.config.json
+
+# A host-run server's database (it holds provider keys).
+data/

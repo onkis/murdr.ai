@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/util"
@@ -42,20 +43,18 @@ func RequireApiKey(c fiber.Ctx) error {
 		return c.SendStatus(401)
 	}
 
-	redisClient := database.REDIS
 	db := database.DB
-	cacheKey := "apikey:" + authToken
+	cacheKey := apiKeyCacheKey(authToken)
 
 	// Try cache first — no DB hit if present
-	cacheValue, redisErr := redisClient.Get(c.RequestCtx(), cacheKey).Result()
-	if redisErr == nil && cacheValue != "" {
+	if cacheValue, cached := cache.Get(cacheKey); cached && cacheValue != "" {
 		var entry apiKeyCacheEntry
 		if err := json.Unmarshal([]byte(cacheValue), &entry); err == nil {
 			return authorizeAgentKey(c, entry.User, entry.Role, entry.AgentId.UUID)
 		}
 	}
 
-	// Cache miss — look up in PostgreSQL
+	// Cache miss — look up in the database
 	var apiKey model.ApiKey
 	if err := db.Where("key = ? AND deleted_at IS NULL", authToken).First(&apiKey).Error; err != nil {
 		return c.SendStatus(401)
@@ -83,7 +82,7 @@ func RequireApiKey(c fiber.Ctx) error {
 		AgentId: uuid.NullUUID{UUID: apiKey.AgentId, Valid: true},
 	})
 	if cacheErr == nil {
-		redisClient.Set(c.RequestCtx(), cacheKey, string(entryJSON), 5*time.Minute)
+		cache.Set(cacheKey, string(entryJSON), 5*time.Minute)
 	}
 
 	return authorizeAgentKey(c, user, role, apiKey.AgentId)
@@ -115,7 +114,7 @@ func AgentMustHaveCredits(c fiber.Ctx) error {
 	}
 
 	/* 💰 Has the agent's org spent its max credit budget? Checked first, as in the LLM proxy's OverLimit. */
-	orgReached, orgErr := util.HasOrgReachedSpendingLimit(c.RequestCtx(), database.DB, database.REDIS, agentConfig.OrgId)
+	orgReached, orgErr := util.HasOrgReachedSpendingLimit(c.RequestCtx(), database.DB, agentConfig.OrgId)
 	if orgErr != nil {
 		return orgErr
 	} else if orgReached {
@@ -123,7 +122,7 @@ func AgentMustHaveCredits(c fiber.Ctx) error {
 	}
 
 	/* 💰 Has this agent exceeded its credit limit? */
-	hasReachedSpendingLimit, limitStatus, err := agentConfig.HasAgentReachedSpendingLimit(c.RequestCtx(), database.DB, database.REDIS)
+	hasReachedSpendingLimit, limitStatus, err := agentConfig.HasAgentReachedSpendingLimit(c.RequestCtx(), database.DB)
 	if err != nil {
 		return err
 	} else if hasReachedSpendingLimit {
@@ -131,7 +130,7 @@ func AgentMustHaveCredits(c fiber.Ctx) error {
 	}
 
 	/* 💰 Has the agent's owner exceeded their personal credit limit? */
-	userReached, userStatus, userErr := model.HasUserReachedSpendingLimit(c.RequestCtx(), database.DB, database.REDIS, agentConfig.UserId, agentConfig.OrgId)
+	userReached, userStatus, userErr := model.HasUserReachedSpendingLimit(c.RequestCtx(), database.DB, agentConfig.UserId, agentConfig.OrgId)
 	if userErr != nil {
 		return userErr
 	} else if userReached {
@@ -162,7 +161,10 @@ func RequiresUser(c fiber.Ctx) error {
 // the user locals. It releases the session before returning so the session is
 // not held across the rest of the handler chain.
 func setSessionUserLocals(c fiber.Ctx) (bool, error) {
-	sess := GetSession(c)
+	sess, sessErr := GetSession(c)
+	if sessErr != nil {
+		return false, sessErr
+	}
 	defer sess.Release()
 
 	userIdStr, _ := sess.Get("user_id").(string)
@@ -177,7 +179,7 @@ func setSessionUserLocals(c fiber.Ctx) (bool, error) {
 	// The session only says who signed in. Whether they still belong to the
 	// org, and as what, comes from the live role (cached ~60s, cleared on
 	// role update/disable), so disabling or demoting takes effect at once.
-	role, found, err := model.FindLiveRole(c.RequestCtx(), database.DB, database.REDIS, userId, orgId)
+	role, found, err := model.FindLiveRole(c.RequestCtx(), database.DB, userId, orgId)
 	if err != nil {
 		return false, err
 	}

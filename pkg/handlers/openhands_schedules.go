@@ -105,10 +105,13 @@ func listScheduledTasks(c fiber.Ctx, cfg *model.AgentConfig) error {
 	if len(taskIDs) > 0 {
 		var runs []model.AgentScheduledTaskRun
 		if err := database.DB.Raw(`
-			SELECT DISTINCT ON (agent_scheduled_task_id) *
-			FROM agent_scheduled_task_runs
-			WHERE agent_scheduled_task_id IN ?
-			ORDER BY agent_scheduled_task_id, created_at DESC
+			SELECT * FROM (
+				SELECT *, ROW_NUMBER() OVER (
+					PARTITION BY agent_scheduled_task_id ORDER BY created_at DESC, id DESC
+				) AS rn
+				FROM agent_scheduled_task_runs
+				WHERE agent_scheduled_task_id IN ?
+			) WHERE rn = 1
 		`, taskIDs).Scan(&runs).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).SendString("Failed to load latest scheduled task runs")
 		}
@@ -118,11 +121,14 @@ func listScheduledTasks(c fiber.Ctx, cfg *model.AgentConfig) error {
 
 		var threadedRuns []model.AgentScheduledTaskRun
 		if err := database.DB.Raw(`
-			SELECT DISTINCT ON (agent_scheduled_task_id) *
-			FROM agent_scheduled_task_runs
-			WHERE agent_scheduled_task_id IN ?
-			  AND agent_convo_thread_id IS NOT NULL
-			ORDER BY agent_scheduled_task_id, created_at DESC
+			SELECT * FROM (
+				SELECT *, ROW_NUMBER() OVER (
+					PARTITION BY agent_scheduled_task_id ORDER BY created_at DESC, id DESC
+				) AS rn
+				FROM agent_scheduled_task_runs
+				WHERE agent_scheduled_task_id IN ?
+				  AND agent_convo_thread_id IS NOT NULL
+			) WHERE rn = 1
 		`, taskIDs).Scan(&threadedRuns).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).SendString("Failed to load latest scheduled task threads")
 		}

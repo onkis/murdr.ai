@@ -11,17 +11,16 @@ import (
 )
 
 type KVStore struct {
-	Key      string     `gorm:"type:string;size:300;primaryKey"`
-	Value    string     `gorm:"type:text"`
-	ExpireAt *time.Time `gorm:"type:timestamptz"`
+	Key      string `gorm:"type:text;size:300;primaryKey"`
+	Value    string `gorm:"type:text"`
+	ExpireAt *time.Time
 }
 
 func KVGet(db *gorm.DB, key string) (KVStore, error) {
 
 	rec := KVStore{}
-	// ExpireAt is stored in a `timestamp` (no timezone) column, so its
-	// correctness depends on every comparison using the same UTC-normalized
-	// clock rather than trusting the process's local timezone.
+	// Times are stored as UTC text (the driver converts on write, see
+	// database.OpenSQLite), so a bound in any zone compares correctly.
 	now := time.Now().UTC()
 
 	err := db.Where("(key = ? and expire_at > ?) or (key = ? and expire_at is NULL)", key, now, key).First(&rec).Error
@@ -35,8 +34,7 @@ func KVSet(db *gorm.DB, key string, value string, expireAt *time.Time) error {
 		return fmt.Errorf("key exceeds max length %s", key)
 	}
 
-	// Normalize to UTC before it ever reaches the `timestamp` (no timezone)
-	// column - see the comment on KVGet's `now`.
+	// The driver stores UTC anyway; this keeps the value explicit.
 	if expireAt != nil {
 		utcExpireAt := expireAt.UTC()
 		expireAt = &utcExpireAt
@@ -106,6 +104,9 @@ func CheckExpire(db *gorm.DB) {
 			log.Println("problem expiring keys in store", res.Error)
 		} else {
 			log.Println("Ran Key Expiration Loop")
+		}
+		if err := DeleteExpiredSessions(db); err != nil {
+			log.Println("problem expiring sessions", err)
 		}
 		// do some job
 		// fmt.Println(time.Now().UTC())

@@ -60,7 +60,7 @@ type AgentScheduledTaskNotificationConfig struct {
 }
 
 func (s AgentTaskSchedule) Value() (driver.Value, error) {
-	return json.Marshal(s)
+	return jsonValue(s)
 }
 
 func (s *AgentTaskSchedule) Scan(value interface{}) error {
@@ -78,7 +78,7 @@ func (s *AgentTaskSchedule) Scan(value interface{}) error {
 }
 
 func (s AgentScheduledTaskNotificationConfig) Value() (driver.Value, error) {
-	return json.Marshal(s)
+	return jsonValue(s)
 }
 
 func (s *AgentScheduledTaskNotificationConfig) Scan(value interface{}) error {
@@ -419,17 +419,17 @@ func monthsBetween(a, b time.Time) int {
 }
 
 type AgentScheduledTask struct {
-	ID            uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	OrgId         uuid.UUID `gorm:"type:uuid;index" json:"org_id"`
-	UserId        uuid.UUID `gorm:"type:uuid;index" json:"user_id"`
-	AgentConfigId uuid.UUID `gorm:"type:uuid;index" json:"agent_config_id"`
+	ID            uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
+	OrgId         uuid.UUID `gorm:"type:text;index" json:"org_id"`
+	UserId        uuid.UUID `gorm:"type:text;index" json:"user_id"`
+	AgentConfigId uuid.UUID `gorm:"type:text;index" json:"agent_config_id"`
 
 	Name             string                               `gorm:"type:text" json:"name"`
 	Prompt           string                               `gorm:"type:text" json:"prompt"`
 	ClientRequestKey *string                              `gorm:"type:text" json:"-"`
 	Enabled          bool                                 `gorm:"index:idx_agent_scheduled_tasks_due,priority:1" json:"enabled"`
-	Schedule         AgentTaskSchedule                    `gorm:"type:jsonb;default:'{}';not null" json:"schedule"`
-	Notification     AgentScheduledTaskNotificationConfig `gorm:"type:jsonb;default:'{}';not null" json:"notification"`
+	Schedule         AgentTaskSchedule                    `gorm:"type:text;default:'{}';not null" json:"schedule"`
+	Notification     AgentScheduledTaskNotificationConfig `gorm:"type:text;default:'{}';not null" json:"notification"`
 
 	NextRunAt       time.Time `gorm:"index:idx_agent_scheduled_tasks_due,priority:3" json:"next_run_at"`
 	OccurrenceCount int       `gorm:"not null;default:0" json:"occurrence_count"`

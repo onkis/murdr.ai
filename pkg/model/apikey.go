@@ -10,11 +10,11 @@ import (
 )
 
 type ApiKey struct {
-	ID      uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
+	ID      uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
 	Key     string    `gorm:"type:text;" json:"key"`
-	UserId  uuid.UUID `gorm:"type:uuid;" json:"user_id"` /* UUID */
-	OrgId   uuid.UUID `gorm:"type:uuid;" json:"org_id"`  /* UUID */
-	AgentId uuid.UUID `gorm:"type:uuid;" json:"agent_id"`
+	UserId  uuid.UUID `gorm:"type:text;" json:"user_id"` /* UUID */
+	OrgId   uuid.UUID `gorm:"type:text;" json:"org_id"`  /* UUID */
+	AgentId uuid.UUID `gorm:"type:text;" json:"agent_id"`
 
 	DeletedAt gorm.DeletedAt `json:"deleted_at"`
 	CreatedAt time.Time      `gorm:"autoCreateTime;" json:"created_at"`

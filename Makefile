@@ -43,21 +43,21 @@ ifeq ($(UNAME_S),Darwin)
 	@limactl list --format '{{.Status}}' "$(LIMA_VM)" | grep -qx Running || limactl start "$(LIMA_VM)"
 endif
 
-# Runs the whole stack (postgres, redis, server, service) from docker-compose.yml
+# Runs the stack (the server) from docker-compose.yml
 # on the sandbox engine. On macOS, Lima forwards the server's port to this Mac.
 .PHONY: up
 up: sandbox-host-up
-	$(ENGINE)docker compose up --build
+	$(ENGINE)docker compose up --build --remove-orphans
 
 # Stops the stack. Sandboxes keep running; they belong to agents, not to compose.
 .PHONY: down
 down:
-	$(ENGINE)docker compose down
+	$(ENGINE)docker compose down --remove-orphans
 
-# Development stack: the same four containers, but the server and the service
-# run from the mounted source tree under air (docker-compose.dev.yml). Saving a
-# Go file rebuilds and restarts that binary inside its container in a few
-# seconds; Postgres, Redis and the sandboxes are left alone. RUN_ENV is DEV, so
+# Development stack: the same containers, but the server runs from the mounted
+# source tree under air (docker-compose.dev.yml). Saving a Go file rebuilds and
+# restarts the binary inside its container in a few seconds; the sandboxes are
+# left alone. RUN_ENV is DEV, so
 # sign in at http://localhost:3000 and read the login code from the server log.
 # frontend/node_modules must exist as a mount point; a volume covers it.
 DEV_COMPOSE = $(ENGINE)docker compose -f docker-compose.yml -f docker-compose.dev.yml
@@ -65,17 +65,12 @@ DEV_COMPOSE = $(ENGINE)docker compose -f docker-compose.yml -f docker-compose.de
 .PHONY: dev
 dev: sandbox-host-up
 	@mkdir -p frontend/node_modules
-	$(DEV_COMPOSE) up --build
+	$(DEV_COMPOSE) up --build --remove-orphans
 
-# Follows the server and service logs of a running stack (either mode).
+# Follows the server log of a running stack (either mode).
 .PHONY: logs
 logs:
-	$(ENGINE)docker compose logs -f --tail 100 server service
-
-# Test database and Redis for `make test` (Postgres on :5444, Redis on :63333).
-.PHONY: test-db
-test-db:
-	docker compose -f docker-compose-unit-test.yml up -d
+	$(ENGINE)docker compose logs -f --tail 100 server
 
 ##############
 # Utility Commands
@@ -105,13 +100,11 @@ tunnel:
 run-web: partial-clean
 	./bin/air -c .air.toml
 
-.PHONY: run-service
-run-service: partial-clean
-	./bin/air -c .air-service.toml
-
+# Each package opens its own temporary SQLite file, so packages run in parallel
+# and nothing needs to be started first.
 .PHONY: test
 test:
-	go test -p 1 -cover ./pkg/ai ./pkg/util ./pkg/model ./pkg/handlers ./pkg/queue ./pkg/llmproxy/... ./pkg/agentruntime ./pkg/sandboxd ./pkg/oidcauth ./pkg/setup ./pkg/middleware ./pkg/router ./pkg/agentscheduler ./pkg/creditusage ./pkg/cronjobs ./cmd/service
+	go test -cover ./pkg/ai ./pkg/util ./pkg/model ./pkg/handlers ./pkg/queue ./pkg/llmproxy/... ./pkg/agentruntime ./pkg/sandboxd ./pkg/oidcauth ./pkg/setup ./pkg/middleware ./pkg/router ./pkg/agentscheduler ./pkg/creditusage ./pkg/cronjobs ./pkg/cache ./pkg/database ./pkg/keylock ./cmd/server
 
 # Runs the whole pkg/agentruntime suite with the integration tag: real sandboxes
 # on the sandbox engine plus the package's unit tests. Needs `make sandbox-host`
@@ -134,12 +127,11 @@ update-go:
 
 GIT_SHA := $(shell git rev-parse --short=7 HEAD)
 
-# Docker images for the server and the background service. The server image builds the front-end assets itself, so a stale local
+# Docker image for the server. The image builds the front-end assets itself, so a stale local
 # pkg/static/files/dist can never be embedded (.dockerignore keeps it out too).
 .PHONY: build
 build:
 	docker build -f Dockerfile.server -t tiga-bot-server:$(GIT_SHA) .
-	docker build -f Dockerfile.service -t tiga-bot-service:$(GIT_SHA) .
 
 ##############
 # Front End Commands

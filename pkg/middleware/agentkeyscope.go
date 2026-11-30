@@ -1,10 +1,8 @@
 package middleware
 
 import (
-	"context"
 	"strings"
-
-	"tiga-bot/pkg/database"
+	"tiga-bot/pkg/cache"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -28,9 +26,14 @@ func AgentKeyRouteAllowed(method, path string) bool {
 // ClearApiKeyCache drops RequireApiKey's cached entry for a key value so a
 // revocation or owner change applies on the next request instead of after
 // the 5-minute TTL.
-func ClearApiKeyCache(ctx context.Context, apiKeyValue string) {
+func ClearApiKeyCache(apiKeyValue string) {
 	if apiKeyValue == "" {
 		return
 	}
-	database.REDIS.Del(ctx, "apikey:"+apiKeyValue)
+	cache.Del(apiKeyCacheKey(apiKeyValue))
+}
+
+// apiKeyCacheKey is the cache key of RequireApiKey's entry for a key value.
+func apiKeyCacheKey(apiKeyValue string) string {
+	return "apikey:" + apiKeyValue
 }

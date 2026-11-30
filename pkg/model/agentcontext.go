@@ -29,14 +29,14 @@ var agentContextSlugCollapse = regexp.MustCompile(`[^a-z0-9]+`)
 // system prompt sections) available to agents within that org — the DB-backed
 // counterpart to the hardcoded agentruntime.SystemPlugins() catalog.
 type AgentContext struct {
-	ID uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
+	ID uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
 
 	// OrgId is the multi-tenant boundary for this row (see CLAUDE.md's Org
 	// scoping convention) and, together with Slug, forms the uniqueness key
 	// below — two orgs may each have their own "outreach-skill".
-	OrgId uuid.UUID `gorm:"type:uuid;uniqueIndex:idx_agent_contexts_org_slug,priority:1" json:"org_id" validate:"required"`
+	OrgId uuid.UUID `gorm:"type:text;uniqueIndex:idx_agent_contexts_org_slug,priority:1" json:"org_id" validate:"required"`
 
-	OwnerId uuid.UUID `gorm:"type:uuid;" json:"owner_id"` // admin user who created/owns this entry
+	OwnerId uuid.UUID `gorm:"type:text;" json:"owner_id"` // admin user who created/owns this entry
 
 	Name string `gorm:"type:text;" json:"name" validate:"required"`
 	// Slug is the stable, filesystem-safe identifier this context is written

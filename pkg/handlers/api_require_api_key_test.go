@@ -24,7 +24,7 @@ func newRequireApiKeyApp() *fiber.App {
 }
 
 // requireStatusTwice sends the request twice: the first resolves the key from
-// the database, the second from RequireApiKey's Redis cache. Both must agree.
+// the database, the second from RequireApiKey's cache. Both must agree.
 func requireStatusTwice(t *testing.T, app *fiber.App, path, key string, want int) {
 	t.Helper()
 	for _, pass := range []string{"database", "cache"} {

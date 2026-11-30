@@ -137,7 +137,7 @@ func OpenHandsAgentTerminal(c fiber.Ctx) error {
 func canStillAccessAgent(userID, orgID, agentID uuid.UUID) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	role, found, err := model.FindLiveRole(ctx, database.DB, database.REDIS, userID, orgID)
+	role, found, err := model.FindLiveRole(ctx, database.DB, userID, orgID)
 	if err != nil || !found {
 		return false
 	}

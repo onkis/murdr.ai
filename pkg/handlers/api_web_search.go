@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
-	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/middleware"
 	"tiga-bot/pkg/scrapingbee"
 
@@ -59,7 +58,7 @@ func HandleWebSearch(ctx fiber.Ctx) error {
 		body.Page = 1
 	}
 
-	res, err := scrapingbee.GoogleSearch(ctx.RequestCtx(), database.REDIS, orgId, agentId,
+	res, err := scrapingbee.GoogleSearch(ctx.RequestCtx(), orgId, agentId,
 		body.Query, body.SearchType, body.NumResults, body.Page)
 	if err != nil {
 		return ctx.Status(500).JSON(fiber.Map{"error": err.Error()})

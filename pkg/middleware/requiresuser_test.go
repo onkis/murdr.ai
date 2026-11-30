@@ -21,7 +21,7 @@ func TestRequiresUserIgnoresTigaAuthHeaderWithoutSession(t *testing.T) {
 	})
 
 	req := httptest.NewRequest("GET", "/api/thing", nil)
-	req.Header.Set("X-Tiga-Auth", "some-redis-hash-name")
+	req.Header.Set("X-Tiga-Auth", "some-key-name")
 	res, err := app.Test(req, fiber.TestConfig{Timeout: 0, FailOnTimeout: false})
 	if err != nil {
 		t.Fatal(err)

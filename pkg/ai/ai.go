@@ -14,7 +14,6 @@ import (
 	"tiga-bot/pkg/util"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"github.com/sashabaranov/go-openai"
 	"gorm.io/gorm"
 )
@@ -206,17 +205,14 @@ type Client struct {
 	OpenaiClient *openai.Client
 	OrgId        uuid.UUID
 	AgentId      uuid.UUID
-	Redis        *redis.Client
 }
 
 func NewClient(openAIKey string, orgId uuid.UUID, agentId uuid.UUID) *Client {
-	redis := database.REDIS
 
 	client := Client{
 		OpenaiClient: openai.NewClient(openAIKey),
 		OrgId:        orgId,
 		AgentId:      agentId,
-		Redis:        redis,
 	}
 	return &client
 }
@@ -253,7 +249,7 @@ func CreateChatCompletionWithTracking(
 	}
 
 	/* 💸 Check credit limit? */
-	hasReachedSpendingLimit, err := util.HasOrgReachedSpendingLimit(ctx, database.DB, client.Redis, client.OrgId)
+	hasReachedSpendingLimit, err := util.HasOrgReachedSpendingLimit(ctx, database.DB, client.OrgId)
 	if err != nil {
 		return response, err
 	}
@@ -264,7 +260,7 @@ func CreateChatCompletionWithTracking(
 	}
 
 	/* 💸 Has agent reached spending limit */
-	if limitErr := model.CheckAgentAndUserSpendingLimit(ctx, database.DB, database.REDIS, client.OrgId, client.AgentId, feature); limitErr != nil {
+	if limitErr := model.CheckAgentAndUserSpendingLimit(ctx, database.DB, client.OrgId, client.AgentId, feature); limitErr != nil {
 		return response, limitErr
 	}
 
@@ -296,7 +292,7 @@ func CreateChatCompletionWithTracking(
 	return response, err
 }
 
-// TrackTokenUse writes a usage event directly to api_uses, replacing the Redis buffer.
+// TrackTokenUse writes a usage event directly to api_uses, with no buffer in between.
 // Errors are logged but should not block callers — tracking failure is non-fatal.
 func TrackTokenUse(ctx context.Context, db *gorm.DB, track model.TokenUseTrack) error {
 	if db == nil {

@@ -2,7 +2,6 @@ package handlers_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -10,11 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/handlers"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/testhelper"
-	"tiga-bot/pkg/tigaredis"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -175,14 +174,13 @@ func TestUpdateRoleCreditLimits_ClearsUnderLimitCache(t *testing.T) {
 	app := newRolesTestApp(setup.Users[0].ID, setup.Org.ID)
 	target := roleFor(t, setup.Users[1].ID, setup.Org.ID)
 
-	ctx := context.Background()
-	key := tigaredis.UserIsUnderLimit(setup.Org.ID, setup.Users[1].ID)
-	require.NoError(t, database.REDIS.Set(ctx, key, true, time.Minute).Err())
+	key := cache.UserIsUnderLimit(setup.Org.ID, setup.Users[1].ID)
+	cache.Set(key, "true", time.Minute)
 
 	res := putRoleCreditLimits(t, app, target.ID, `{"daily_limit":1,"daily_limit_enabled":true}`)
 	res.Body.Close()
 	require.Equal(t, fiber.StatusOK, res.StatusCode)
-	require.Equal(t, int64(0), database.REDIS.Exists(ctx, key).Val())
+	require.False(t, cache.Exists(key))
 }
 
 // setRoleCreditLimitsDuringPermissionSave makes the next permission handler
@@ -327,16 +325,15 @@ func TestBulkSetRoleCreditLimits(t *testing.T) {
 	})
 
 	t.Run("clears each user's under-limit cache", func(t *testing.T) {
-		ctx := context.Background()
-		key := tigaredis.UserIsUnderLimit(orgID, setup.Users[1].ID)
-		require.NoError(t, database.REDIS.Set(ctx, key, true, time.Minute).Err())
+		key := cache.UserIsUnderLimit(orgID, setup.Users[1].ID)
+		cache.Set(key, "true", time.Minute)
 		body := map[string]any{"role_ids": []uuid.UUID{r1.ID}}
 		for k, v := range full {
 			body[k] = v
 		}
 		res, _ := putBulk(t, app, "/roles/bulk-credit-limits", body)
 		require.Equal(t, fiber.StatusOK, res.StatusCode)
-		require.Equal(t, int64(0), database.REDIS.Exists(ctx, key).Val())
+		require.False(t, cache.Exists(key))
 	})
 }
 
@@ -352,9 +349,8 @@ func TestBulkClearRoleCreditLimits(t *testing.T) {
 		res.Body.Close()
 	}
 
-	ctx := context.Background()
-	key := tigaredis.UserIsUnderLimit(orgID, setup.Users[1].ID)
-	require.NoError(t, database.REDIS.Set(ctx, key, true, time.Minute).Err())
+	key := cache.UserIsUnderLimit(orgID, setup.Users[1].ID)
+	cache.Set(key, "true", time.Minute)
 
 	res, out := putBulk(t, app, "/roles/bulk-clear-credit-limits", map[string]any{"role_ids": []uuid.UUID{r1.ID}})
 	require.Equal(t, fiber.StatusOK, res.StatusCode)
@@ -365,7 +361,7 @@ func TestBulkClearRoleCreditLimits(t *testing.T) {
 	require.True(t, cleared.IsUnlimited())
 	require.Equal(t, model.UserCreditLimitSettings{DailyLimit: 5000, DailyLimitEnabled: true, WeeklyLimit: 20000, WeeklyLimitEnabled: true},
 		roleFor(t, setup.Users[2].ID, orgID).CreditLimits, "unlisted role untouched")
-	require.Equal(t, int64(0), database.REDIS.Exists(ctx, key).Val())
+	require.False(t, cache.Exists(key))
 
 	res, _ = putBulk(t, app, "/roles/bulk-clear-credit-limits", map[string]any{"role_ids": []uuid.UUID{}})
 	require.Equal(t, fiber.StatusBadRequest, res.StatusCode)

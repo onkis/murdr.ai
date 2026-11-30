@@ -4,17 +4,19 @@ Context for AI code review on this repository (tiga-bot — a self-hosted harnes
 
 ## Architecture
 
-Go backend split into two processes sharing one PostgreSQL database and one Redis instance:
+Go backend in one process (`cmd/server`) on one SQLite file (`$TIGA_DATA_DIR/tiga.db`, opened by `database.OpenSQLite`; pure-Go driver, CGO off). At start it runs `model.AutoMigrate`, recovers the runs a previous process left behind, and then starts:
 
-- **Web server** (`cmd/server`) — Fiber HTTP server serving the agents Vue app (`frontend/agent`), Pug pages (`pkg/views`), the REST API and the LLM proxy (`/llm-proxy/*`, `pkg/llmproxy` with `tigabackend`).
-- **Background service** (`cmd/service`) — runs `model.AutoMigrate`, then the agent workers (`pkg/agentruntime`), the scheduled-task runner (`pkg/agentscheduler`) and the cron jobs (`pkg/cronjobs`).
-- `cmd/admin` holds instance commands (`admin bootstrap`).
+- **Web server** — Fiber HTTP server serving the agents Vue app (`frontend/agent`), Pug pages (`pkg/views`), the REST API and the LLM proxy (`/llm-proxy/*`, `pkg/llmproxy` with `tigabackend`).
+- **Background work**, as goroutines — the agent workers (`pkg/agentruntime`), the scheduled-task runner (`pkg/agentscheduler`) and the cron jobs (`pkg/cronjobs`).
+- `server admin ...` holds instance commands (`cmd/server/admin.go`: `bootstrap`, and `backup PATH` for a consistent copy of the database).
+
+There is no Redis and no second process. State that used to live there is in the process or the database: live thread events go through the in-memory bus in `pkg/agentruntime/eventbus.go` (best effort; the SSE handler's catch-up query covers a dropped event), short-lived cached answers are in `pkg/cache` (always recomputable from the database; keep each cache's invalidation call when changing what it caches), and browser sessions and OIDC transactions are database rows (`pkg/middleware/sessionstore.go`, `pkg/oidcauth/store.go`). Do not add a design that needs a second server process: these three assume one.
 
 Request flow: Fiber middleware (`pkg/router/router.go`) → `middleware.RequiresUser` reads the session cookie and populates `c.Locals` with `user_id`, `org_id` and the role booleans → role middleware (`RequiresUserIsAdmin`, agent-admin checks) gates routes → handlers in `pkg/handlers/` query `database.DB` (package-level `*gorm.DB`).
 
 Agent sandboxes call back to `/api/v1/agent/*` with their per-agent key in the `X-Tiga-Auth` header (`middleware.RequireApiKey`, restricted to the agent routes) and reach the LLM proxy with a token derived from `LLM_PROXY_TOKEN_SECRET`. Under docker compose a sandbox calls the server directly at `http://tiga-server:3000` over its own network; a server run outside compose is reached over the public URLs `HOST` and `LLM_PROXY_PUBLIC_URL` instead.
 
-Async work flows through `pkg/queue/`: producers call `queue.PushJob(channelName, ...)`; consumers call `queue.Worker(channelName, pollInterval, numWorkers, workFunc)`, which claims rows via `SELECT ... FOR UPDATE SKIP LOCKED`. Workers must return `nil` (success), an error (failed), or `queue.ErrTryLater` (reset to pending for retry) — anything else is a bug.
+Async work flows through `pkg/queue/`: producers call `queue.PushJob(channelName, ...)`; consumers call `queue.Worker(channelName, pollInterval, numWorkers, workFunc)`, which claims a row with one `UPDATE ... RETURNING` statement (SQLite runs one write statement at a time, so two workers cannot claim the same row). Workers must return `nil` (success), an error (failed), or `queue.ErrTryLater` (reset to pending for retry) — anything else is a bug.
 
 ## Tenancy and visibility — the most important thing to check
 
@@ -27,13 +29,13 @@ Credit limits (per-user, per-agent, and the org's max credit budget) are checked
 Sandbox lifecycle is in `pkg/agentruntime/dockersandbox.go`. Inside every sandbox runs `sandboxd` (`cmd/sandboxd`, `pkg/sandboxd`), our own daemon: it runs commands and reads and writes files for the server. The server's client for it is `pkg/agentruntime/sandboxclient.go`, a thin layer on resty. `pkg/sandboxd/api` holds the wire types both sides import; change the API there, and bump `APIVersion` and the image label (`tiga.sandboxd.api` in `infra/agent-base.Dockerfile`) when a change is not backward compatible.
 
 - **One network per sandbox.** `sandboxd` has no authentication, so its network is its only guard. A change that puts two sandboxes on one network, or publishes port 8080 on anything but the engine's loopback, lets one agent run commands in another — flag it as high severity.
-- **Fixed addresses** for the server, the service and the sandbox on each network, and the server's address passed to the sandbox as an extra hosts entry. Docker's name lookup does not work under gVisor, and Docker reassigns dynamic addresses after a restart.
+- **Fixed addresses** for the server and the sandbox on each network (host number 3 is reserved: older networks gave it to the former background service), and the server's address passed to the sandbox as an extra hosts entry. Docker's name lookup does not work under gVisor, and Docker reassigns dynamic addresses after a restart.
 - **DNS** is written by the image entrypoint from `SANDBOX_DNS` on every start; Docker rewrites `resolv.conf` each time.
 - **The `runsc` runtime is registered with `--overlay2=none`** (`infra/gvisor/install.sh`); without it a sandbox loses its files when it stops.
-- **`restart=always`** on every sandbox, and the server and service rejoin sandbox networks at startup (`ReconcileSandboxNetworks`), because `docker compose up` replaces their containers.
+- **`restart=always`** on every sandbox, and the server rejoins sandbox networks at startup (`ReconcileSandboxNetworks`), because `docker compose up` replaces its container.
 - **The reaper only deletes this instance's sandboxes** (the `tiga.instance` label) and nothing when the list of names in use cannot be read.
 - A process that `sandboxd` no longer knows means the sandbox restarted (under gVisor, usually the memory limit); `finalizeExit` records that as a failed run. `sandboxd` keeps a finished process for a day for this reason.
-- **A sandbox keeps the image it was created from**, and so the `sandboxd` it was created with. The server refuses an image without the `tiga.sandboxd.api` label, and the service replaces sandboxes that lack it at start (`RecreateLegacySandboxes`); their files are lost.
+- **A sandbox keeps the image it was created from**, and so the `sandboxd` it was created with. The server refuses an image without the `tiga.sandboxd.api` label, and at start it replaces sandboxes that lack it (`RecreateLegacySandboxes`); their files are lost.
 - **`sandboxd` uses only the Go standard library**, so the image build downloads nothing for it. Keep it that way.
 - **Model provider keys are per org.** A team admin enters the AWS (Bedrock), OpenAI and OpenRouter keys on the Settings page; they are stored encrypted in `orgs.provider_credentials` (`pkg/model/orgcredentials.go`) and the proxy reads them for each request through `Backend.ProviderCredentials`. The server has no fallback keys: an org without a key gets a 403 that points at Settings. Flag as high severity a change that returns a key or its ciphertext from any API (the org JSON hides the column with `json:"-"`; the credentials routes return last-4 hints only), that lets a non-admin or another org reach the credentials routes, or that makes `tigabackend` fall back to the environment or the instance's AWS role. The shared Bedrock client is built with anonymous credentials for that last reason. S3 and SES still use the server's own AWS credentials. An `openrouter/<author>/<slug>` model goes to OpenRouter unchanged (`pkg/llmproxy/openrouter.go`) and is charged from the dollar cost OpenRouter reports (`Usage.CostUSD`, 1 USD = 1000 credits), not from the price table in `pkg/ai`; the model pickers head every model by whose key it uses (`KEY_PROVIDERS` in `frontend/agent/pages/models.js`).
 - **The terminal.** `sandboxd` also holds one interactive shell per sandbox on a pseudo-terminal (`/v1/terminals`, `pkg/sandboxd/terminal.go`); it runs on with nobody attached, and attaching is an HTTP upgrade to raw bytes. The browser reaches it only through the WebSocket relay `handlers.OpenHandsAgentTerminal`, which is a root shell for whoever passes its checks. Flag as high severity a change that removes `loadOwnedAgent` or the origin check from the relay, or the periodic `canStillAccessAgent` check that ends a terminal whose user lost access. Nothing may log what is typed or printed: it contains credentials. The routes were added without a new `APIVersion`, so a sandbox created before them answers 404 and the page says so (`ErrTerminalUnsupported`).
@@ -55,9 +57,21 @@ Also: sandbox processes run with `Timeout=0`; `waitHealthy` is a fast retry, not
 - Don't flag missing error handling/validation for cases that can't occur — trust internal code and framework guarantees; only validate at real system boundaries (user input, external APIs, sandbox callbacks).
 - Prefer flagging correctness bugs, tenancy/visibility gaps, credit-limit bypasses and job-queue return-value misuse over style nits.
 - A new handler belongs in its own file under `pkg/handlers/` with its route registered in `pkg/router/router.go` — flag handlers added elsewhere or left unregistered.
-- A new background worker should: define a channel constant in `pkg/queue/queue.go`, call `queue.Worker(...)` from its package, and be launched as a goroutine in `cmd/service/service.go`.
+- A new background worker should: define a channel constant in `pkg/queue/queue.go`, call `queue.Worker(...)` from its package, and be launched as a goroutine in `cmd/server/server.go` (`cmd/server/server_test.go` lists the workers that must start).
+
+## Database rules (SQLite)
+
+- **One writer.** Every transaction is `BEGIN IMMEDIATE`: it holds the write lock from its first line to commit. That is what serialises "check, then insert" code; there are no row locks and no advisory locks. Do not add `clause.Locking`.
+- **Keep transactions short and local.** Never call a sandbox, an LLM, email or any other network service inside `db.Transaction`: every other writer waits (up to 10s, then fails with "database is locked"). Do the call after commit and undo on failure (see `CreateUserForOrg`).
+- **Inside a transaction use only `tx`.** A statement on `database.DB` from inside the closure runs on another connection: a write waits for the lock the closure holds and then fails, and a read does not see the closure's uncommitted rows.
+- **A lock that must outlive a transaction** is an in-process lock from `pkg/keylock` (see the run-launch lock in `pkg/agentruntime/stop.go`).
+- **Times** are stored as UTC text and compared as text. Bind `time.Time` values (the driver converts them to UTC); do not use `now()` or build time strings by hand.
+- **JSON columns** are `type:text`. Read with `col ->> 'key'`, write with `json_set` / `json_patch` / `json_remove`. A JSON boolean reads as 1 or 0; write one with `json(?)` and `"true"`/`"false"`, never a bound Go bool. Postgres operators (`::`, `||` on JSON, `- 'key'`, `ILIKE`, `DISTINCT ON`) do not exist; `-` on a JSON column silently does arithmetic.
+- **Column types**: use `type:text` for strings and UUIDs. An unknown type name such as `string` gets numeric affinity and turns `"007"` into `7`. An auto-increment key must have no `type:` tag.
+- **Duplicates**: detect with `database.IsUniqueViolation(err, "column", ...)`, not by matching error text.
+- `pkg/database/sqlite_test.go` pins the driver behaviour all of this relies on; run it after a driver upgrade.
 
 ## Tests
 
-- Go: `make test` (sequential; Postgres test DB on :5444, Redis on :63333 — `make test-db` starts them). Sandbox integration tests need `-tags=sandbox_integration`, a prepared engine and the agent image (`make test-sandbox-integration`).
+- Go: `make test`. Each package opens its own temporary SQLite file (`testhelper.InitializeTestDatabase`), so nothing needs to be started and packages run in parallel. Do not use `t.Parallel()` inside a package: tests share the global `database.DB`. Sandbox integration tests need `-tags=sandbox_integration`, a prepared engine and the agent image (`make test-sandbox-integration`).
 - Front end: `make test-js` (vitest in `frontend/agent`).

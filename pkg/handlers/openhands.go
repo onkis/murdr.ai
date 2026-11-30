@@ -180,7 +180,7 @@ func finishSandboxSetup(db *gorm.DB, agentID uuid.UUID, setupErr error) {
 	if setupErr != nil {
 		err = q.Updates(map[string]any{
 			"status":   model.OH_AGENT_STATUS_ERRORED,
-			"settings": gorm.Expr("settings - 'sandbox_name'"),
+			"settings": gorm.Expr("json_remove(settings, '$.sandbox_name')"),
 		}).Error
 	} else {
 		err = q.Update("status", model.OH_AGENT_STATUS_RUNNING).Error
@@ -287,7 +287,7 @@ func ListOpenHandsAgents(c fiber.Ctx) error {
 	if search := strings.TrimSpace(filterHeader.SearchTerm); search != "" {
 		like := "%" + search + "%"
 		q = q.Where(
-			"agent_configs.name ILIKE ? OR users.name ILIKE ? OR agent_configs.settings->>'model' ILIKE ?",
+			"agent_configs.name LIKE ? OR users.name LIKE ? OR agent_configs.settings->>'model' LIKE ?",
 			like, like, like,
 		)
 	}
@@ -611,7 +611,7 @@ func deleteAgentConfigCascade(ctx context.Context, cfg *model.AgentConfig) error
 		return apiFindErr
 	}
 
-	middleware.ClearApiKeyCache(ctx, apiKey.Key)
+	middleware.ClearApiKeyCache(apiKey.Key)
 
 	if err := model.DeleteWorkingGroupMembershipForAgent(database.DB, cfg.ID); err != nil {
 		return err
@@ -798,7 +798,7 @@ func BulkAssignAgentsOwner(c fiber.Ctx) error {
 
 	// Drop the cached key identity so the new owner applies immediately.
 	for _, key := range agentKeys {
-		middleware.ClearApiKeyCache(c.RequestCtx(), key.Key)
+		middleware.ClearApiKeyCache(key.Key)
 	}
 
 	return c.JSON(fiber.Map{"updated": rowsAffected})
@@ -881,19 +881,19 @@ func BulkSetAgentsModel(c fiber.Ctx) error {
 		q = q.Where("user_id = ?", userId)
 	}
 
-	// jsonb_set only the keys actually provided, nested so each wraps the
+	// json_set only the keys actually provided, nested so each wraps the
 	// last — the rest of each agent's settings (sandbox_name, max_iters,
 	// etc.) are left untouched. A full settings replace would require
 	// loading and re-saving each row, which also risks the AgentConfig
 	// validation hooks that .Table() sidesteps.
-	updateExpr := "jsonb_set(settings, '{model}', to_jsonb(?::text), true)"
+	updateExpr := "json_set(settings, '$.model', ?)"
 	args := []interface{}{modelValue}
 	if apiKeyValue != "" {
-		updateExpr = fmt.Sprintf("jsonb_set(%s, '{api_key}', to_jsonb(?::text), true)", updateExpr)
+		updateExpr = fmt.Sprintf("json_set(%s, '$.api_key', ?)", updateExpr)
 		args = append(args, apiKeyValue)
 	}
 	if baseURLValue != "" {
-		updateExpr = fmt.Sprintf("jsonb_set(%s, '{base_url}', to_jsonb(?::text), true)", updateExpr)
+		updateExpr = fmt.Sprintf("json_set(%s, '$.base_url', ?)", updateExpr)
 		args = append(args, baseURLValue)
 	}
 
@@ -1008,39 +1008,40 @@ func BulkSetAgentsCreditLimits(c fiber.Ctx) error {
 	if !canManageAllAgents {
 		q = q.
 			Where("user_id = ?", userId).
-			Where("COALESCE((credit_limits->>'is_credit_limit_locked_by_admin')::boolean, false) = false")
+			Where("COALESCE(credit_limits->>'is_credit_limit_locked_by_admin', 0) IN (0, 'false')")
 	}
 
-	// jsonb_set only the keys actually provided, nested so each wraps the
-	// last — session_limit is left untouched either way (see the request
+	// json_set only the keys actually provided, nested so each wraps the
+	// last. Booleans go in through json(?): a bound Go bool would be stored
+	// as 1 or 0, which no longer unmarshals into a bool. session_limit is left untouched either way (see the request
 	// comment above).
 	updateExpr := "credit_limits"
 	args := []interface{}{}
 	if body.DailyLimit != nil {
-		updateExpr = fmt.Sprintf("jsonb_set(%s, '{daily_limit}', to_jsonb(?::int), true)", updateExpr)
+		updateExpr = fmt.Sprintf("json_set(%s, '$.daily_limit', ?)", updateExpr)
 		args = append(args, *body.DailyLimit)
-		updateExpr = fmt.Sprintf("jsonb_set(%s, '{daily_limit_enabled}', to_jsonb(?::bool), true)", updateExpr)
-		args = append(args, *body.DailyLimitEnabled)
+		updateExpr = fmt.Sprintf("json_set(%s, '$.daily_limit_enabled', json(?))", updateExpr)
+		args = append(args, strconv.FormatBool(*body.DailyLimitEnabled))
 	}
 	if body.WeeklyLimit != nil {
-		updateExpr = fmt.Sprintf("jsonb_set(%s, '{weekly_limit}', to_jsonb(?::int), true)", updateExpr)
+		updateExpr = fmt.Sprintf("json_set(%s, '$.weekly_limit', ?)", updateExpr)
 		args = append(args, *body.WeeklyLimit)
-		updateExpr = fmt.Sprintf("jsonb_set(%s, '{weekly_limit_enabled}', to_jsonb(?::bool), true)", updateExpr)
-		args = append(args, *body.WeeklyLimitEnabled)
+		updateExpr = fmt.Sprintf("json_set(%s, '$.weekly_limit_enabled', json(?))", updateExpr)
+		args = append(args, strconv.FormatBool(*body.WeeklyLimitEnabled))
 	}
 	if body.AbsoluteLimit != nil {
-		updateExpr = fmt.Sprintf("jsonb_set(%s, '{absolute_limit}', to_jsonb(?::int), true)", updateExpr)
+		updateExpr = fmt.Sprintf("json_set(%s, '$.absolute_limit', ?)", updateExpr)
 		args = append(args, *body.AbsoluteLimit)
-		updateExpr = fmt.Sprintf("jsonb_set(%s, '{absolute_limit_enabled}', to_jsonb(?::bool), true)", updateExpr)
-		args = append(args, *body.AbsoluteLimitEnabled)
+		updateExpr = fmt.Sprintf("json_set(%s, '$.absolute_limit_enabled', json(?))", updateExpr)
+		args = append(args, strconv.FormatBool(*body.AbsoluteLimitEnabled))
 	}
 	if body.IsCreditLimitLockedByAdmin != nil {
 		// Already validated above that only an agent admin reaches here —
 		// canManageAllAgents is therefore true, so the non-admin
 		// locked-agent WHERE filter above never excludes rows this branch
 		// needs to touch (including unlocking an already-locked agent).
-		updateExpr = fmt.Sprintf("jsonb_set(%s, '{is_credit_limit_locked_by_admin}', to_jsonb(?::bool), true)", updateExpr)
-		args = append(args, *body.IsCreditLimitLockedByAdmin)
+		updateExpr = fmt.Sprintf("json_set(%s, '$.is_credit_limit_locked_by_admin', json(?))", updateExpr)
+		args = append(args, strconv.FormatBool(*body.IsCreditLimitLockedByAdmin))
 	}
 
 	result := q.Update("credit_limits", gorm.Expr(updateExpr, args...))
@@ -1548,9 +1549,6 @@ func SubmitOpenHandsMessage(c fiber.Ctx) error {
 		RunnerUsed:         agentruntime.RunnerPi,
 	}
 	err = database.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", thread.ID.String()).Error; err != nil {
-			return err
-		}
 		var active int64
 		if err := tx.Model(&model.AgentMessageLog{}).
 			Where("agent_convo_thread_id = ? AND kind = ? AND status = ?",
@@ -1836,7 +1834,7 @@ func parseLastEventID(s string) (time.Time, bool) {
 //
 // On connect, the handler first drains any rows the client hasn't seen
 // (Last-Event-ID header or ?since=, both consulted) and emits them as
-// catch-up events. Then it subscribes to the agent's Redis events channel
+// catch-up events. Then it subscribes to the thread's live events
 // and forwards live rows until the connection closes.
 //
 // Auth is the standard cookie-session middleware (same as the rest of
@@ -1871,8 +1869,11 @@ func StreamOpenHandsMessages(c fiber.Ctx) error {
 	c.Set("X-Accel-Buffering", "no") // nginx: disable proxy buffering
 
 	c.RequestCtx().SetBodyStreamWriter(fasthttp.StreamWriter(func(w *bufio.Writer) {
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
+		// Subscribe before the replay, so that a row published while the
+		// replay runs is waiting in the subscription when the replay ends.
+		// emitByID drops the ones the replay already sent.
+		events, unsubscribe := agentruntime.SubscribeEvents(threadID)
+		defer unsubscribe()
 
 		writeEvent := func(row *model.AgentMessageLog) bool {
 			payload, jerr := json.Marshal(row)
@@ -1922,17 +1923,10 @@ func StreamOpenHandsMessages(c fiber.Ctx) error {
 			}
 		}
 
-		// 2) Live subscription. Each event payload is a row id; we look
-		// it up and stream the full row. New rows after the live cursor
-		// are also picked up via a periodic catch-up tick — defends
-		// against publish failures or events that arrived during the
-		// brief window between replay and subscribe.
-		sub, serr := agentruntime.SubscribeEvents(ctx, threadID)
-		if serr != nil {
-			logf("openhands sse: subscribe: %v", serr)
-			return
-		}
-		defer sub.Close()
+		// 2) Live events. Each row event payload is a row id; we look it
+		// up and stream the full row. New rows after the live cursor are
+		// also picked up via a periodic catch-up tick, which covers an
+		// event the subscription dropped because this client fell behind.
 
 		// Heartbeat to keep intermediate proxies happy (some idle out
 		// after 30s without traffic). One comment frame every 25s.
@@ -1940,8 +1934,8 @@ func StreamOpenHandsMessages(c fiber.Ctx) error {
 		defer hb.Stop()
 
 		// Periodic catch-up against the DB in case a published id never
-		// arrives (Redis bounce, missed message). 2s is well under the
-		// old polling cadence and adds negligible load.
+		// arrives (dropped event). 2s is well under the old polling
+		// cadence and adds negligible load.
 		catchup := time.NewTicker(2 * time.Second)
 		defer catchup.Stop()
 
@@ -1962,25 +1956,9 @@ func StreamOpenHandsMessages(c fiber.Ctx) error {
 			return true
 		}
 
-		msgCh := make(chan string, 16)
-		go func() {
-			for {
-				m, err := sub.ReceiveMessage(ctx)
-				if err != nil {
-					close(msgCh)
-					return
-				}
-				select {
-				case msgCh <- m.Payload:
-				case <-ctx.Done():
-					return
-				}
-			}
-		}()
-
 		for {
 			select {
-			case payload, ok := <-msgCh:
+			case payload, ok := <-events:
 				if !ok {
 					return
 				}

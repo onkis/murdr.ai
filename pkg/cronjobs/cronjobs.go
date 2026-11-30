@@ -3,6 +3,7 @@ package cronjobs
 import (
 	"context"
 	"log"
+	"runtime/debug"
 	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/agentscheduler"
 	"tiga-bot/pkg/database"
@@ -14,6 +15,18 @@ import (
 	"github.com/google/uuid"
 	"github.com/robfig/cron/v3"
 )
+
+// safely runs one job and contains a panic in it. The jobs run in the same
+// process as the web server, so a panic here must not end the process; the
+// job runs again at its next tick.
+func safely(name string, job func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("🚨 cron job %q panicked: %v\n%s", name, r, debug.Stack())
+		}
+	}()
+	job()
+}
 
 // Start all cron jobs
 func TimeBasedJobProducer() {
@@ -27,21 +40,21 @@ func TimeBasedJobProducer() {
 	// Register which functions to run and when with c.AddFunc()
 	// ⏰ - Sandbox Pool Digest Sync
 	sandboxPoolDigestSyncTime := "0 * * * *" // hourly
-	_, spdErr := c.AddFunc(sandboxPoolDigestSyncTime, agentruntime.PushPoolDigestSyncJob)
+	_, spdErr := c.AddFunc(sandboxPoolDigestSyncTime, func() { safely("pool digest sync", agentruntime.PushPoolDigestSyncJob) })
 	if spdErr != nil {
 		log.Println("Timer Job Failed - problem adding agentruntime.PushPoolDigestSyncJob to cron scheduler")
 	}
 
 	// ⏰ - Sandbox /tmp Clean
 	sandboxTmpCleanTime := "0 2 * * *" // every day at 2am
-	_, stcErr := c.AddFunc(sandboxTmpCleanTime, agentruntime.PushTmpCleanJob)
+	_, stcErr := c.AddFunc(sandboxTmpCleanTime, func() { safely("sandbox tmp clean", agentruntime.PushTmpCleanJob) })
 	if stcErr != nil {
 		log.Println("Timer Job Failed - problem adding agentruntime.PushTmpCleanJob to cron scheduler")
 	}
 
 	// ⏰ - Clean Up Old Jobs
 	cleanupOldJobsWorkerTime := "0 0 * * *" // every day at 12am
-	_, cleanupErr := c.AddFunc(cleanupOldJobsWorkerTime, queue.CleanUpOldJobs)
+	_, cleanupErr := c.AddFunc(cleanupOldJobsWorkerTime, func() { safely("clean up old jobs", queue.CleanUpOldJobs) })
 	if cleanupErr != nil {
 		log.Println("Timer Job Failed - problem cleaning up old jobs")
 	}
@@ -50,7 +63,7 @@ func TimeBasedJobProducer() {
 }
 
 func IntervalBasedJobProducer() context.CancelFunc {
-	// ⏰ - Write API usage to Postgres
+	// ⏰ - Write API usage to the database
 
 	ctx, cancel := context.WithCancel(context.Background())
 	go agentscheduler.PushDueScheduledTaskRuns(ctx)
@@ -65,7 +78,6 @@ func IntervalBasedJobProducer() context.CancelFunc {
 // every org with usage in the last 15s, so an org that just crossed its
 // budget is blocked on its next request.
 func reconcileAPIUseAccounting(ctx context.Context) {
-	redis := database.REDIS
 	db := database.DB
 
 	var recentOrgIds []uuid.UUID
@@ -78,7 +90,7 @@ func reconcileAPIUseAccounting(ctx context.Context) {
 	}
 
 	for _, orgId := range recentOrgIds {
-		if _, err := util.RefreshOrgSpendingLimitCache(ctx, db, redis, orgId); err != nil {
+		if _, err := util.RefreshOrgSpendingLimitCache(ctx, db, orgId); err != nil {
 			log.Println("problem refreshing org spending limit cache", orgId, err)
 		}
 	}
@@ -96,7 +108,7 @@ func reconcileAPIUseAccountingInterval(ctx context.Context) error {
 			return ctx.Err()
 
 		case <-ticker.C:
-			reconcileAPIUseAccounting(ctx)
+			safely("api use accounting", func() { reconcileAPIUseAccounting(ctx) })
 		}
 	}
 }

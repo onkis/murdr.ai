@@ -2,8 +2,6 @@ package agentruntime
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/docker/docker/api/types/container"
@@ -23,7 +22,10 @@ import (
 	"github.com/docker/docker/errdefs"
 	"github.com/docker/go-connections/nat"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
+	"gorm.io/gorm"
 
+	"tiga-bot/pkg/database"
+	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/sandboxd/api"
 )
 
@@ -70,7 +72,6 @@ const (
 	// the reaper and the network reconcile only touch their own instance's sandboxes.
 	sandboxInstanceLabel = "tiga.instance"
 	peerRoleServer       = "server"
-	peerRoleService      = "service"
 
 	// sandboxServerAlias is the name a sandbox uses for the server.
 	sandboxServerAlias = "tiga-server"
@@ -81,8 +82,10 @@ const (
 	sandboxSubnetBits = 28
 	hostGateway       = 1
 	hostServer        = 2
-	hostService       = 3
-	hostSandbox       = 4
+	// 3 was the background service, which is now part of the server. Sandbox
+	// networks made before that still hold the address, so it stays unused.
+	hostReserved = 3
+	hostSandbox  = 4
 
 	sandboxShmBytes  = 1 << 30 // headless Chromium needs a real /dev/shm
 	sandboxPidsLimit = 2048
@@ -125,15 +128,35 @@ type sandboxSettings struct {
 	Instance string
 }
 
-// sandboxInstanceID derives the instance from the database the server uses:
-// that database holds the agent configs that say which sandboxes are in use.
-func sandboxInstanceID() string {
-	conn := strings.TrimSpace(os.Getenv("PG_CONN"))
-	if conn == "" {
-		return "default"
+// sandboxInstanceID is the id stored in the database the server uses: that
+// database holds the agent configs that say which sandboxes are in use. With
+// no database open (unit tests that fake the engine) it is "default".
+//
+// The id is remembered per database handle, so the first call is the only one
+// that writes. Later calls may come from inside a transaction, where a write
+// on another connection would wait for the lock that transaction holds.
+func sandboxInstanceID() (string, error) {
+	db := database.DB
+	if db == nil {
+		return "default", nil
 	}
-	sum := sha256.Sum256([]byte(conn))
-	return hex.EncodeToString(sum[:6])
+	instanceIDCache.Lock()
+	defer instanceIDCache.Unlock()
+	if instanceIDCache.db == db {
+		return instanceIDCache.id, nil
+	}
+	id, err := model.InstanceID(db)
+	if err != nil {
+		return "", err
+	}
+	instanceIDCache.db, instanceIDCache.id = db, id
+	return id, nil
+}
+
+var instanceIDCache struct {
+	sync.Mutex
+	db *gorm.DB
+	id string
 }
 
 func loadSandboxSettings() (sandboxSettings, error) {
@@ -142,8 +165,12 @@ func loadSandboxSettings() (sandboxSettings, error) {
 		DNS:            envOr(sandboxDNSEnvVar, defaultSandboxDNS),
 		ServerPort:     envOr(sandboxServerPortEnvVar, defaultSandboxServerPort),
 		SELinuxDisable: isTruthy(os.Getenv(sandboxSELinuxDisableEnvVar)),
-		Instance:       sandboxInstanceID(),
 	}
+	instance, err := sandboxInstanceID()
+	if err != nil {
+		return s, err
+	}
+	s.Instance = instance
 	if s.Runtime == "" {
 		return s, errors.New(sandboxRuntimeEnvVar + " is not set; set it to the container runtime for agent sandboxes (runsc for gVisor)")
 	}
@@ -200,8 +227,6 @@ func peerHost(role string) int {
 	switch role {
 	case peerRoleServer:
 		return hostServer
-	case peerRoleService:
-		return hostService
 	}
 	return 0
 }
@@ -782,6 +807,13 @@ func ReconcileSandboxNetworks(ctx context.Context) {
 	if bx.networked {
 		log.Printf("sandbox networks: %s joined %d", bx.self.Role, n)
 	}
+}
+
+// SandboxesOff reports whether this process is configured without a sandbox
+// runtime. That is a deliberate choice, for work on the app with no engine;
+// agents cannot run in it.
+func SandboxesOff() bool {
+	return strings.TrimSpace(os.Getenv(sandboxRuntimeEnvVar)) == ""
 }
 
 // CheckSandboxEngine reports why agent sandboxes cannot run: the runtime is

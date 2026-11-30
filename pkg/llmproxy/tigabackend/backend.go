@@ -1,5 +1,5 @@
 // Package tigabackend implements llmproxy.Backend against the tiga-bot
-// Postgres/Redis stack: HMAC agent tokens, org and agent credit limits,
+// database stack: HMAC agent tokens, org and agent credit limits,
 // per-org provider keys, per-agent Tiga API key scrubbing, and TokenUseTrack
 // usage accounting.
 package tigabackend
@@ -12,6 +12,7 @@ import (
 	"log"
 	"sort"
 	"strings"
+	"tiga-bot/pkg/cache"
 	"time"
 
 	"tiga-bot/pkg/ai"
@@ -23,7 +24,6 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -32,23 +32,22 @@ const (
 	authCachePrefix = "llmproxy:auth:"
 )
 
-// Backend is the Postgres/Redis-backed llmproxy.Backend.
+// Backend is the database-backed llmproxy.Backend.
 type Backend struct{}
 
-// New returns the server backend. It reads database.DB and database.REDIS at
+// New returns the server backend. It reads database.DB at
 // request time, so it can be constructed before the database is connected.
 func New() *Backend { return &Backend{} }
 
 var _ llmproxy.Backend = (*Backend)(nil)
 
 // Authenticate verifies a bearer token, checks the org-level kill switch, and
-// returns the resolved agent context. Positive results are cached in Redis for
+// returns the resolved agent context. Positive results are cached in memory for
 // 30s to avoid DB hits during streamed conversations.
 //
 // Revocation lag: rotating an agent's nonce or flipping the org-level
-// llm_proxy_disabled flag takes effect within 30s of the next request. For
-// urgent revocation, operators can DEL the cache key (prefix llmproxy:auth:)
-// directly.
+// llm_proxy_disabled flag takes effect within 30s of the next request.
+// Restarting the server empties the cache, for an urgent revocation.
 func (b *Backend) Authenticate(ctx context.Context, raw string) (llmproxy.AgentCtx, error) {
 	if raw == "" {
 		return llmproxy.AgentCtx{}, errors.New("missing api key")
@@ -64,13 +63,11 @@ func (b *Backend) Authenticate(ctx context.Context, raw string) (llmproxy.AgentC
 
 	// Fast path — cached positive verification.
 	cacheKey := authCachePrefix + raw[:min(len(raw), 48)]
-	if cached, cerr := database.REDIS.Get(ctx, cacheKey).Result(); cerr == nil {
+	if cached, ok := cache.Get(cacheKey); ok {
 		var ac llmproxy.AgentCtx
 		if unmarshalAgentCtx(cached, &ac) == nil {
 			return ac, nil
 		}
-	} else if !errors.Is(cerr, redis.Nil) {
-		// Redis hiccup — fall through to DB.
 	}
 
 	var cfg model.AgentConfig
@@ -91,15 +88,14 @@ func (b *Backend) Authenticate(ctx context.Context, raw string) (llmproxy.AgentC
 	}
 
 	ac := llmproxy.AgentCtx{AgentID: agentID, OrgID: cfg.OrgId, UserID: cfg.UserId}
-	// Best-effort: a failed write just means the next request hits the DB.
-	_ = database.REDIS.Set(ctx, cacheKey, marshalAgentCtx(ac), authCacheTTL).Err()
+	cache.Set(cacheKey, marshalAgentCtx(ac), authCacheTTL)
 	return ac, nil
 }
 
 // ProviderCredentials returns the provider keys the caller's org saved on the
 // Settings page (model.OrgProviderCredentials). A provider the org has no key
 // for is left zero, and the proxy answers 403 for it; the server's own
-// environment is never a fallback. The keys are read from Postgres on every
+// environment is never a fallback. The keys are read from the database on every
 // request and not cached, so a key an admin changes or removes applies at
 // once.
 func (b *Backend) ProviderCredentials(ctx context.Context, ac llmproxy.AgentCtx) (llmproxy.Credentials, error) {
@@ -165,7 +161,7 @@ func (b *Backend) OverLimit(ctx context.Context, ac llmproxy.AgentCtx) (bool, er
 
 	// Check the org-wide limit first — cheapest check, and if the whole org
 	// is over budget there's no need to look at the individual agent.
-	isOrgOverLimit, orgErr := util.HasOrgReachedSpendingLimit(ctx, database.DB, database.REDIS, ac.OrgID)
+	isOrgOverLimit, orgErr := util.HasOrgReachedSpendingLimit(ctx, database.DB, ac.OrgID)
 	if orgErr != nil {
 		return false, orgErr
 	}
@@ -180,13 +176,13 @@ func (b *Backend) OverLimit(ctx context.Context, ac llmproxy.AgentCtx) (bool, er
 		return false, getAgentErr
 	}
 	// A disabled owner's agents may not spend: no live role, reject.
-	if _, ownerLive, roleErr := model.FindLiveRole(ctx, database.DB, database.REDIS, agent.UserId, agent.OrgId); roleErr != nil {
+	if _, ownerLive, roleErr := model.FindLiveRole(ctx, database.DB, agent.UserId, agent.OrgId); roleErr != nil {
 		return false, roleErr
 	} else if !ownerLive {
 		return true, nil
 	}
 
-	limitReached, _, limitErr := agent.HasAgentReachedSpendingLimit(ctx, database.DB, database.REDIS)
+	limitReached, _, limitErr := agent.HasAgentReachedSpendingLimit(ctx, database.DB)
 	if limitErr != nil {
 		return false, limitErr
 	}
@@ -195,7 +191,7 @@ func (b *Backend) OverLimit(ctx context.Context, ac llmproxy.AgentCtx) (bool, er
 	}
 
 	// Agent spend also counts toward its owner's personal credit limit.
-	userLimitErr := model.CheckUserSpendingLimitForOwner(ctx, database.DB, database.REDIS, agent.OrgId, agent.UserId, ai.AI_FEATURE_OPENHANDS_AGENT)
+	userLimitErr := model.CheckUserSpendingLimitForOwner(ctx, database.DB, agent.OrgId, agent.UserId, ai.AI_FEATURE_OPENHANDS_AGENT)
 	if errors.Is(userLimitErr, creditusage.ErrUserHasReachedCreditLimit) {
 		return true, nil
 	}

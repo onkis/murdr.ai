@@ -177,7 +177,7 @@ func (recordingViews) Render(writer io.Writer, name string, binding interface{},
 }
 
 // sharedSessionStorage mirrors production, where the strict and lax stores are
-// backed by the same Redis instance.
+// backed by the same storage.
 type sharedSessionStorage struct {
 	mu      sync.Mutex
 	entries map[string][]byte
@@ -402,7 +402,10 @@ func TestOIDCLoginRetiresTheSessionRecordsTheBrowserArrivedWith(t *testing.T) {
 	// Only the lax session, so the record under test is unambiguously the one
 	// the browser carries into the cross-site callback.
 	app.Get("/seed-lax-session", func(c fiber.Ctx) error {
-		lax := middleware.GetLaxSession(c)
+		lax, sessErr := middleware.GetLaxSession(c)
+		if sessErr != nil {
+			return sessErr
+		}
 		lax.Set("user_id", uuid.NewString())
 		return lax.Save()
 	})
@@ -442,7 +445,10 @@ func loginCodeForUser(t *testing.T, userID uuid.UUID) string {
 }
 
 func stageStrictSessionValue(c fiber.Ctx, value string) error {
-	sess := middleware.GetSession(c)
+	sess, sessErr := middleware.GetSession(c)
+	if sessErr != nil {
+		return sessErr
+	}
 	sess.Set("staged", value)
 	return sess.Save()
 }

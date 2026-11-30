@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/scrapingbee"
@@ -109,11 +110,11 @@ func TestApiWebSearch_OrgOverBudgetReturns402(t *testing.T) {
 	t.Cleanup(func() { scrapingbee.BaseURL = prevBase })
 
 	ctx := context.Background()
-	key := util.OrgSpendingLimitRedisKey(setup.Org.ID)
-	t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+	key := util.OrgSpendingLimitCacheKey(setup.Org.ID)
+	t.Cleanup(func() { cache.Del(key) })
 	assert.NoError(t, database.DB.Model(&model.Org{}).Where("id = ?", setup.Org.ID).Update("max_credit_budget", 100).Error)
 	assert.NoError(t, database.DB.Create(&model.ApiUse{OrgId: setup.Org.ID, CreditsUsed: 100}).Error)
-	_, err = util.RefreshOrgSpendingLimitCache(ctx, database.DB, database.REDIS, setup.Org.ID)
+	_, err = util.RefreshOrgSpendingLimitCache(ctx, database.DB, setup.Org.ID)
 	assert.NoError(t, err)
 
 	body, _ := json.Marshal(map[string]any{"query": "open source agent harness"})

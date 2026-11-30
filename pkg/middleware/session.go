@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -10,8 +11,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/extractors"
 	"github.com/gofiber/fiber/v3/middleware/session"
-	"github.com/gofiber/storage/redis/v3"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 var SessionStore *session.Store
@@ -22,21 +23,18 @@ const (
 	LaxSessionCookieName = "chrome_ext_token" //Deprecated
 )
 
-func InitSession() {
+// InitSession builds the two session stores on the sessions table of db.
+func InitSession(db *gorm.DB) {
 	sessionExpiration := 30 * (24 * time.Hour)
 	laxSessionExpiration := 30 * (24 * time.Hour) //Deprecated
 
-	// or just the url with all information
-	redisStore := redis.New(redis.Config{
-		URL:   os.Getenv("REDIS"),
-		Reset: false,
-	})
+	storage := NewGormSessionStorage(db)
 
 	var sessionConfig session.Config = session.Config{
 		IdleTimeout:    sessionExpiration,
 		Extractor:      extractors.FromCookie(SessionCookieName),
 		CookieHTTPOnly: true,
-		Storage:        redisStore,
+		Storage:        storage,
 		CookieSameSite: "Strict",
 	}
 
@@ -44,7 +42,7 @@ func InitSession() {
 		IdleTimeout:    laxSessionExpiration,
 		Extractor:      extractors.FromCookie(LaxSessionCookieName),
 		CookieHTTPOnly: true,
-		Storage:        redisStore,
+		Storage:        storage,
 		CookieSameSite: "Lax",
 	}
 
@@ -61,26 +59,27 @@ func InitSession() {
 // sessions and no longer recycles them on Save, so the caller must call
 // Release() once it is done with the session (Save first if it changed).
 //
-// TOOD: What is the right way to handle these errors? Is this right?
-func GetSession(c fiber.Ctx) *session.Session {
+// An error means the session record could not be read. The caller returns it
+// so that the one request fails; the process also runs the background workers
+// and must not exit over it.
+func GetSession(c fiber.Ctx) (*session.Session, error) {
 	sess, err := SessionStore.Get(c)
-	if err != nil { //TODO probably don't do this....
-		log.Fatalln("Can't get session!", err)
+	if err != nil {
+		return nil, fmt.Errorf("session unavailable: %w", err)
 	}
-	return sess
+	return sess, nil
 }
 
 // GetLaxSession loads the lax session; the caller must Release() it, as with
 // GetSession.
 //
-// TOOD: What is the right way to handle these errors? Is this right?
 // Deprecated
-func GetLaxSession(c fiber.Ctx) *session.Session {
+func GetLaxSession(c fiber.Ctx) (*session.Session, error) {
 	sess, err := LaxSessionStore.Get(c)
-	if err != nil { //TODO probably don't do this....
-		log.Fatalln("Can't get session!", err)
+	if err != nil {
+		return nil, fmt.Errorf("session unavailable: %w", err)
 	}
-	return sess
+	return sess, nil
 }
 
 // PreviousSessionIDs holds the session ids a request arrived with so that
@@ -123,20 +122,26 @@ func deleteSupersededSession(store *session.Store, id string, issuedID string) {
 }
 
 // SaveSession saves and then releases the session (Fiber v2's Save did both),
-// so the session must not be used afterwards.
-func SaveSession(session *session.Session) {
-	if sessionSaveErr := session.Save(); sessionSaveErr != nil {
-		log.Fatalln("could not save session!", sessionSaveErr)
+// so the session must not be used afterwards. The session is released whether
+// or not the save succeeds.
+func SaveSession(session *session.Session) error {
+	defer session.Release()
+	if err := session.Save(); err != nil {
+		return fmt.Errorf("could not save session: %w", err)
 	}
-	session.Release()
+	return nil
 }
 
 func SessionDataAsMap(c fiber.Ctx) map[string]any {
-	session := GetSession(c)
+	data := map[string]any{}
+	session, err := GetSession(c)
+	if err != nil {
+		log.Println("SessionDataAsMap:", err)
+		return data
+	}
 	defer session.Release()
 
 	keys := session.Keys()
-	data := map[string]any{}
 	for _, key := range keys {
 		name, ok := key.(string)
 		if !ok {

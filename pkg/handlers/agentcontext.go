@@ -173,7 +173,7 @@ func ListAgentContexts(c fiber.Ctx) error {
 
 	if search := strings.TrimSpace(filterHeader.SearchTerm); search != "" {
 		like := "%" + search + "%"
-		q = q.Where("agent_contexts.name ILIKE ? OR agent_contexts.content ILIKE ?", like, like)
+		q = q.Where("agent_contexts.name LIKE ? OR agent_contexts.content LIKE ?", like, like)
 	}
 
 	if t := c.Query("type"); t != "" {

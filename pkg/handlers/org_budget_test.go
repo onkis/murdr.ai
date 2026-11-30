@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/handlers"
 	"tiga-bot/pkg/middleware"
@@ -57,10 +58,9 @@ func setOrgBudget(t *testing.T, orgId uuid.UUID, budget int64) {
 
 func clearOrgLimitCache(t *testing.T, orgId uuid.UUID) {
 	t.Helper()
-	ctx := context.Background()
-	key := util.OrgSpendingLimitRedisKey(orgId)
-	require.NoError(t, database.REDIS.Del(ctx, key).Err())
-	t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+	key := util.OrgSpendingLimitCacheKey(orgId)
+	cache.Del(key)
+	t.Cleanup(func() { cache.Del(key) })
 }
 
 func TestOrgBudget_RaiseUnblocks(t *testing.T) {
@@ -72,7 +72,7 @@ func TestOrgBudget_RaiseUnblocks(t *testing.T) {
 	require.NoError(t, database.DB.Create(&model.ApiUse{OrgId: orgId, CreditsUsed: 120}).Error)
 
 	ctx := context.Background()
-	reached, err := util.HasOrgReachedSpendingLimit(ctx, database.DB, database.REDIS, orgId)
+	reached, err := util.HasOrgReachedSpendingLimit(ctx, database.DB, orgId)
 	require.NoError(t, err)
 	require.True(t, reached, "120 of 100 spent")
 
@@ -80,14 +80,14 @@ func TestOrgBudget_RaiseUnblocks(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, status)
 	assert.EqualValues(t, 200, orgBudget(t, orgId))
 
-	reached, err = util.HasOrgReachedSpendingLimit(ctx, database.DB, database.REDIS, orgId)
+	reached, err = util.HasOrgReachedSpendingLimit(ctx, database.DB, orgId)
 	require.NoError(t, err)
 	assert.False(t, reached, "raising the budget must unblock immediately")
 
 	// Lowering it below spend blocks again immediately too.
 	status = putOrgBody(t, newOrgUpdateApp(orgId, setup.Users[0].ID, true), orgId, `{"max_credit_budget": 50}`)
 	require.Equal(t, fiber.StatusOK, status)
-	reached, err = util.HasOrgReachedSpendingLimit(ctx, database.DB, database.REDIS, orgId)
+	reached, err = util.HasOrgReachedSpendingLimit(ctx, database.DB, orgId)
 	require.NoError(t, err)
 	assert.True(t, reached)
 }

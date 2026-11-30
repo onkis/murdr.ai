@@ -24,7 +24,7 @@ func TestCheckAgentAndUserSpendingLimit(t *testing.T) {
 		ac := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{})
 		insertAgentApiUse(t, orgId, ac.ID, 20, now)
 
-		err := model.CheckAgentAndUserSpendingLimit(context.Background(), database.DB, database.REDIS, orgId, ac.ID, "")
+		err := model.CheckAgentAndUserSpendingLimit(context.Background(), database.DB, orgId, ac.ID, "")
 		require.ErrorIs(t, err, creditusage.ErrUserHasReachedCreditLimit)
 	})
 
@@ -33,7 +33,7 @@ func TestCheckAgentAndUserSpendingLimit(t *testing.T) {
 		ac := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{DailyLimit: 5, DailyLimitEnabled: true})
 		insertAgentApiUse(t, orgId, ac.ID, 20, now)
 
-		err := model.CheckAgentAndUserSpendingLimit(context.Background(), database.DB, database.REDIS, orgId, ac.ID, "")
+		err := model.CheckAgentAndUserSpendingLimit(context.Background(), database.DB, orgId, ac.ID, "")
 		require.ErrorIs(t, err, creditusage.ErrOrgHasReachedCreditLimit)
 		require.ErrorIs(t, err, creditusage.ErrAgentHasReachedCreditLimit)
 		require.False(t, errors.Is(err, creditusage.ErrUserHasReachedCreditLimit))
@@ -45,7 +45,7 @@ func TestCheckAgentAndUserSpendingLimit(t *testing.T) {
 		insertUserApiUse(t, orgId, userId, 20, now)
 
 		ctx := creditusage.WithUserId(context.Background(), userId)
-		err := model.CheckAgentAndUserSpendingLimit(ctx, database.DB, database.REDIS, orgId, uuid.Nil, "")
+		err := model.CheckAgentAndUserSpendingLimit(ctx, database.DB, orgId, uuid.Nil, "")
 		require.ErrorIs(t, err, creditusage.ErrUserHasReachedCreditLimit)
 	})
 
@@ -55,13 +55,13 @@ func TestCheckAgentAndUserSpendingLimit(t *testing.T) {
 		insertUserApiUse(t, orgId, userId, 20, now)
 
 		ctx := creditusage.WithUserId(context.Background(), userId)
-		err := model.CheckAgentAndUserSpendingLimit(ctx, database.DB, database.REDIS, orgId, uuid.Nil, creditusage.FeatureEmailReply)
+		err := model.CheckAgentAndUserSpendingLimit(ctx, database.DB, orgId, uuid.Nil, creditusage.FeatureEmailReply)
 		require.NoError(t, err)
 	})
 
 	t.Run("no agent and no user is allowed", func(t *testing.T) {
 		orgId, _ := freshUser(t)
-		err := model.CheckAgentAndUserSpendingLimit(context.Background(), database.DB, database.REDIS, orgId, uuid.Nil, "test_feature")
+		err := model.CheckAgentAndUserSpendingLimit(context.Background(), database.DB, orgId, uuid.Nil, "test_feature")
 		require.NoError(t, err)
 	})
 
@@ -69,7 +69,7 @@ func TestCheckAgentAndUserSpendingLimit(t *testing.T) {
 		orgId, userId := freshUser(t)
 		insertUserApiUse(t, orgId, userId, 1_000_000, now)
 		ctx := creditusage.WithUserId(context.Background(), userId)
-		err := model.CheckAgentAndUserSpendingLimit(ctx, database.DB, database.REDIS, orgId, uuid.Nil, "")
+		err := model.CheckAgentAndUserSpendingLimit(ctx, database.DB, orgId, uuid.Nil, "")
 		require.NoError(t, err)
 	})
 
@@ -77,7 +77,7 @@ func TestCheckAgentAndUserSpendingLimit(t *testing.T) {
 		orgId, userId := freshUser(t)
 		setUserCreditLimits(t, userId, orgId, overDaily)
 		insertUserApiUse(t, orgId, userId, 20, now)
-		err := model.CheckUserSpendingLimitForOwner(context.Background(), database.DB, database.REDIS, orgId, userId, "")
+		err := model.CheckUserSpendingLimitForOwner(context.Background(), database.DB, orgId, userId, "")
 		require.ErrorIs(t, err, creditusage.ErrUserHasReachedCreditLimit)
 	})
 }

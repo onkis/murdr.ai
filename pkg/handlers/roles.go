@@ -121,7 +121,7 @@ func UpdateRole(ctx fiber.Ctx) error {
 		log.Println("Error saving role in UpdateRole", saveErr)
 		return saveErr
 	}
-	model.ClearLiveRoleCache(ctx.RequestCtx(), database.REDIS, orgId, role.UserId)
+	model.ClearLiveRoleCache(orgId, role.UserId)
 
 	return ctx.SendStatus(fiber.StatusOK)
 }
@@ -194,7 +194,7 @@ func UpdateRoleCreditLimits(ctx fiber.Ctx) error {
 	}
 
 	// Drop the cached "under limit" flag so the new limit applies at once.
-	model.ClearUserUnderLimitCache(ctx.RequestCtx(), database.REDIS, orgId, role.UserId)
+	model.ClearUserUnderLimitCache(orgId, role.UserId)
 
 	return ctx.JSON(limits)
 }
@@ -263,7 +263,7 @@ func BulkClearRoleCreditLimits(ctx fiber.Ctx) error {
 	}
 
 	return applyBulkRoleCreditLimits(ctx, orgId, body.RoleIds,
-		gorm.Expr(`COALESCE(credit_limits, '{}'::jsonb) || '{"daily_limit_enabled":false,"weekly_limit_enabled":false}'::jsonb`))
+		gorm.Expr(`json_patch(COALESCE(credit_limits, '{}'), '{"daily_limit_enabled":false,"weekly_limit_enabled":false}')`))
 }
 
 // applyBulkRoleCreditLimits writes value to credit_limits on the org's live
@@ -288,7 +288,7 @@ func applyBulkRoleCreditLimits(ctx fiber.Ctx, orgId uuid.UUID, roleIds []uuid.UU
 		return err
 	}
 	for _, userId := range userIds {
-		model.ClearUserUnderLimitCache(ctx.RequestCtx(), database.REDIS, orgId, userId)
+		model.ClearUserUnderLimitCache(orgId, userId)
 	}
 
 	return ctx.JSON(fiber.Map{"updated": result.RowsAffected})

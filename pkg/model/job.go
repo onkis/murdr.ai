@@ -6,19 +6,20 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
 type Job struct {
-	ID          uuid.UUID     `gorm:"type:uuid;primaryKey" json:"id"`
-	Channel     string        `gorm:"type:string;size:255;index:channel_status_started_at_stopped_at,priority:1;index:org_id_channel,priority:2;index:user_id_channel,priority:2;" json:"channel"`
-	Data        []byte        `gorm:"type:jsonb;default:'{}';not null" json:"data"`
-	Priority    int           `gorm:"type:integer" json:"priority"`
-	UserId      uuid.UUID     `gorm:"type:uuid;index:user_id_channel,priority:1;" json:"user_id"` //orgId and userId are mutually exclusive props
-	OrgId       uuid.UUID     `gorm:"type:uuid;index:org_id_channel,priority:1;" json:"org_id"`
-	Status      string        `gorm:"type:string;size:10;index:channel_status_started_at_stopped_at,priority:2" json:"status"`
-	LogBufferID uuid.NullUUID `gorm:"type:uuid;default:null;index:log_buffer_id_stopped_at,priority:1"`
-	ErrorDetail string        `gorm:"type:text" json:"error_detail"`
+	ID          uuid.UUID      `gorm:"type:text;primaryKey" json:"id"`
+	Channel     string         `gorm:"type:text;size:255;index:channel_status_started_at_stopped_at,priority:1;index:org_id_channel,priority:2;index:user_id_channel,priority:2;" json:"channel"`
+	Data        datatypes.JSON `gorm:"type:text;default:'{}';not null" json:"data"`
+	Priority    int            `gorm:"type:integer" json:"priority"`
+	UserId      uuid.UUID      `gorm:"type:text;index:user_id_channel,priority:1;" json:"user_id"` //orgId and userId are mutually exclusive props
+	OrgId       uuid.UUID      `gorm:"type:text;index:org_id_channel,priority:1;" json:"org_id"`
+	Status      string         `gorm:"type:text;size:10;index:channel_status_started_at_stopped_at,priority:2" json:"status"`
+	LogBufferID uuid.NullUUID  `gorm:"type:text;default:null;index:log_buffer_id_stopped_at,priority:1"`
+	ErrorDetail string         `gorm:"type:text" json:"error_detail"`
 
 	StartedAt sql.NullTime `gorm:"index:channel_status_started_at_stopped_at,priority:3" json:"started_at"`
 	StoppedAt sql.NullTime `gorm:"index:channel_status_started_at_stopped_at,priority:4;index:log_buffer_id_stopped_at,priority:2" json:"stopped_at"`

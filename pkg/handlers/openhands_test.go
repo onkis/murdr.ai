@@ -2,7 +2,6 @@ package handlers_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/handlers"
 	"tiga-bot/pkg/middleware"
@@ -1695,7 +1695,7 @@ func TestBulkAssignAgentsOwner(t *testing.T) {
 		require.NoError(t, database.DB.Create(&otherKey).Error)
 
 		cacheKey := "apikey:" + key.Key
-		require.NoError(t, database.REDIS.Set(context.Background(), cacheKey, "stale", time.Minute).Err())
+		cache.Set(cacheKey, "stale", time.Minute)
 
 		app := newOpenHandsAdminTestApp(alice.ID, org.ID, false, true)
 		res, _ := bulkAssignAgentsOwner(t, app, handlers.BulkAssignAgentsOwnerRequest{
@@ -1712,9 +1712,7 @@ func TestBulkAssignAgentsOwner(t *testing.T) {
 		require.NoError(t, database.DB.Where("id = ?", otherKey.ID).First(&persistedOther).Error)
 		assert.Equal(t, bob.ID, persistedOther.UserId, "non-agent keys must be untouched")
 
-		exists, err := database.REDIS.Exists(context.Background(), cacheKey).Result()
-		require.NoError(t, err)
-		assert.Zero(t, exists, "cached key identity must be cleared")
+		assert.False(t, cache.Exists(cacheKey), "cached key identity must be cleared")
 	})
 
 	t.Run("RequireApiKey resolves the agent's key to the new owner after reassignment", func(t *testing.T) {

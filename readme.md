@@ -105,7 +105,7 @@ This builds `infra/agent-base.Dockerfile` straight into the sandbox engine, for 
 make up
 ```
 
-This starts Postgres, Redis, the background service (it runs the database migrations first) and the web server, on the sandbox engine. Postgres and Redis are not published on the host. The service refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
+This starts the server, on the sandbox engine. It is one process: it runs the database migrations, then the web server, the agent workers, the scheduler and the cron jobs. All data is one SQLite file in the `tigadata` volume (see [Data and backups](#data-and-backups)). The server refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
 
 On macOS these commands run against the Lima VM. To use `docker` yourself against it, set `DOCKER_HOST=unix://$HOME/.lima/tiga-bot/sock/docker.sock`.
 
@@ -114,7 +114,7 @@ On macOS these commands run against the Lima VM. To use `docker` yourself agains
 Either set `BOOTSTRAP_ADMIN_EMAIL` (and optionally `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ORG_NAME`) in `.env` before starting — the server creates the team and its admin on first start — or run:
 
 ```bash
-docker compose exec server admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"
+docker compose exec server tiga-bot-server admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"
 ```
 
 Bootstrap runs once; it refuses when the instance already has a team.
@@ -149,21 +149,42 @@ There is no automated end-to-end test of a real install. After setting one up, c
 ## How sandboxes are isolated
 
 - Each sandbox is a container run by gVisor, which puts its own kernel between the agent's code and the host kernel.
-- Each sandbox has its own network. The server and the service join every sandbox network; sandboxes cannot reach each other.
+- Each sandbox has its own network. The server joins every sandbox network; sandboxes cannot reach each other.
 - A sandbox reaches the internet, the server's API and the LLM proxy. `sandboxd`, the daemon inside it that the server drives, has no password of its own, so that private network is what protects it.
-- The server and the service hold the Docker socket, which is full control of the engine. Do not share the engine with unrelated workloads.
+- The server holds the Docker socket, which is full control of the engine. Do not share the engine with unrelated workloads.
 - When a sandbox hits its 4 GB memory limit, gVisor stops and restarts the whole sandbox. Its files are kept; a run in progress fails with a message saying so.
 - `SANDBOX_RUNTIME=runc` in `.env` runs sandboxes as plain containers, without gVisor. That is a weaker boundary; use it only where gVisor cannot run.
 
 ## Configuration
 
-`.env.example` lists every variable the code reads, grouped as required, optional, and development/test, with what each one does. Docker Compose sets `RUN_ENV`, `PG_CONN`, `REDIS`, `PORT` and `SERVICE_PORT` for the containers itself.
+`.env.example` lists every variable the code reads, grouped as required, optional, and development/test, with what each one does. Docker Compose sets `RUN_ENV`, `TIGA_DATA_DIR` and `PORT` for the container itself.
+
+## Data and backups
+
+Everything tiga-bot stores is in one SQLite file, `tiga.db`, in the directory `TIGA_DATA_DIR` (`/data` in the container, on the `tigadata` volume; `./data` for a host run). Two more files sit next to it while the server runs, `tiga.db-wal` and `tiga.db-shm`.
+
+Back up with the server's own command, which is safe while it is running:
+
+```bash
+docker compose exec server tiga-bot-server admin backup /data/backup-$(date +%F).db
+docker compose cp server:/data/backup-$(date +%F).db .
+```
+
+Do not copy `tiga.db` from a running server: recent writes are still in the `-wal` file and the copy can be inconsistent. To restore, stop the server, replace `tiga.db` with a backup, delete `tiga.db-wal` and `tiga.db-shm`, and start again. Sandboxes belong to the instance id stored in the database, so they stay attached after a restore.
+
+### Upgrading from a version that used Postgres
+
+Earlier versions stored data in a Postgres container. There is no import: this version starts with an empty database, and you create the first admin again (step 6). After upgrading:
+
+- `make up` and `make dev` remove the old `postgres` container. Its volume (`tiga-bot_pgdata`) is kept; delete it with `docker volume rm tiga-bot_pgdata` once you no longer need the old data.
+- Sandboxes created by the old version are not known to the new database and are not cleaned up. List them with `docker ps -a --filter label=tiga.sandbox` and remove them and their `tiga-sbx-*` networks by hand.
+- `PG_CONN`, `POSTGRES_*`, `PG_MAX_CONN`, `PG_TEST_CONN` and `PG_TEST_ADMIN_CONN` in `.env` are no longer read.
 
 ## The daemon inside a sandbox
 
 Every sandbox runs `sandboxd` (`cmd/sandboxd`), which the server uses to run commands and to read and write files there. It is built from this repository into the agent image, and the image carries a `tiga.sandboxd.api` label that says which version of its API it speaks.
 
-A sandbox keeps the image it was created from. After an update of tiga-bot that changes that API, rebuild the image with `make build-agent-image` before starting the stack. The server refuses to create a sandbox from an image without the right label. At start, the service replaces existing sandboxes whose image lacks it with new ones from the current image: **the files in a replaced sandbox are lost**. A sandbox whose own image is still the old one is left in place, and its runs fail with a message that names the image, until the image is rebuilt.
+A sandbox keeps the image it was created from. After an update of tiga-bot that changes that API, rebuild the image with `make build-agent-image` before starting the stack. The server refuses to create a sandbox from an image without the right label. At start, the server replaces existing sandboxes whose image lacks it with new ones from the current image: **the files in a replaced sandbox are lost**. A sandbox whose own image is still the old one is left in place, and its runs fail with a message that names the image, until the image is rebuilt.
 
 ## The agent program: pi
 
@@ -188,52 +209,50 @@ The image also carries a headless Chromium and the Playwright CLI (`playwright-c
 ### The stack with live reload
 
 ```bash
-make dev                          # the stack, with the server and service under air
-make logs                         # follow the server and service logs from another terminal
+make dev                          # the stack, with the server under air
+make logs                         # follow the server log from another terminal
 ```
 
-`make dev` runs the same four containers as `make up`, on the same engine, but the server and the service run from your source tree (`docker-compose.dev.yml`). Save a Go file and [air](https://github.com/air-verse/air) rebuilds and restarts that binary inside its container, in a few seconds. The containers stay up, so Postgres, Redis and the sandbox networks are left alone, and sandboxes reach the server the same way as in production. The first start compiles every dependency and takes a minute or two; later starts reuse the build cache.
+`make dev` runs the same containers as `make up`, on the same engine, but the server runs from your source tree (`docker-compose.dev.yml`). Save a Go file and [air](https://github.com/air-verse/air) rebuilds and restarts the binary inside its container, in a few seconds. The restart interrupts the agent runs in progress; the server picks them up again when it starts. The container stays up, so the sandbox networks are left alone, and sandboxes reach the server the same way as in production. The first start compiles every dependency and takes a minute or two; later starts reuse the build cache.
 
 The containers run with `RUN_ENV=DEV`:
 
 - Open `http://localhost:3000`. No https URL or tunnel is needed, and `HOST` is set to that address (override it with `DEV_HOST`).
 - Login codes are printed in the server log instead of emailed.
 - Pug views are read from disk, and the CSS and the Vue app are rebuilt on each page load, so a front-end change needs only a browser reload.
-- To create the first admin, set `BOOTSTRAP_*` in `.env` or run `docker compose exec server go run ./cmd/admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"`.
+- To create the first admin, set `BOOTSTRAP_*` in `.env` or run `docker compose exec server go run ./cmd/server admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"`.
 
 Things to know:
 
 - The source tree is mounted read-only and air polls it for changes, because file events do not cross from macOS into the Lima VM.
 - Files in `pkg/static/files` are copied into the container before each Go build, so a new image or icon shows up after the next rebuild (`docker compose restart server` forces one).
 - The container has its own Linux `node_modules`, built into the dev image. After changing `frontend/package-lock.json`, run `make dev` again to rebuild it.
-- A change to `.env` or to `infra/dev/air-*.toml` needs `make dev` again or `docker compose restart server service`.
-- `make dev` and `make up` share containers and data. Running one replaces the other's server and service; `make down` stops either.
+- A change to `.env` or to `infra/dev/air-*.toml` needs `make dev` again or `docker compose restart server`.
+- `make dev` and `make up` share containers and data. Running one replaces the other's server; `make down` stops either.
 
 ### The binaries on the host
 
 Run the binaries on the host with live reload:
 
 ```bash
-make test-db                      # Postgres :5444 and Redis :63333 for tests
-make run-service                  # background service (runs the database migrations)
-make run-web                      # server, via ./bin/air
+make run-web                      # server, via ./bin/air (runs the database migrations)
 ```
 
-`make run-web` and `make run-service` use [air](https://github.com/air-verse/air) from `./bin/air`. Install it with `go install github.com/air-verse/air@latest`, then copy or link the binary to `bin/air`.
+`make run-web` uses [air](https://github.com/air-verse/air) from `./bin/air`. Install it with `go install github.com/air-verse/air@latest`, then copy or link the binary to `bin/air`.
 
-A server or service run on the host is not on the sandbox networks. With `SANDBOX_RUNTIME` set it still drives sandboxes, through a port published on the engine's loopback, but those sandboxes call back over `HOST` and `LLM_PROXY_PUBLIC_URL`, which must then be public URLs. Leave `SANDBOX_RUNTIME` empty to work on the app without sandboxes.
+A server run on the host is not on the sandbox networks. With `SANDBOX_RUNTIME` set it still drives sandboxes, through a port published on the engine's loopback, but those sandboxes call back over `HOST` and `LLM_PROXY_PUBLIC_URL`, which must then be public URLs. Leave `SANDBOX_RUNTIME` empty to work on the app without sandboxes.
 
-For host runs, point `PG_CONN` and `REDIS` in `.env` at your own Postgres and Redis, and set `RUN_ENV=DEV` (with `PRODUCTION` the session cookie is `Secure`, so signing in over `http://localhost` fails). On a fresh database start `make run-service` first and let it finish its migrations before `make run-web`: the server does not migrate, and with `BOOTSTRAP_*` set it creates the first admin at start, which needs the tables. With `RUN_ENV=DEV` the server rebuilds the CSS and the Vue app on request (needs `cd frontend && npm ci`), serves files from disk, and logs login codes instead of emailing them.
+For host runs the database is `./data/tiga.db` (set `TIGA_DATA_DIR` to move it). Set `RUN_ENV=DEV` (with `PRODUCTION` the session cookie is `Secure`, so signing in over `http://localhost` fails). The server migrates the database when it starts, and with `BOOTSTRAP_*` set it then creates the first admin. With `RUN_ENV=DEV` the server rebuilds the CSS and the Vue app on request (needs `cd frontend && npm ci`), serves files from disk, and logs login codes instead of emailing them.
 
 Tests:
 
 ```bash
-make test                         # Go tests, sequential, against the test DB
+make test                         # Go tests; each package uses its own temporary SQLite file
 make test-js                      # front-end tests (vitest)
 make test-sandbox-integration     # real sandboxes; needs `make sandbox-host` and the agent image
 ```
 
-Repository layout: `cmd/` (server, service, admin, and sandboxd, which is built into the agent image), `pkg/` (Go packages; `pkg/agentruntime` runs agents and their sandboxes, `pkg/sandboxd` is the daemon inside each sandbox), `frontend/agent` (the Vue app), `pkg/views` (Pug pages), `infra/` (the agent image and the gVisor installer).
+Repository layout: `cmd/` (server, and sandboxd, which is built into the agent image), `pkg/` (Go packages; `pkg/agentruntime` runs agents and their sandboxes, `pkg/sandboxd` is the daemon inside each sandbox), `frontend/agent` (the Vue app), `pkg/views` (Pug pages), `infra/` (the agent image and the gVisor installer).
 
 ### The iOS app
 

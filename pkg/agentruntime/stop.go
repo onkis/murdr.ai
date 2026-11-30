@@ -2,12 +2,12 @@ package agentruntime
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"log"
 	"time"
 
+	"tiga-bot/pkg/keylock"
 	"tiga-bot/pkg/model"
 
 	"github.com/google/uuid"
@@ -41,51 +41,27 @@ var killRunProcess = func(ctx context.Context, sandbox, procName string) error {
 	return bx.KillProcess(ctx, sandbox, procName)
 }
 
-// runLaunchLockKey maps the message UUID onto PostgreSQL's 64-bit advisory-lock
-// namespace. Message IDs are random UUIDs, so using their first 64 bits retains
-// the same collision resistance needed for this short-lived coordination lock.
-func runLaunchLockKey(parentID uuid.UUID) int64 {
-	return int64(binary.BigEndian.Uint64(parentID[:8]))
+// RunLaunchLockKey names the in-process lock (pkg/keylock) held while one
+// run's process is being started. Exported so a test in another package can
+// hold it to stand in for a launch that has not returned yet.
+func RunLaunchLockKey(parentID uuid.UUID) string {
+	return "run-launch:" + parentID.String()
 }
 
-// acquireRunLaunchLock holds a transaction-level advisory lock. The process
-// name is persisted only after this succeeds, so any observer that can see the
-// name can also discover whether Process.New is still in flight. Transaction
-// scope is intentional: unlike a persisted flag, the lock is released
-// automatically if this service or its database connection exits.
-func acquireRunLaunchLock(ctx context.Context, db *gorm.DB, parentID uuid.UUID) (*gorm.DB, error) {
-	tx := db.WithContext(ctx).Begin()
-	if tx.Error != nil {
-		return nil, tx.Error
-	}
-	if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", runLaunchLockKey(parentID)).Error; err != nil {
-		_ = tx.Rollback().Error
-		return nil, err
-	}
-	return tx, nil
+// acquireRunLaunchLock waits for the launch lock of one run. The process name
+// is persisted only while it is held, so any observer that can see the name
+// can also discover whether Process.New is still in flight.
+//
+// It is a lock in this process, not in the database: tiga-bot is one process,
+// and a database transaction must never stay open across a sandbox call (it
+// would hold the write lock and block every other writer). If the process
+// dies the lock goes with it, and RecoverStuckRuns deals with the rows.
+func acquireRunLaunchLock(parentID uuid.UUID) (release func()) {
+	return keylock.Lock(RunLaunchLockKey(parentID))
 }
 
-func tryAcquireRunLaunchLock(ctx context.Context, db *gorm.DB, parentID uuid.UUID) (*gorm.DB, bool, error) {
-	tx := db.WithContext(ctx).Begin()
-	if tx.Error != nil {
-		return nil, false, tx.Error
-	}
-	var acquired bool
-	if err := tx.Raw("SELECT pg_try_advisory_xact_lock(?)", runLaunchLockKey(parentID)).Scan(&acquired).Error; err != nil {
-		_ = tx.Rollback().Error
-		return nil, false, err
-	}
-	if !acquired {
-		_ = tx.Rollback().Error
-		return nil, false, nil
-	}
-	return tx, true, nil
-}
-
-func releaseRunLaunchLock(tx *gorm.DB, parentID uuid.UUID) {
-	if err := tx.Rollback().Error; err != nil {
-		log.Printf("release process launch lock for run %s: %v", parentID, err)
-	}
+func tryAcquireRunLaunchLock(parentID uuid.UUID) (release func(), acquired bool) {
+	return keylock.TryLock(RunLaunchLockKey(parentID))
 }
 
 // KillRunProcess kills the sandbox process recorded against one run message,
@@ -101,14 +77,11 @@ func releaseRunLaunchLock(tx *gorm.DB, parentID uuid.UUID) {
 // success only after the launch lock is available: at that point no launcher
 // can create the missing process later.
 func KillRunProcess(ctx context.Context, db *gorm.DB, parentID uuid.UUID) error {
-	launchLock, acquired, err := tryAcquireRunLaunchLock(ctx, db, parentID)
-	if err != nil {
-		return err
-	}
+	release, acquired := tryAcquireRunLaunchLock(parentID)
 	if !acquired {
 		return ErrRunLaunchPending
 	}
-	defer releaseRunLaunchLock(launchLock, parentID)
+	defer release()
 
 	var parent model.AgentMessageLog
 	if err := db.WithContext(ctx).Where("id = ?", parentID).First(&parent).Error; err != nil {
@@ -180,14 +153,10 @@ func stopParent(ctx context.Context, db *gorm.DB, threadID uuid.UUID, parent mod
 	// that the process is live. Without this handshake StopRun can return
 	// success on ProcessNotFound and the pending launch can create the process
 	// afterward.
-	launchLock, err := acquireRunLaunchLock(ctx, db, parent.ID)
-	if err != nil {
-		return fmt.Errorf("wait for process launch of run %s: %w", parent.ID, err)
-	}
-	defer releaseRunLaunchLock(launchLock, parent.ID)
+	defer acquireRunLaunchLock(parent.ID)()
 
 	// The launch or another stop may have completed while this caller waited.
-	// Reload under the advisory lock before acting on the process name.
+	// Reload under the launch lock before acting on the process name.
 	if err := db.WithContext(ctx).Where("id = ?", parent.ID).First(&parent).Error; err != nil {
 		return err
 	}

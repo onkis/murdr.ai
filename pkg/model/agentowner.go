@@ -35,8 +35,7 @@ var (
 // including soft-deleted agents so their late spend is still attributed. The
 // org filter keeps a usage row from being stamped with another tenant's user
 // when its org and agent don't match. It is cached in-process because
-// ApiUse.BeforeCreate calls it on every agent spend row and has no Redis
-// client. An agent not found in orgId returns uuid.Nil and no error.
+// ApiUse.BeforeCreate calls it on every agent spend row. An agent not found in orgId returns uuid.Nil and no error.
 func AgentOwnerId(db *gorm.DB, orgId, agentId uuid.UUID) (uuid.UUID, error) {
 	if db == nil {
 		return uuid.Nil, errors.New("db is nil | agentowner.go#AgentOwnerId")

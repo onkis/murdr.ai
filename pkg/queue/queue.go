@@ -47,9 +47,10 @@ func CleanUpOldJobs() {
 		log.Println("Problem cleaning up old work jobs", delErr)
 	}
 
-	vacuumErr := db.Exec("VACUUM ANALYZE jobs").Error
-	if vacuumErr != nil {
-		log.Println("Problem vacuuming jobs table", vacuumErr)
+	// Refreshes the query planner's statistics where SQLite thinks it is worth it.
+	optimizeErr := db.Exec("PRAGMA optimize").Error
+	if optimizeErr != nil {
+		log.Println("Problem optimizing the database", optimizeErr)
 	}
 
 	log.Println("Finished Running Job cleanup. Sleeping for 24 hours...")
@@ -141,23 +142,25 @@ func doWork(channelName string, waitTime time.Duration, workFunc func(job *model
 			isFirstRun = false
 		}
 
+		// One statement claims a job: SQLite runs a write statement alone, so
+		// two workers on a channel can never claim the same row.
 		job := model.Job{}
+		claimedAt := time.Now().UTC()
 		jobErr := database.DB.Raw(`
-			Update jobs SET
-			started_at = now(),
-			updated_at = now()
+			UPDATE jobs SET
+			started_at = ?,
+			updated_at = ?
 			WHERE id IN(
-				SELECT id FROM jobs 
+				SELECT id FROM jobs
 				WHERE channel = ?
 				AND status = ?
 				AND started_at is NULL
 				AND stopped_at is NULL
 				ORDER BY priority DESC
 				LIMIT 1
-				FOR UPDATE SKIP LOCKED
 			)
 			RETURNING id, channel, data, priority, user_id, status, error_detail, started_at, stopped_at, created_at, updated_at, org_id, log_buffer_id
-	`, channelName, PENDING).Scan(&job).Error
+	`, claimedAt, claimedAt, channelName, PENDING).Scan(&job).Error
 
 		if jobErr != nil {
 			return jobErr

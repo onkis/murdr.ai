@@ -9,11 +9,11 @@ import (
 )
 
 type AgentMemory struct {
-	ID uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
+	ID uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
 
-	UserId  uuid.UUID `gorm:"type:uuid;" json:"user_id"` /* UUID */
-	OrgId   uuid.UUID `gorm:"type:uuid;" json:"org_id"`  /* UUID */
-	AgentId uuid.UUID `gorm:"type:uuid;" json:"agent_id"`
+	UserId  uuid.UUID `gorm:"type:text;" json:"user_id"` /* UUID */
+	OrgId   uuid.UUID `gorm:"type:text;" json:"org_id"`  /* UUID */
+	AgentId uuid.UUID `gorm:"type:text;" json:"agent_id"`
 
 	IsEnabled bool `gorm:"type:boolean;" json:"is_enabled"`
 

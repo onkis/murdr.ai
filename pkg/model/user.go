@@ -14,12 +14,12 @@ import (
 // User is a person who signs in. OIDC sign-ins link to it through
 // AuthIdentity (AuthIdentity.UserID); org membership lives on Role.
 type User struct {
-	ID              uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	Name            string    `gorm:"type:string;size:255;" validate:"max=255" json:"name"`
-	Email           string    `gorm:"type:string;size:255;" json:"email" validate:"required,email,min=6,max=255"`
+	ID              uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
+	Name            string    `gorm:"type:text;size:255;" validate:"max=255" json:"name"`
+	Email           string    `gorm:"type:text;size:255;" json:"email" validate:"required,email,min=6,max=255"`
 	IsEmailVerified bool      `gorm:"type:boolean;default:false;not null" json:"is_email_verified"`
 	// Timezone is the IANA zone a user's agents schedule tasks in by default.
-	Timezone  string    `gorm:"type:string;size:255;default:'US/Eastern'" json:"timezone" validate:"max=255"`
+	Timezone  string    `gorm:"type:text;size:255;default:'US/Eastern'" json:"timezone" validate:"max=255"`
 	CreatedAt time.Time `gorm:"autoCreateTime"`
 	UpdatedAt time.Time `gorm:"autoUpdateTime"`
 }

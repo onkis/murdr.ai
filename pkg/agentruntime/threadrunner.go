@@ -40,15 +40,12 @@ func runThread(threadID uuid.UUID) {
 // claimNextPendingPrompt atomically changes the thread's oldest PENDING user_prompt row to RUNNING and returns its id.
 // One UPDATE prevents two concurrent runners from claiming the same row.
 // The NOT EXISTS condition rejects a claim while any user_prompt in the thread is RUNNING.
-// This condition includes web-submitted rows, which start as RUNNING. The advisory lock serializes the claims for the thread.
+// This condition includes web-submitted rows, which start as RUNNING. The transaction holds the database write lock, so claims run one at a time.
 func claimNextPendingPrompt(db *gorm.DB, threadID uuid.UUID) (uuid.UUID, bool) {
 	var claimed struct{ ID uuid.UUID }
 	err := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", threadID.String()).Error; err != nil {
-			return err
-		}
 		return tx.Raw(`
-			UPDATE agent_message_logs SET status = ?, updated_at = now()
+			UPDATE agent_message_logs SET status = ?, updated_at = ?
 			WHERE id = (
 				SELECT id FROM agent_message_logs
 				WHERE agent_convo_thread_id = ? AND kind = ? AND status = ?
@@ -59,7 +56,7 @@ func claimNextPendingPrompt(db *gorm.DB, threadID uuid.UUID) (uuid.UUID, bool) {
 				WHERE agent_convo_thread_id = ? AND kind = ? AND status = ?
 			)
 			RETURNING id`,
-			model.OH_MSG_STATUS_RUNNING,
+			model.OH_MSG_STATUS_RUNNING, time.Now().UTC(),
 			threadID, model.OH_MSG_KIND_USER_PROMPT, model.OH_MSG_STATUS_PENDING,
 			threadID, model.OH_MSG_KIND_USER_PROMPT, model.OH_MSG_STATUS_RUNNING,
 		).Scan(&claimed).Error

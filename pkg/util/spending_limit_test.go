@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"tiga-bot/pkg/ai"
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/testhelper"
@@ -41,54 +42,48 @@ func TestHasOrgReachedSpendingLimit_Validation(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("nil ctx", func(t *testing.T) {
-		reached, err := util.HasOrgReachedSpendingLimit(nil, database.DB, database.REDIS, uuid.New()) //nolint:staticcheck
+		reached, err := util.HasOrgReachedSpendingLimit(nil, database.DB, uuid.New()) //nolint:staticcheck
 		assert.EqualError(t, err, "ctx is nil")
 		assert.False(t, reached)
 	})
 
-	t.Run("nil redis client", func(t *testing.T) {
-		reached, err := util.HasOrgReachedSpendingLimit(ctx, database.DB, nil, uuid.New())
-		assert.EqualError(t, err, "redisClient is nil")
-		assert.False(t, reached)
-	})
-
 	t.Run("nil org id", func(t *testing.T) {
-		reached, err := util.HasOrgReachedSpendingLimit(ctx, database.DB, database.REDIS, uuid.Nil)
+		reached, err := util.HasOrgReachedSpendingLimit(ctx, database.DB, uuid.Nil)
 		assert.EqualError(t, err, "orgId is nil")
 		assert.False(t, reached)
 	})
 }
 
-// A Redis hit is returned as-is: a nil db proves Postgres is never read.
-func TestHasOrgReachedSpendingLimit_RedisHitSkipsDB(t *testing.T) {
+// A cache hit is returned as-is: a nil db proves the database is never read.
+func TestHasOrgReachedSpendingLimit_CacheHitSkipsDB(t *testing.T) {
 	ctx := context.Background()
 	orgId := uuid.New()
-	key := util.OrgSpendingLimitRedisKey(orgId)
-	t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+	key := util.OrgSpendingLimitCacheKey(orgId)
+	t.Cleanup(func() { cache.Del(key) })
 
 	t.Run("cached true", func(t *testing.T) {
-		require.NoError(t, database.REDIS.Set(ctx, key, true, 0).Err())
-		reached, err := util.HasOrgReachedSpendingLimit(ctx, nil, database.REDIS, orgId)
+		cache.Set(key, "true", time.Minute)
+		reached, err := util.HasOrgReachedSpendingLimit(ctx, nil, orgId)
 		require.NoError(t, err)
 		assert.True(t, reached)
 	})
 
 	t.Run("cached false", func(t *testing.T) {
-		require.NoError(t, database.REDIS.Set(ctx, key, false, 0).Err())
-		reached, err := util.HasOrgReachedSpendingLimit(ctx, nil, database.REDIS, orgId)
+		cache.Set(key, "false", time.Minute)
+		reached, err := util.HasOrgReachedSpendingLimit(ctx, nil, orgId)
 		require.NoError(t, err)
 		assert.False(t, reached)
 	})
 }
 
-func TestHasOrgReachedSpendingLimit_NilDBOnRedisMissDefaultsToFalse(t *testing.T) {
+func TestHasOrgReachedSpendingLimit_NilDBOnCacheMissDefaultsToFalse(t *testing.T) {
 	ctx := context.Background()
 	orgId := uuid.New()
-	key := util.OrgSpendingLimitRedisKey(orgId)
-	require.NoError(t, database.REDIS.Del(ctx, key).Err())
-	t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+	key := util.OrgSpendingLimitCacheKey(orgId)
+	cache.Del(key)
+	t.Cleanup(func() { cache.Del(key) })
 
-	reached, err := util.HasOrgReachedSpendingLimit(ctx, nil, database.REDIS, orgId)
+	reached, err := util.HasOrgReachedSpendingLimit(ctx, nil, orgId)
 	require.NoError(t, err)
 	assert.False(t, reached)
 }
@@ -99,14 +94,14 @@ func TestRefreshOrgSpendingLimitCache_SetsTTL(t *testing.T) {
 	ctx := context.Background()
 	setup, err := testhelper.SetupOrgAndUsersForTesting()
 	require.NoError(t, err)
-	key := util.OrgSpendingLimitRedisKey(setup.Org.ID)
-	t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+	key := util.OrgSpendingLimitCacheKey(setup.Org.ID)
+	t.Cleanup(func() { cache.Del(key) })
 
-	_, err = util.RefreshOrgSpendingLimitCache(ctx, database.DB, database.REDIS, setup.Org.ID)
+	_, err = util.RefreshOrgSpendingLimitCache(ctx, database.DB, setup.Org.ID)
 	require.NoError(t, err)
 
-	ttl, err := database.REDIS.TTL(ctx, key).Result()
-	require.NoError(t, err)
+	ttl, cached := cache.TTL(key)
+	require.True(t, cached)
 	assert.Greater(t, ttl, time.Duration(0), "the cached budget answer must expire")
 	assert.LessOrEqual(t, ttl, util.OrgSpendingLimitCacheTTL)
 }

@@ -8,7 +8,7 @@ import (
 	"tiga-bot/pkg/testhelper"
 )
 
-// TestMain starts the shared test Postgres for tests that use the database
+// TestMain opens a test database for tests that use the database
 // (secrets_db_test.go). The token tests do not touch database.DB.
 //
 // testhelper loads the repo .env from "../../.env", which assumes a package

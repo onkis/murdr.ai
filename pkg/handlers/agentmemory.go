@@ -3,7 +3,6 @@ package handlers
 import (
 	"errors"
 	"log"
-	"strings"
 
 	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
@@ -109,7 +108,7 @@ func CreateAgentMemory(c fiber.Ctx) error {
 		Data:      req.Data,
 	}
 	if err := database.DB.Create(&mem).Error; err != nil {
-		if strings.Contains(err.Error(), "duplicate key") {
+		if database.IsUniqueViolation(err) {
 			return c.Status(fiber.StatusConflict).SendString("A memory with that name already exists")
 		}
 		return c.Status(fiber.StatusInternalServerError).SendString("Failed to create memory")
@@ -200,7 +199,7 @@ func UpdateAgentMemory(c fiber.Ctx) error {
 	}
 
 	if err := database.DB.Save(mem).Error; err != nil {
-		if strings.Contains(err.Error(), "duplicate key") {
+		if database.IsUniqueViolation(err) {
 			return c.Status(fiber.StatusConflict).SendString("A memory with that name already exists")
 		}
 		return c.Status(fiber.StatusInternalServerError).SendString("Failed to update memory")
@@ -252,7 +251,7 @@ func SyncAgentMemoriesFromDisk(cfg *model.AgentConfig, files []agentruntime.Memo
 		}
 		if err := database.DB.Create(&mem).Error; err != nil {
 			// A concurrent sync racing on the partial unique index is benign.
-			if strings.Contains(err.Error(), "duplicate key") {
+			if database.IsUniqueViolation(err) {
 				log.Printf("agent memory sync %s: concurrent import of %q, skipping", cfg.ID, f.Name)
 				continue
 			}

@@ -465,7 +465,7 @@ func TestLaunchProcessKillsProcessCancelledDuringStart(t *testing.T) {
 	require.Equal(t, model.OH_MSG_STATUS_CANCELLED, loadStopRow(t, f.parentID).Status)
 }
 
-// The advisory lock key is per run. A slow launch on one run must not block a
+// The launch lock key is per run. A slow launch on one run must not block a
 // stop on another.
 func TestLaunchLockIsPerRun(t *testing.T) {
 	a := newStopFixture(t, "")

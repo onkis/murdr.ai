@@ -30,7 +30,7 @@ func TestOverLimitRejectsDisabledOwner(t *testing.T) {
 
 	// What DisableUser does: soft-delete the role and drop its cache entry.
 	require.NoError(t, database.DB.Delete(&model.Role{}, "user_id = ? AND org_id = ?", ownerId, orgId).Error)
-	model.ClearLiveRoleCache(context.Background(), database.REDIS, orgId, ownerId)
+	model.ClearLiveRoleCache(orgId, ownerId)
 
 	over, err = New().OverLimit(context.Background(), ac)
 	require.NoError(t, err)

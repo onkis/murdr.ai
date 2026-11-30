@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestMain starts the shared test Postgres for tests that use the database.
+// TestMain opens a test database for tests that use the database.
 // The streamparser, sandbox client, and attachment rendering tests do not use database.DB.
 // A database connection failure does not affect these tests. This behavior matches TestMain in the handlers package.
 func TestMain(m *testing.M) {

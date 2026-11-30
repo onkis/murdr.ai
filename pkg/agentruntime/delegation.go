@@ -168,10 +168,8 @@ func CreateDelegation(ctx context.Context, db *gorm.DB, req DelegationRequest) (
 	var created model.AgentDelegationTask
 	var prompt model.AgentMessageLog
 	err = db.Transaction(func(tx *gorm.DB) error {
-		// Serialize delegations from one lead thread so caps can't be raced.
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 1))", leadThread.ID.String()).Error; err != nil {
-			return err
-		}
+		// The transaction holds the database write lock from BEGIN, so
+		// delegations cannot race each other past the caps.
 		if err := model.CheckDelegationCaps(tx, leadThread.ID, time.Now()); err != nil {
 			return delegationErr(429, "%s", err.Error())
 		}
@@ -273,7 +271,7 @@ func onRunFinished(ctx context.Context, db *gorm.DB, threadID, parentID uuid.UUI
 func lastRunAnswer(db *gorm.DB, parentID uuid.UUID) string {
 	var rows []model.AgentMessageLog
 	db.Where("parent_user_message_id = ? AND kind = ?", parentID, model.OH_MSG_KIND_ASSISTANT_TEXT).
-		Where("COALESCE((payload ->> 'subagent')::boolean, false) = false").
+		Where("COALESCE(payload ->> 'subagent', 0) IN (0, 'false')").
 		Order("created_at DESC, id DESC").Limit(1).Find(&rows)
 	if len(rows) == 0 {
 		return ""

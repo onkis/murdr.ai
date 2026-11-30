@@ -5,11 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
-	"github.com/redis/go-redis/v9"
+	"tiga-bot/pkg/model"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	"gorm.io/gorm/logger"
 )
 
 const defaultTransactionKeyPrefix = "oidc:transaction:"
@@ -28,19 +31,25 @@ type TransactionStore interface {
 	Take(ctx context.Context, state string) (Transaction, error)
 }
 
-type RedisTransactionStore struct {
-	client *redis.Client
+// GormTransactionStore keeps OIDC authorization transactions in the kv_stores
+// table. A transaction is short-lived and can be taken only once.
+type GormTransactionStore struct {
+	db     *gorm.DB
 	prefix string
 }
 
-func NewRedisTransactionStore(client *redis.Client) (*RedisTransactionStore, error) {
-	if client == nil {
-		return nil, fmt.Errorf("%w: Redis client is nil", ErrInvalidConfiguration)
+func NewGormTransactionStore(db *gorm.DB) (*GormTransactionStore, error) {
+	if db == nil {
+		return nil, fmt.Errorf("%w: database is nil", ErrInvalidConfiguration)
 	}
-	return &RedisTransactionStore{client: client, prefix: defaultTransactionKeyPrefix}, nil
+	// The database logger prints the values of slow and failed statements;
+	// here those are the nonce and the PKCE verifier, so log none of them.
+	// Errors still go back to the caller.
+	quiet := db.Session(&gorm.Session{Logger: db.Logger.LogMode(logger.Silent)})
+	return &GormTransactionStore{db: quiet, prefix: defaultTransactionKeyPrefix}, nil
 }
 
-func (store *RedisTransactionStore) Put(ctx context.Context, state string, transaction Transaction, ttl time.Duration) error {
+func (store *GormTransactionStore) Put(ctx context.Context, state string, transaction Transaction, ttl time.Duration) error {
 	if state == "" || ttl <= 0 {
 		return fmt.Errorf("%w: state and positive TTL are required", ErrInvalidConfiguration)
 	}
@@ -50,7 +59,29 @@ func (store *RedisTransactionStore) Put(ctx context.Context, state string, trans
 		return fmt.Errorf("encode OIDC transaction: %w", err)
 	}
 
-	created, err := store.client.SetNX(ctx, store.key(state), encoded, ttl).Result()
+	key := store.key(state)
+	now := time.Now().UTC()
+	expireAt := now.Add(ttl)
+	created := false
+	err = store.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// An expired row that the sweep has not removed yet must not block
+		// a new transaction with the same state.
+		expired := tx.
+			Where("key = ?", key).
+			Where("expire_at <= ?", now).
+			Delete(&model.KVStore{})
+		if expired.Error != nil {
+			return expired.Error
+		}
+		inserted := tx.
+			Clauses(clause.OnConflict{DoNothing: true}).
+			Create(&model.KVStore{Key: key, Value: string(encoded), ExpireAt: &expireAt})
+		if inserted.Error != nil {
+			return inserted.Error
+		}
+		created = inserted.RowsAffected == 1
+		return nil
+	})
 	if err != nil {
 		return fmt.Errorf("store OIDC transaction: %w", err)
 	}
@@ -60,28 +91,33 @@ func (store *RedisTransactionStore) Put(ctx context.Context, state string, trans
 	return nil
 }
 
-func (store *RedisTransactionStore) Take(ctx context.Context, state string) (Transaction, error) {
+func (store *GormTransactionStore) Take(ctx context.Context, state string) (Transaction, error) {
 	var transaction Transaction
 	if state == "" {
 		return transaction, ErrInvalidState
 	}
 
-	// GETDEL makes callback consumption atomic, so retries and concurrent
-	// callbacks cannot reuse an authorization transaction.
-	encoded, err := store.client.GetDel(ctx, store.key(state)).Bytes()
-	if errors.Is(err, redis.Nil) {
-		return transaction, ErrInvalidState
-	}
+	// One DELETE ... RETURNING makes callback consumption atomic, so retries
+	// and concurrent callbacks cannot reuse an authorization transaction.
+	var taken []model.KVStore
+	err := store.db.WithContext(ctx).
+		Clauses(clause.Returning{}).
+		Where("key = ?", store.key(state)).
+		Where("expire_at > ?", time.Now().UTC()).
+		Delete(&taken).Error
 	if err != nil {
 		return transaction, fmt.Errorf("consume OIDC transaction: %w", err)
 	}
-	if err := json.Unmarshal(encoded, &transaction); err != nil {
+	if len(taken) == 0 {
+		return transaction, ErrInvalidState
+	}
+	if err := json.Unmarshal([]byte(taken[0].Value), &transaction); err != nil {
 		return transaction, fmt.Errorf("decode OIDC transaction: %w", err)
 	}
 	return transaction, nil
 }
 
-func (store *RedisTransactionStore) key(state string) string {
+func (store *GormTransactionStore) key(state string) string {
 	digest := sha256.Sum256([]byte(state))
 	return store.prefix + hex.EncodeToString(digest[:])
 }

@@ -10,8 +10,8 @@ import (
 )
 
 type Org struct {
-	ID   uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	Name string    `gorm:"type:string;size:255;" validate:"max=255" json:"name"`
+	ID   uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
+	Name string    `gorm:"type:text;size:255;" validate:"max=255" json:"name"`
 	// MaxCreditBudget caps the org's total credit spend to date; 0 means no
 	// org cap. Admins raise it to keep going (see util.HasOrgReachedSpendingLimit).
 	MaxCreditBudget int64 `gorm:"not null;default:0" json:"max_credit_budget"`
@@ -21,7 +21,7 @@ type Org struct {
 	LLMProxyDisabled bool `gorm:"column:llm_proxy_disabled;not null;default:false" json:"llm_proxy_disabled"`
 	// ProviderCredentials are the org's AWS (Bedrock) and OpenAI keys. They
 	// are never part of the org JSON; see handlers.GetOrgProviderCredentials.
-	ProviderCredentials OrgProviderCredentials `gorm:"type:jsonb;not null;default:'{}'" json:"-"`
+	ProviderCredentials OrgProviderCredentials `gorm:"type:text;not null;default:'{}'" json:"-"`
 	CreatedAt           time.Time              `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt           time.Time              `gorm:"autoUpdateTime" json:"updated_at"`
 }

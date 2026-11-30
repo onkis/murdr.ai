@@ -15,10 +15,6 @@ import (
 
 var ErrAlreadyBootstrapped = errors.New("instance already bootstrapped")
 
-// bootstrapLockKey serializes concurrent bootstraps (server start-up and the
-// admin CLI) so two of them cannot both see zero orgs.
-const bootstrapLockKey = 7_102_026
-
 // defaultOrgName is used when BOOTSTRAP_ORG_NAME is unset.
 const defaultOrgName = "My Team"
 
@@ -41,11 +37,10 @@ func Bootstrap(db *gorm.DB, email, name, orgName string) (model.User, model.Org,
 
 	var user model.User
 	var org model.Org
+	// The transaction holds the database write lock from BEGIN, across
+	// processes too, so concurrent bootstraps (server start-up and the admin
+	// CLI) cannot both see zero orgs.
 	err := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", bootstrapLockKey).Error; err != nil {
-			return fmt.Errorf("bootstrap: lock: %w", err)
-		}
-
 		var orgCount int64
 		if err := tx.Model(&model.Org{}).Count(&orgCount).Error; err != nil {
 			return fmt.Errorf("bootstrap: count orgs: %w", err)

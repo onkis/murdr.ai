@@ -15,16 +15,16 @@ const (
 )
 
 type AgentScheduledTaskRunNotification struct {
-	ID     uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	RunId  uuid.UUID `gorm:"type:uuid;uniqueIndex" json:"run_id"`
-	OrgId  uuid.UUID `gorm:"type:uuid;index" json:"org_id"`
-	UserId uuid.UUID `gorm:"type:uuid;index" json:"user_id"`
+	ID     uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
+	RunId  uuid.UUID `gorm:"type:text;uniqueIndex" json:"run_id"`
+	OrgId  uuid.UUID `gorm:"type:text;index" json:"org_id"`
+	UserId uuid.UUID `gorm:"type:text;index" json:"user_id"`
 
 	Channel     string         `gorm:"type:varchar(32)" json:"channel"`
 	Status      string         `gorm:"type:varchar(32);index" json:"status"`
 	Subject     string         `gorm:"type:text" json:"subject,omitempty"`
 	Body        string         `gorm:"type:text" json:"body,omitempty"`
-	Summary     datatypes.JSON `gorm:"type:jsonb;default:'{}';not null" json:"summary,omitempty"`
+	Summary     datatypes.JSON `gorm:"type:text;default:'{}';not null" json:"summary,omitempty"`
 	Attempts    int            `json:"attempts"`
 	LastError   string         `gorm:"type:text" json:"last_error,omitempty"`
 	DeliveredAt *time.Time     `json:"delivered_at,omitempty"`

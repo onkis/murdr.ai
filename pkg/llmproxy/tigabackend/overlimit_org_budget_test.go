@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/llmproxy"
 	"tiga-bot/pkg/model"
@@ -21,9 +22,9 @@ func TestOrgBudget_LLMProxyRejects(t *testing.T) {
 	orgId := setup.Org.ID
 	ownerId := setup.Users[0].ID
 	ctx := context.Background()
-	key := util.OrgSpendingLimitRedisKey(orgId)
-	require.NoError(t, database.REDIS.Del(ctx, key).Err())
-	t.Cleanup(func() { database.REDIS.Del(ctx, key) })
+	key := util.OrgSpendingLimitCacheKey(orgId)
+	cache.Del(key)
+	t.Cleanup(func() { cache.Del(key) })
 
 	require.NoError(t, database.DB.Model(&model.Org{}).Where("id = ?", orgId).
 		Update("max_credit_budget", 100).Error)
@@ -36,7 +37,7 @@ func TestOrgBudget_LLMProxyRejects(t *testing.T) {
 	require.False(t, over, "nothing spent yet")
 
 	require.NoError(t, database.DB.Create(&model.ApiUse{OrgId: orgId, CreditsUsed: 100}).Error)
-	_, err = util.RefreshOrgSpendingLimitCache(ctx, database.DB, database.REDIS, orgId)
+	_, err = util.RefreshOrgSpendingLimitCache(ctx, database.DB, orgId)
 	require.NoError(t, err)
 
 	over, err = New().OverLimit(ctx, ac)

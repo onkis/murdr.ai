@@ -7,18 +7,16 @@ import (
 	"crypto/sha256"
 	"database/sql/driver"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
-	"tiga-bot/pkg/tigaredis"
+	"tiga-bot/pkg/cache"
 	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -63,14 +61,14 @@ const (
 )
 
 type AgentConfig struct {
-	ID     uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	OrgId  uuid.UUID `gorm:"type:uuid;" json:"org_id"`
-	UserId uuid.UUID `gorm:"type:uuid;" json:"user_id"`
+	ID     uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
+	OrgId  uuid.UUID `gorm:"type:text;" json:"org_id"`
+	UserId uuid.UUID `gorm:"type:text;" json:"user_id"`
 
 	Name         string                   `gorm:"type:varchar(255);" json:"name" validate:"required"`
 	Status       int                      `gorm:"type:integer;default:0;" json:"status"`
-	Settings     AgentSettings            `gorm:"type:jsonb;default:'{}'" json:"settings"`
-	CreditLimits AgentCreditLimitSettings `gorm:"type:jsonb;default:'{}'" json:"agent_credit_limits"`
+	Settings     AgentSettings            `gorm:"type:text;default:'{}'" json:"settings"`
+	CreditLimits AgentCreditLimitSettings `gorm:"type:text;default:'{}'" json:"agent_credit_limits"`
 
 	// HasApiKey mirrors whether Settings.APIKey is set, for API responses
 	// only — Settings.APIKey itself is blanked before a config ever reaches
@@ -108,7 +106,7 @@ type AgentConfig struct {
 	// JSONB) so it can have json:"-" without breaking persistence — settings uses
 	// json.Marshal for its Value() which would otherwise strip the nonce. Rotate
 	// this (clear to null) to invalidate all outstanding tokens for this agent.
-	ProxyTokenNonce []byte `gorm:"type:bytea" json:"-"`
+	ProxyTokenNonce []byte `gorm:"type:blob" json:"-"`
 
 	// True once the claude CLI has been invoked at least once with
 	// `--session-id <ID>` in the current sandbox — meaning subsequent
@@ -126,41 +124,29 @@ type AgentConfig struct {
 	// still locatable/removable after its AgentContext row is gone. Mutate
 	// only via AddLoadedSkillSlug / RemoveLoadedSkillSlug — never load, edit
 	// in Go, and Save() the row — to avoid racing concurrent syncs.
-	LoadedSkillSlugs AgentSkillSlugSet `gorm:"type:text[];default:'{}'" json:"loaded_skill_slugs"`
+	LoadedSkillSlugs AgentSkillSlugSet `gorm:"type:text;default:'[]'" json:"loaded_skill_slugs"`
 }
 
-// AgentSkillSlugSet backs LoadedSkillSlugs as a native Postgres text[].
-// Slugs are already constrained to [a-z0-9-]+ (agentContextSlugPattern), so
-// the literal encoding below skips quoting/escaping.
+// AgentSkillSlugSet backs LoadedSkillSlugs, stored as a JSON array of strings.
 type AgentSkillSlugSet []string
 
 func (s AgentSkillSlugSet) Value() (driver.Value, error) {
 	if len(s) == 0 {
-		return "{}", nil
+		return "[]", nil
 	}
-	return "{" + strings.Join(s, ",") + "}", nil
+	return jsonValue([]string(s))
 }
 
 func (s *AgentSkillSlugSet) Scan(value interface{}) error {
+	*s = nil
 	if value == nil {
-		*s = nil
 		return nil
 	}
-	var raw string
-	switch v := value.(type) {
-	case string:
-		raw = v
-	case []byte:
-		raw = string(v)
-	default:
-		return fmt.Errorf("unsupported type %T for AgentSkillSlugSet", value)
+	slugs := []string{}
+	if err := scanJSON(value, &slugs); err != nil {
+		return err
 	}
-	raw = strings.TrimSuffix(strings.TrimPrefix(raw, "{"), "}")
-	if raw == "" {
-		*s = AgentSkillSlugSet{}
-		return nil
-	}
-	*s = AgentSkillSlugSet(strings.Split(raw, ","))
+	*s = AgentSkillSlugSet(slugs)
 	return nil
 }
 
@@ -169,9 +155,12 @@ func (s *AgentSkillSlugSet) Scan(value interface{}) error {
 func AddLoadedSkillSlug(db *gorm.DB, agentConfigId uuid.UUID, slug string) error {
 	return db.Exec(`
 		UPDATE agent_configs
-		SET loaded_skill_slugs = array_append(
-			array_remove(COALESCE(loaded_skill_slugs, '{}'), ?),
-			?
+		SET loaded_skill_slugs = (
+			SELECT json_group_array(value) FROM (
+				SELECT value FROM json_each(COALESCE(loaded_skill_slugs, '[]')) WHERE value <> ?
+				UNION ALL
+				SELECT ?
+			)
 		)
 		WHERE id = ?
 	`, slug, slug, agentConfigId).Error
@@ -181,7 +170,10 @@ func AddLoadedSkillSlug(db *gorm.DB, agentConfigId uuid.UUID, slug string) error
 func RemoveLoadedSkillSlug(db *gorm.DB, agentConfigId uuid.UUID, slug string) error {
 	return db.Exec(`
 		UPDATE agent_configs
-		SET loaded_skill_slugs = array_remove(COALESCE(loaded_skill_slugs, '{}'), ?)
+		SET loaded_skill_slugs = (
+			SELECT json_group_array(value)
+			FROM json_each(COALESCE(loaded_skill_slugs, '[]')) WHERE value <> ?
+		)
 		WHERE id = ?
 	`, slug, agentConfigId).Error
 }
@@ -284,7 +276,6 @@ func (s AgentSpendingLimitStatus) Reached() bool {
 func (ac AgentConfig) HasAgentReachedSpendingLimit(
 	ctx context.Context,
 	db *gorm.DB,
-	redisClient *redis.Client,
 ) (bool, AgentSpendingLimitStatus, error) {
 	var status AgentSpendingLimitStatus
 
@@ -295,9 +286,6 @@ func (ac AgentConfig) HasAgentReachedSpendingLimit(
 	if db == nil {
 		return false, status, errors.New("db is nil | util.go#hasAgentReachedSpendingLimit")
 	}
-	if redisClient == nil {
-		return false, status, errors.New("redisClient is nil | util.go#hasAgentReachedSpendingLimit")
-	}
 	if ac.OrgId == uuid.Nil {
 		return false, status, errors.New("agent orgId is nil | util.go#hasAgentReachedSpendingLimit")
 	}
@@ -307,10 +295,9 @@ func (ac AgentConfig) HasAgentReachedSpendingLimit(
 
 	// Fast path: if we recently cached that this agent has plenty of headroom
 	// left (see the cache write below), trust it and skip the credits rollup
-	// entirely instead of hitting Postgres on every check. Any cache-lookup
-	// failure (redis down, corrupt value, etc.) is swallowed — we just fall
-	// through and compute the real answer from Postgres.
-	if cachedVal, cacheErr := redisClient.Get(ctx, tigaredis.AgentIsUnderLimit(ac.ID)).Result(); cacheErr == nil {
+	// entirely instead of querying the database on every check. A corrupt value is
+	// ignored — we just fall through and compute the real answer from the database.
+	if cachedVal, cached := cache.Get(cache.AgentIsUnderLimit(ac.ID)); cached {
 		if underLimit, parseErr := strconv.ParseBool(cachedVal); parseErr == nil && underLimit {
 			return false, status, nil
 		}
@@ -361,7 +348,7 @@ func (ac AgentConfig) HasAgentReachedSpendingLimit(
 		weeklyOK = int64(ac.CreditLimits.WeeklyLimit)-spent.Weekly > spendingLimitCacheBuffer
 	}
 	if dailyRemaining > spendingLimitCacheBuffer && weeklyOK {
-		redisClient.Set(ctx, tigaredis.AgentIsUnderLimit(ac.ID), true, 25*time.Second)
+		cache.Set(cache.AgentIsUnderLimit(ac.ID), "true", 25*time.Second)
 	}
 
 	return status.Reached(), status, nil
@@ -370,7 +357,6 @@ func (ac AgentConfig) HasAgentReachedSpendingLimit(
 func HasAgentReachedSpendingLimitByAgentId(
 	ctx context.Context,
 	db *gorm.DB,
-	redisClient *redis.Client,
 	agentId uuid.UUID,
 	orgId uuid.UUID,
 ) (bool, AgentSpendingLimitStatus, error) {
@@ -380,9 +366,6 @@ func HasAgentReachedSpendingLimitByAgentId(
 	}
 	if db == nil {
 		return false, AgentSpendingLimitStatus{}, errors.New("db is nil | util.go#hasAgentReachedSpendingLimit")
-	}
-	if redisClient == nil {
-		return false, AgentSpendingLimitStatus{}, errors.New("redisClient is nil | util.go#hasAgentReachedSpendingLimit")
 	}
 	if orgId == uuid.Nil {
 		return false, AgentSpendingLimitStatus{}, errors.New("orgId is nil | util.go#hasAgentReachedSpendingLimit")
@@ -405,7 +388,7 @@ func HasAgentReachedSpendingLimitByAgentId(
 		return false, AgentSpendingLimitStatus{}, err
 	}
 
-	return ac.HasAgentReachedSpendingLimit(ctx, db, redisClient)
+	return ac.HasAgentReachedSpendingLimit(ctx, db)
 }
 
 // CreditsSpentDailyAndWeekly returns credits_used summed over the current
@@ -734,7 +717,7 @@ func AgentCreditsSpentTodayByAgentId(
 // GetPeopleIdsFromBulkActionFilter's ids/excluded_ids/select_all shape, but
 // simpler: agent_configs isn't a per-org dynamic table and has no
 // list-membership concept, so there's no Filter/list_id to apply — just the
-// same owner-scoping and search_term ILIKE that ListOpenHandsAgents uses.
+// same owner-scoping and search_term LIKE that ListOpenHandsAgents uses.
 func GetAgentIdsFromBulkActionFilter(
 	db *gorm.DB,
 	orgId uuid.UUID,
@@ -788,7 +771,7 @@ func GetAgentIdsFromBulkActionFilter(
 		like := "%" + search + "%"
 		q = q.
 			Joins("LEFT JOIN users ON users.id = agent_configs.user_id").
-			Where("agent_configs.name ILIKE ? OR users.name ILIKE ? OR agent_configs.settings->>'model' ILIKE ?", like, like, like)
+			Where("agent_configs.name LIKE ? OR users.name LIKE ? OR agent_configs.settings->>'model' LIKE ?", like, like, like)
 	}
 
 	if len(excludedAgentIds) > 0 {
@@ -919,30 +902,22 @@ func (c *AgentConfig) DeriveToken(secret []byte) string {
 
 // Value Marshal
 func (s AgentSettings) Value() (driver.Value, error) {
-	return json.Marshal(s)
+	return jsonValue(s)
 }
 
 // Scan Unmarshal
 func (s *AgentSettings) Scan(value interface{}) error {
-	b, ok := value.([]byte)
-	if !ok {
-		return errors.New("type assertion to []byte failed")
-	}
-	return json.Unmarshal(b, &s)
+	return scanJSON(value, s)
 }
 
 // Value Marshal
 func (l AgentCreditLimitSettings) Value() (driver.Value, error) {
-	return json.Marshal(l)
+	return jsonValue(l)
 }
 
 // Scan Unmarshal
 func (l *AgentCreditLimitSettings) Scan(value interface{}) error {
-	b, ok := value.([]byte)
-	if !ok {
-		return errors.New("type assertion to []byte failed")
-	}
-	return json.Unmarshal(b, &l)
+	return scanJSON(value, l)
 }
 
 type OpenHandsJob struct {

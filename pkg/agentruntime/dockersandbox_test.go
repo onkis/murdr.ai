@@ -267,9 +267,8 @@ func newTestSandboxClient(t *testing.T, networkedAs string) (*SandboxClient, *fa
 	})
 	if networkedAs != "" {
 		eng.addPeer("serverid000000000000", peerRoleServer)
-		eng.addPeer("serviceid00000000000", peerRoleService)
 		b.networked = true
-		b.self = sandboxPeer{ID: map[string]string{peerRoleServer: "serverid000000000000", peerRoleService: "serviceid00000000000"}[networkedAs], Role: networkedAs}
+		b.self = sandboxPeer{ID: "serverid000000000000", Role: networkedAs}
 	}
 	prev := sandboxReady
 	sandboxReady = func(context.Context, *SandboxClient, string) error { return nil }
@@ -306,7 +305,8 @@ func TestHostAddrAndPeerHost(t *testing.T) {
 	subnet := netip.MustParsePrefix("10.201.3.16/28")
 	assert.Equal(t, "10.201.3.17", hostAddr(subnet, hostGateway).String())
 	assert.Equal(t, "10.201.3.18", hostAddr(subnet, peerHost(peerRoleServer)).String())
-	assert.Equal(t, "10.201.3.19", hostAddr(subnet, peerHost(peerRoleService)).String())
+	assert.Equal(t, "10.201.3.19", hostAddr(subnet, hostReserved).String())
+	assert.Zero(t, peerHost("service"), "the service role no longer exists")
 	assert.Equal(t, "10.201.3.20", hostAddr(subnet, hostSandbox).String())
 	assert.Zero(t, peerHost("other"))
 }
@@ -367,7 +367,6 @@ func TestCreateSandbox_Networked(t *testing.T) {
 	assert.Equal(t, "10.201.0.0/28", n.subnet)
 	assert.ElementsMatch(t, []fakeConnect{
 		{network: n.id, container: "serverid000000000000", ip: "10.201.0.2"},
-		{network: n.id, container: "serviceid00000000000", ip: "10.201.0.3"},
 	}, eng.connects)
 	assert.Empty(t, eng.pulled, "a local image is not pulled")
 
@@ -403,7 +402,7 @@ func TestCreateSandbox_PullsMissingImage(t *testing.T) {
 }
 
 func TestSandboxStatusAndNotFound(t *testing.T) {
-	b, eng := newTestSandboxClient(t, peerRoleService)
+	b, eng := newTestSandboxClient(t, peerRoleServer)
 	ctx := context.Background()
 
 	st, err := b.SandboxStatus(ctx, "oh-none")
@@ -468,7 +467,7 @@ func TestReconcilePeers_JoinsOwnInstanceNetworksOnly(t *testing.T) {
 }
 
 func TestReapOrphans(t *testing.T) {
-	b, eng := newTestSandboxClient(t, peerRoleService)
+	b, eng := newTestSandboxClient(t, peerRoleServer)
 	ctx := context.Background()
 	for _, name := range []string{"oh-agent", "oh-pool", "oh-orphan", "oh-new"} {
 		require.NoError(t, b.CreateSandbox(ctx, name, "agent:test", 4096))

@@ -8,9 +8,9 @@ import (
 )
 
 type AgentConvoThread struct {
-	ID uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
+	ID uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
 
-	AgentConfigId uuid.UUID `gorm:"type:uuid;index" json:"agent_config_id"`
+	AgentConfigId uuid.UUID `gorm:"type:text;index" json:"agent_config_id"`
 	// Title is a human-readable label, auto-derived from the first user
 	// message when a thread is created implicitly. Empty until the thread
 	// has at least one message.

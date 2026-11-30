@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/testhelper"
@@ -31,7 +32,7 @@ func TestAuthenticate_OrgLLMProxyDisabledRejects(t *testing.T) {
 	require.Equal(t, agent.ID, ac.AgentID)
 
 	// Drop the cached positive result so the next call re-reads the org.
-	require.NoError(t, database.REDIS.Del(ctx, authCachePrefix+token[:min(len(token), 48)]).Err())
+	cache.Del(authCachePrefix + token[:min(len(token), 48)])
 	require.NoError(t, database.DB.Model(&model.Org{}).Where("id = ?", orgId).
 		Update("llm_proxy_disabled", true).Error)
 

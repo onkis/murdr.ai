@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/testhelper"
-	"tiga-bot/pkg/tigaredis"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -40,7 +40,7 @@ func TestHasUserReachedSpendingLimit(t *testing.T) {
 	t.Run("unlimited user is never over", func(t *testing.T) {
 		orgId, userId := freshUser(t)
 		insertUserApiUse(t, orgId, userId, 1_000_000, now)
-		reached, status, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		reached, status, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
 		require.False(t, reached)
 		require.False(t, status.Reached())
@@ -51,12 +51,12 @@ func TestHasUserReachedSpendingLimit(t *testing.T) {
 		setUserCreditLimits(t, userId, orgId, model.UserCreditLimitSettings{DailyLimit: 100, DailyLimitEnabled: true})
 		insertUserApiUse(t, orgId, userId, 99, now)
 
-		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
 		require.False(t, reached)
 
 		insertUserApiUse(t, orgId, userId, 1, now)
-		reached, status, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		reached, status, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
 		require.True(t, reached)
 		require.True(t, status.IsDailyLimitExceeded)
@@ -67,7 +67,7 @@ func TestHasUserReachedSpendingLimit(t *testing.T) {
 		orgId, userId := freshUser(t)
 		setUserCreditLimits(t, userId, orgId, model.UserCreditLimitSettings{WeeklyLimit: 50, WeeklyLimitEnabled: true})
 		insertUserApiUse(t, orgId, userId, 60, now)
-		reached, status, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		reached, status, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
 		require.True(t, reached)
 		require.True(t, status.IsWeeklyLimitExceeded)
@@ -78,7 +78,7 @@ func TestHasUserReachedSpendingLimit(t *testing.T) {
 		orgId, userId := freshUser(t)
 		setUserCreditLimits(t, userId, orgId, model.UserCreditLimitSettings{DailyLimit: 1, WeeklyLimit: 1})
 		insertUserApiUse(t, orgId, userId, 10, now)
-		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
 		require.False(t, reached)
 	})
@@ -87,7 +87,7 @@ func TestHasUserReachedSpendingLimit(t *testing.T) {
 		orgId, userId := freshUser(t)
 		setUserCreditLimits(t, userId, orgId, model.UserCreditLimitSettings{DailyLimit: 50, DailyLimitEnabled: true})
 		insertUserApiUse(t, uuid.New(), userId, 500, now)
-		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
 		require.False(t, reached)
 	})
@@ -96,7 +96,7 @@ func TestHasUserReachedSpendingLimit(t *testing.T) {
 		orgId, userId := freshUser(t)
 		setUserCreditLimits(t, userId, orgId, model.UserCreditLimitSettings{DailyLimit: 50, DailyLimitEnabled: true})
 		insertUserApiUse(t, orgId, userId, 500, now.AddDate(0, 0, -2))
-		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
 		require.False(t, reached)
 	})
@@ -106,7 +106,7 @@ func TestHasUserReachedSpendingLimit(t *testing.T) {
 		setUserCreditLimits(t, userId, orgId, model.UserCreditLimitSettings{DailyLimit: 50, DailyLimitEnabled: true})
 		ac := newTestAgentConfig(t, orgId, userId, model.AgentCreditLimitSettings{})
 		insertAgentApiUse(t, orgId, ac.ID, 60, now)
-		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		reached, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
 		require.True(t, reached)
 	})
@@ -114,23 +114,23 @@ func TestHasUserReachedSpendingLimit(t *testing.T) {
 	t.Run("plenty of headroom is cached and clearable", func(t *testing.T) {
 		orgId, userId := freshUser(t)
 		setUserCreditLimits(t, userId, orgId, model.UserCreditLimitSettings{DailyLimit: 10_000, DailyLimitEnabled: true})
-		key := tigaredis.UserIsUnderLimit(orgId, userId)
+		key := cache.UserIsUnderLimit(orgId, userId)
 
-		_, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		_, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
-		require.Equal(t, int64(1), database.REDIS.Exists(ctx, key).Val())
+		require.True(t, cache.Exists(key))
 
-		model.ClearUserUnderLimitCache(ctx, database.REDIS, orgId, userId)
-		require.Equal(t, int64(0), database.REDIS.Exists(ctx, key).Val())
+		model.ClearUserUnderLimitCache(orgId, userId)
+		require.False(t, cache.Exists(key))
 	})
 
 	t.Run("little headroom is not cached", func(t *testing.T) {
 		orgId, userId := freshUser(t)
 		setUserCreditLimits(t, userId, orgId, model.UserCreditLimitSettings{DailyLimit: 1_000, DailyLimitEnabled: true})
 		insertUserApiUse(t, orgId, userId, 950, now)
-		_, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, database.REDIS, userId, orgId)
+		_, _, err := model.HasUserReachedSpendingLimit(ctx, database.DB, userId, orgId)
 		require.NoError(t, err)
-		require.Equal(t, int64(0), database.REDIS.Exists(ctx, tigaredis.UserIsUnderLimit(orgId, userId)).Val())
+		require.False(t, cache.Exists(cache.UserIsUnderLimit(orgId, userId)))
 	})
 }
 

@@ -450,7 +450,7 @@ func TestTerminalSandboxGone(t *testing.T) {
 func TestTerminalClosesWhenAccessIsLost(t *testing.T) {
 	setup, cfg := terminalSetup(t)
 	owner := setup.Users[1]
-	role, found, err := model.FindLiveRole(context.Background(), database.DB, database.REDIS, owner.ID, setup.Org.ID)
+	role, found, err := model.FindLiveRole(context.Background(), database.DB, owner.ID, setup.Org.ID)
 	require.NoError(t, err)
 	require.True(t, found)
 	require.False(t, role.Permissions.IsAgentAdmin, "the test needs a user who is not an agent admin")

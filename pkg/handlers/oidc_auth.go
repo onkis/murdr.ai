@@ -135,7 +135,7 @@ func oidcFlowService() (OIDCFlowService, error) {
 	if oidcHandlerRuntime.service != nil {
 		return oidcHandlerRuntime.service, nil
 	}
-	configured, err := oidcauth.NewServiceFromEnvironment(database.REDIS)
+	configured, err := oidcauth.NewServiceFromEnvironment(database.DB)
 	if err != nil {
 		return nil, err
 	}

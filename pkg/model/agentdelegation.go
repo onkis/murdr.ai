@@ -35,20 +35,20 @@ var (
 // task between this lead thread and this specialist); the outcome is posted
 // back into LeadThreadId as a pending prompt (ResultMessageId).
 type AgentDelegationTask struct {
-	ID                  uuid.UUID  `gorm:"type:uuid;primaryKey" json:"id"`
-	OrgId               uuid.UUID  `gorm:"type:uuid;index" json:"org_id"`
-	GroupId             uuid.UUID  `gorm:"type:uuid;index" json:"group_id"`
-	LeadAgentId         uuid.UUID  `gorm:"type:uuid" json:"lead_agent_id"`
-	LeadThreadId        uuid.UUID  `gorm:"type:uuid;index:idx_agent_delegation_tasks_lead_thread" json:"lead_thread_id"`
-	SpecialistAgentId   uuid.UUID  `gorm:"type:uuid;index" json:"specialist_agent_id"`
-	SpecialistThreadId  uuid.UUID  `gorm:"type:uuid" json:"specialist_thread_id"`
+	ID                  uuid.UUID  `gorm:"type:text;primaryKey" json:"id"`
+	OrgId               uuid.UUID  `gorm:"type:text;index" json:"org_id"`
+	GroupId             uuid.UUID  `gorm:"type:text;index" json:"group_id"`
+	LeadAgentId         uuid.UUID  `gorm:"type:text" json:"lead_agent_id"`
+	LeadThreadId        uuid.UUID  `gorm:"type:text;index:idx_agent_delegation_tasks_lead_thread" json:"lead_thread_id"`
+	SpecialistAgentId   uuid.UUID  `gorm:"type:text;index" json:"specialist_agent_id"`
+	SpecialistThreadId  uuid.UUID  `gorm:"type:text" json:"specialist_thread_id"`
 	Task                string     `gorm:"type:text" json:"task"`
 	ExpectedOutput      string     `gorm:"type:text" json:"expected_output"`
 	Status              string     `gorm:"type:varchar(16);index" json:"status"`
 	Result              string     `gorm:"type:text" json:"result"`
 	Error               string     `gorm:"type:text" json:"error"`
-	SpecialistMessageId *uuid.UUID `gorm:"type:uuid" json:"specialist_message_id"`
-	ResultMessageId     *uuid.UUID `gorm:"type:uuid" json:"result_message_id"`
+	SpecialistMessageId *uuid.UUID `gorm:"type:text" json:"specialist_message_id"`
+	ResultMessageId     *uuid.UUID `gorm:"type:text" json:"result_message_id"`
 	CreatedAt           time.Time  `gorm:"autoCreateTime" json:"created_at"`
 	StartedAt           *time.Time `json:"started_at"`
 	FinishedAt          *time.Time `json:"finished_at"`
@@ -64,7 +64,7 @@ func (d *AgentDelegationTask) BeforeCreate(tx *gorm.DB) error {
 var nonTerminalDelegationStatuses = []string{DelegationStatusQueued, DelegationStatusRunning}
 
 // CheckDelegationCaps enforces the per-lead-thread in-flight and rolling
-// 24-hour caps. Callers serialize per lead thread (advisory lock) so two
+// 24-hour caps. Callers run inside a transaction (which holds the write lock) so two
 // concurrent delegations can't both slip under a cap.
 func CheckDelegationCaps(db *gorm.DB, leadThreadId uuid.UUID, now time.Time) error {
 	var inFlight int64

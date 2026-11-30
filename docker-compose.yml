@@ -1,17 +1,18 @@
-# tiga-bot: Postgres, Redis, the web server and the background service.
+# tiga-bot: one container, the server (web UI, API, LLM proxy, agent workers).
+# All data is one SQLite file in the `tigadata` volume.
 #
 #   cp .env.example .env   # then fill it in (see readme.md)
-#   docker compose up --build
+#   docker compose up --build --remove-orphans
 #
 # The server listens on 127.0.0.1:3000.
 #
 # Agent sandboxes are containers on this same Docker engine, run under gVisor
-# (`make sandbox-host` installs it). The server and the service create them
-# through the engine socket and join each sandbox's own network, so sandboxes
+# (`make sandbox-host` installs it). The server creates them through the
+# engine socket and joins each sandbox's own network, so sandboxes
 # call the server directly and cannot reach each other. On macOS `make up` runs
 # this stack inside a Lima VM, because gVisor needs Linux.
 #
-# The socket gives these two containers control of the engine. Run tiga-bot on
+# The socket gives the server container control of the engine. Run tiga-bot on
 # an engine you do not share with unrelated workloads.
 name: tiga-bot
 
@@ -19,71 +20,17 @@ x-app-env: &app-env
   # Containers serve the embedded, prebuilt assets; DEV mode needs node and the
   # source tree, so it only works for `make run-web` on the host.
   RUN_ENV: PRODUCTION
-  PG_CONN: postgresql://postgres:postgres@postgres:5432/tiga-bot
-  REDIS: redis://redis:6379
+  # The database file lives here (tiga.db); the tigadata volume is mounted on it.
+  TIGA_DATA_DIR: /data
   # Container runtime for sandboxes. runsc is gVisor; set SANDBOX_RUNTIME=runc
   # in .env to run sandboxes as plain containers on an engine without gVisor.
   SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-runsc}
   # The port the server listens on inside its container; sandboxes call it there.
   SANDBOX_SERVER_PORT: "3000"
 
-# The engine socket, for creating sandboxes and joining their networks.
-x-sandbox-engine: &sandbox-engine
-  - /var/run/docker.sock:/var/run/docker.sock
-
 services:
-  postgres:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: tiga-bot
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d tiga-bot"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-
-  redis:
-    image: redis:8-alpine
-    volumes:
-      - redisdata:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-
-  # Runs the schema migrations, then the agent workers, scheduler and cron jobs.
-  service:
-    build:
-      context: .
-      dockerfile: Dockerfile.service
-    env_file: .env
-    environment:
-      <<: *app-env
-      SERVICE_PORT: ":3009"
-    volumes: *sandbox-engine
-    labels:
-      # Marks the containers that join sandbox networks, and at which address.
-      tiga.sandbox-peer: service
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      # /health answers only after the migrations ran.
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3009/health"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-    restart: unless-stopped
-
+  # Runs the schema migrations, then the web server, the agent workers, the
+  # scheduler and the cron jobs.
   server:
     build:
       context: .
@@ -92,16 +39,24 @@ services:
     environment:
       <<: *app-env
       PORT: ":3000"
-    volumes: *sandbox-engine
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - tigadata:/data
     labels:
+      # Marks the container that joins sandbox networks, and at which address.
       tiga.sandbox-peer: server
     ports:
       - "127.0.0.1:3000:3000"
-    depends_on:
-      service:
-        condition: service_healthy
+    healthcheck:
+      # The server listens only after the schema migrations and the recovery
+      # of interrupted runs have finished.
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    # Shutdown waits up to 30s for open event streams, then closes the database.
+    stop_grace_period: 40s
     restart: unless-stopped
 
 volumes:
-  pgdata:
-  redisdata:
+  tigadata:

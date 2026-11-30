@@ -11,8 +11,8 @@ import (
 // to. Global table, no org scoping — mirrors how AgentConfig itself is a
 // single fixed table rather than a per-org dynamic one.
 type AgentContextToAgentConfig struct {
-	AgentContextId uuid.UUID `gorm:"type:uuid;primaryKey" json:"agent_context_id"`
-	AgentConfigId  uuid.UUID `gorm:"type:uuid;primaryKey" json:"agent_config_id"`
+	AgentContextId uuid.UUID `gorm:"type:text;primaryKey" json:"agent_context_id"`
+	AgentConfigId  uuid.UUID `gorm:"type:text;primaryKey" json:"agent_config_id"`
 
 	CreatedAt time.Time `gorm:"autoCreateTime;" json:"created_at"`
 }

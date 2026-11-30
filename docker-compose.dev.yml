@@ -1,15 +1,13 @@
 # Development overlay for docker-compose.yml: `make dev`.
 #
-# The server and the service run from the mounted source tree under air, which
-# rebuilds and restarts the binary inside the container when a Go file changes.
-# The containers themselves stay up, so Postgres, Redis and the sandbox networks
-# are left alone, and sandboxes reach the server exactly as in production.
+# The server runs from the mounted source tree under air, which rebuilds and
+# restarts the binary inside the container when a Go file changes. The
+# container itself stays up, so the sandbox networks are left alone, and sandboxes reach the server exactly as in production.
 #
 # RUN_ENV=DEV: views and static files are read from disk, CSS and the Vue app are
 # rebuilt on request, login codes are logged instead of emailed, and the session
 # cookie works over http, so you sign in at http://localhost:3000 with no tunnel.
 x-dev: &dev
-  # One image for both; the server entry below builds it.
   image: tiga-bot-dev
   working_dir: /app
 
@@ -19,21 +17,6 @@ x-dev-env: &dev-env
   HOST: ${DEV_HOST:-http://localhost:3000}
 
 services:
-  service:
-    <<: *dev
-    # Replaces the base file's build: the image comes from the server entry.
-    build: !reset null
-    pull_policy: never
-    command: ["air", "-c", "infra/dev/air-service.toml"]
-    environment: *dev-env
-    volumes:
-      - .:/app:ro
-      - gomod:/go/pkg/mod
-      - gobuild:/root/.cache/go-build
-    healthcheck:
-      # The first build compiles every dependency; do not count that as unhealthy.
-      start_period: 300s
-
   server:
     <<: *dev
     build:

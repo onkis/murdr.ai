@@ -44,7 +44,10 @@ func TestOIDCEmailMatchLinksAndAuthenticatesCompletedAccountWithoutCode(t *testi
 				})
 			})
 			app.Get("/strict-session", func(c fiber.Ctx) error {
-				sess := middleware.GetSession(c)
+				sess, sessErr := middleware.GetSession(c)
+				if sessErr != nil {
+					return sessErr
+				}
 				return c.JSON(fiber.Map{
 					"user_id": sess.Get("user_id"),
 					"org_id":  sess.Get("org_id"),
@@ -146,7 +149,10 @@ func TestLinkedMicrosoftIdentityWithoutEmailHintAuthenticates(t *testing.T) {
 		})
 	})
 	app.Get("/strict-session", func(c fiber.Ctx) error {
-		sess := middleware.GetSession(c)
+		sess, sessErr := middleware.GetSession(c)
+		if sessErr != nil {
+			return sessErr
+		}
 		userID, _ := sess.Get("user_id").(string)
 		orgID, _ := sess.Get("org_id").(string)
 		return c.JSON(fiber.Map{"user_id": userID, "org_id": orgID})
@@ -300,7 +306,10 @@ func TestSetOIDCAuthenticatedSessionsUseOnlySelectedRoleGrants(t *testing.T) {
 		}
 		return c.SendStatus(http.StatusNoContent)
 	})
-	sessionState := func(sess *session.Session) fiber.Map {
+	sessionState := func(sess *session.Session, err error) fiber.Map {
+		if err != nil {
+			return fiber.Map{"error": err.Error()}
+		}
 		isAdmin, hasIsAdmin := sess.Get("is_admin").(bool)
 		isAgentAdmin, _ := sess.Get("is_agent_admin").(bool)
 		orgID, _ := sess.Get("org_id").(string)

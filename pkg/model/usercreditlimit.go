@@ -9,10 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"tiga-bot/pkg/tigaredis"
+	"tiga-bot/pkg/cache"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -64,7 +63,7 @@ func (s *UserCreditLimitSettings) Scan(value interface{}) error {
 }
 
 func (s UserCreditLimitSettings) Value() (driver.Value, error) {
-	return json.Marshal(s)
+	return jsonValue(s)
 }
 
 // LoadUserCreditLimits returns the credit limits on the user's live role in
@@ -120,7 +119,6 @@ func userLimitCacheBuffer(limit int) int64 {
 func HasUserReachedSpendingLimit(
 	ctx context.Context,
 	db *gorm.DB,
-	redisClient *redis.Client,
 	userId uuid.UUID,
 	orgId uuid.UUID,
 ) (bool, UserSpendingLimitStatus, error) {
@@ -132,9 +130,6 @@ func HasUserReachedSpendingLimit(
 	}
 	if db == nil {
 		return false, status, errors.New("db is nil | usercreditlimit.go#HasUserReachedSpendingLimit")
-	}
-	if redisClient == nil {
-		return false, status, errors.New("redisClient is nil | usercreditlimit.go#HasUserReachedSpendingLimit")
 	}
 	if userId == uuid.Nil || orgId == uuid.Nil {
 		return false, status, nil
@@ -149,8 +144,8 @@ func HasUserReachedSpendingLimit(
 	}
 
 	// Fast path, as for agents: a recent check found plenty of headroom.
-	cacheKey := tigaredis.UserIsUnderLimit(orgId, userId)
-	if cachedVal, cacheErr := redisClient.Get(ctx, cacheKey).Result(); cacheErr == nil {
+	cacheKey := cache.UserIsUnderLimit(orgId, userId)
+	if cachedVal, cached := cache.Get(cacheKey); cached {
 		if underLimit, parseErr := strconv.ParseBool(cachedVal); parseErr == nil && underLimit {
 			return false, status, nil
 		}
@@ -173,7 +168,7 @@ func HasUserReachedSpendingLimit(
 
 	// Best effort; a failed write must not fail the spend check.
 	if headroomOK {
-		redisClient.Set(ctx, cacheKey, true, userUnderLimitCacheTTL)
+		cache.Set(cacheKey, "true", userUnderLimitCacheTTL)
 	}
 
 	return status.Reached(), status, nil
@@ -181,11 +176,8 @@ func HasUserReachedSpendingLimit(
 
 // ClearUserUnderLimitCache drops the cached "under limit" flag so a changed
 // limit applies to the very next check.
-func ClearUserUnderLimitCache(ctx context.Context, redisClient *redis.Client, orgId, userId uuid.UUID) {
-	if ctx == nil || redisClient == nil {
-		return
-	}
-	redisClient.Del(ctx, tigaredis.UserIsUnderLimit(orgId, userId))
+func ClearUserUnderLimitCache(orgId, userId uuid.UUID) {
+	cache.Del(cache.UserIsUnderLimit(orgId, userId))
 }
 
 // UserCreditsSpentWindows is one user's spend in the current day and week.

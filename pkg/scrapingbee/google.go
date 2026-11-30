@@ -15,7 +15,6 @@ import (
 
 	"github.com/go-resty/resty/v2"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 )
 
 type GoogleSearchResult struct {
@@ -97,7 +96,6 @@ var BaseURL = "https://app.scrapingbee.com"
 
 func GoogleSearch(
 	ctx context.Context,
-	redisClient *redis.Client,
 	orgId uuid.UUID,
 	agentId uuid.UUID,
 	search string,
@@ -108,9 +106,6 @@ func GoogleSearch(
 	/* 💂 Validation(s) */
 	if ctx == nil {
 		return nil, errors.New("ctx is nil | google.go#GoogleSearch")
-	}
-	if redisClient == nil {
-		return nil, errors.New("redisClient is nil | google.go#GoogleSearch")
 	}
 	if orgId == uuid.Nil {
 		return nil, errors.New("orgId is nil | google.go#GoogleSearch")

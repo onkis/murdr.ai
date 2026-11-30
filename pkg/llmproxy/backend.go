@@ -29,7 +29,7 @@ type Credentials struct {
 // Backend supplies everything the proxy needs that is deployment-specific:
 // who the caller is, whether they may spend, which provider keys they use,
 // which secrets to scrub from their prompts, and where usage goes.
-// pkg/llmproxy/tigabackend implements it against Postgres/Redis; the tests
+// pkg/llmproxy/tigabackend implements it against the database; the tests
 // here use a fake, so the proxy core is tested without a database.
 type Backend interface {
 	// Authenticate resolves a raw bearer (possibly empty) to an agent

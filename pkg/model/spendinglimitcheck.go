@@ -10,7 +10,6 @@ import (
 	"tiga-bot/pkg/creditusage"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -29,7 +28,6 @@ import (
 func CheckAgentAndUserSpendingLimit(
 	ctx context.Context,
 	db *gorm.DB,
-	redisClient *redis.Client,
 	orgId uuid.UUID,
 	agentId uuid.UUID,
 	feature string,
@@ -44,7 +42,7 @@ func CheckAgentAndUserSpendingLimit(
 		if err := db.Where("id = ?", agentId).Where("org_id = ?", orgId).First(&ac).Error; err != nil {
 			return err
 		}
-		reached, _, err := ac.HasAgentReachedSpendingLimit(ctx, db, redisClient)
+		reached, _, err := ac.HasAgentReachedSpendingLimit(ctx, db)
 		if err != nil {
 			return err
 		}
@@ -56,7 +54,7 @@ func CheckAgentAndUserSpendingLimit(
 		userId = creditusage.UserIdFrom(ctx)
 	}
 
-	return CheckUserSpendingLimitForOwner(ctx, db, redisClient, orgId, userId, feature)
+	return CheckUserSpendingLimitForOwner(ctx, db, orgId, userId, feature)
 }
 
 // CheckUserSpendingLimitForOwner applies only the user half of
@@ -65,7 +63,6 @@ func CheckAgentAndUserSpendingLimit(
 func CheckUserSpendingLimitForOwner(
 	ctx context.Context,
 	db *gorm.DB,
-	redisClient *redis.Client,
 	orgId uuid.UUID,
 	userId uuid.UUID,
 	feature string,
@@ -78,7 +75,7 @@ func CheckUserSpendingLimitForOwner(
 		return nil
 	}
 
-	reached, _, err := HasUserReachedSpendingLimit(ctx, db, redisClient, userId, orgId)
+	reached, _, err := HasUserReachedSpendingLimit(ctx, db, userId, orgId)
 	if err != nil {
 		return err
 	}

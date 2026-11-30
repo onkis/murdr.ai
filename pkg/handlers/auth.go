@@ -49,7 +49,10 @@ func HandleLogin(c fiber.Ctx) error {
 		return err
 	}
 
-	sess := middleware.GetLaxSession(c)
+	sess, err := middleware.GetLaxSession(c)
+	if err != nil {
+		return err
+	}
 	defer sess.Release()
 	userId, _ := sess.Get("user_id").(string)
 	if userId == "" {
@@ -75,7 +78,10 @@ func HandleLoginPost(c fiber.Ctx) error {
 	email := strings.ToLower(strings.TrimSpace(c.FormValue("email")))
 	ip := c.IP()
 
-	sess := middleware.GetSession(c)
+	sess, err := middleware.GetSession(c)
+	if err != nil {
+		return err
+	}
 	userId := sess.Get("user_id")
 	sess.Release()
 	if userId != nil {
@@ -87,7 +93,7 @@ func HandleLoginPost(c fiber.Ctx) error {
 	}
 
 	validate := validator.New()
-	err := validate.Var(email, "required,email")
+	err = validate.Var(email, "required,email")
 	if err != nil {
 		log.Println("AUTH_ISSUE: submitted email failed validation | auth.go#HandleLoginPost", "email:", email, "ip:", ip)
 		return c.Status(400).SendString("email address is invalid")
@@ -199,7 +205,10 @@ func SendLoginCodeForEmail(
 // HandleLoginCode handles GET /auth/login/code
 // Display login code entry page
 func HandleLoginCode(c fiber.Ctx) error {
-	sess := middleware.GetSession(c)
+	sess, err := middleware.GetSession(c)
+	if err != nil {
+		return err
+	}
 
 	userId := sess.Get("user_id")
 	sess.Release()
@@ -326,7 +335,10 @@ func HandleLoginCodePost(c fiber.Ctx) error {
 // Clear user session and redirect to login page
 func HandleLogout(c fiber.Ctx) error {
 	/* 🗑️ Destroy Lax Session */
-	laxSession := middleware.GetLaxSession(c)
+	laxSession, err := middleware.GetLaxSession(c)
+	if err != nil {
+		return err
+	}
 	defer laxSession.Release()
 	laxErr := laxSession.Destroy()
 	if laxErr != nil {
@@ -335,9 +347,12 @@ func HandleLogout(c fiber.Ctx) error {
 	}
 
 	/* 🗑️ Destroy main Session */
-	session := middleware.GetSession(c)
+	session, err := middleware.GetSession(c)
+	if err != nil {
+		return err
+	}
 	defer session.Release()
-	err := session.Destroy()
+	err = session.Destroy()
 	if err != nil {
 		log.Println("AUTH_ISSUE: logout failed destroying strict session | auth.go#HandleLogout", err)
 		return fmt.Errorf("logout Failed! Problem Removing Session | %w", err)

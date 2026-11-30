@@ -34,15 +34,15 @@ var (
 // update or a human's note. Exactly one of AuthorAgentId / AuthorUserId is
 // set. Posts are never edited; admins soft-delete them.
 type AgentGroupBoardPost struct {
-	ID             uuid.UUID      `gorm:"type:uuid;primaryKey" json:"id"`
-	OrgId          uuid.UUID      `gorm:"type:uuid;index" json:"org_id"`
-	GroupId        uuid.UUID      `gorm:"type:uuid;index:idx_agent_group_board_posts_group_created,priority:1" json:"group_id"`
-	AuthorAgentId  *uuid.UUID     `gorm:"type:uuid" json:"author_agent_id"`
-	AuthorUserId   *uuid.UUID     `gorm:"type:uuid" json:"author_user_id"`
+	ID             uuid.UUID      `gorm:"type:text;primaryKey" json:"id"`
+	OrgId          uuid.UUID      `gorm:"type:text;index" json:"org_id"`
+	GroupId        uuid.UUID      `gorm:"type:text;index:idx_agent_group_board_posts_group_created,priority:1" json:"group_id"`
+	AuthorAgentId  *uuid.UUID     `gorm:"type:text" json:"author_agent_id"`
+	AuthorUserId   *uuid.UUID     `gorm:"type:text" json:"author_user_id"`
 	Kind           string         `gorm:"type:text" json:"kind"`
 	Body           string         `gorm:"type:text" json:"body"`
 	PinnedAt       *time.Time     `json:"pinned_at"`
-	PinnedByUserId *uuid.UUID     `gorm:"type:uuid" json:"pinned_by_user_id"`
+	PinnedByUserId *uuid.UUID     `gorm:"type:text" json:"pinned_by_user_id"`
 	CreatedAt      time.Time      `gorm:"autoCreateTime;index:idx_agent_group_board_posts_group_created,priority:2,sort:desc" json:"created_at"`
 	DeletedAt      gorm.DeletedAt `gorm:"index" json:"-"`
 }
@@ -175,7 +175,7 @@ func ListBoardPosts(db *gorm.DB, orgId, groupId uuid.UUID, opts ListBoardPostsOp
 		q = q.Where("p.pinned_at IS NULL")
 	}
 	if s := strings.TrimSpace(opts.Query); s != "" {
-		q = q.Where("p.body ILIKE ?", "%"+s+"%")
+		q = q.Where("p.body LIKE ?", "%"+s+"%")
 	}
 	if opts.BeforeId != nil {
 		// The cursor must key on the same column the list is ordered by.

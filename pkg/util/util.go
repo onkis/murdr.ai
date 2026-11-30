@@ -8,11 +8,11 @@ import (
 	"log"
 	"math/rand"
 	"strconv"
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/creditusage"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
 	"github.com/joho/godotenv"
@@ -20,7 +20,7 @@ import (
 
 var letters = []rune("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
 
-const SPENDING_LIMIT_REDIS_KEY = "has_reached_spending_limit_v2"
+const SPENDING_LIMIT_CACHE_KEY = "has_reached_spending_limit_v2"
 
 // Adapted from https://stackoverflow.com/questions/22892120/how-to-generate-a-random-string-of-a-fixed-length-in-go/22892986#22892986
 func RandomString(n int) string {
@@ -84,46 +84,37 @@ var ErrorOrgHasReachedCreditLimit = creditusage.ErrOrgHasReachedCreditLimit
 
 // HasOrgReachedSpendingLimit reports whether the org has spent its whole
 // max credit budget (orgs.max_credit_budget; 0 means no org cap). The answer
-// is cached in Redis for OrgSpendingLimitCacheTTL: reconcileAPIUseAccounting refreshes it for orgs with
+// is cached for OrgSpendingLimitCacheTTL: reconcileAPIUseAccounting refreshes it for orgs with
 // new usage, and a budget change refreshes it at once. On a cache miss it is
-// computed from Postgres and cached, so a missing key never lets an org past
+// computed from the database and cached, so a missing key never lets an org past
 // its budget.
 func HasOrgReachedSpendingLimit(
 	ctx context.Context,
 	db *gorm.DB,
-	redisClient *redis.Client,
 	orgId uuid.UUID,
 ) (bool, error) {
 	/* 💂 Validation(s) */
 	if ctx == nil {
 		return false, errors.New("ctx is nil")
 	}
-	if redisClient == nil {
-		return false, errors.New("redisClient is nil")
-	}
 	if orgId == uuid.Nil {
 		return false, errors.New("orgId is nil")
 	}
 
-	value, redisErr := redisClient.Get(ctx, OrgSpendingLimitRedisKey(orgId)).Result()
-	if redisErr != nil && redisErr != redis.Nil {
-		return false, fmt.Errorf("problem getting key from redis %w", redisErr)
-	}
-
-	if redisErr == nil {
+	if value, cached := cache.Get(OrgSpendingLimitCacheKey(orgId)); cached {
 		hasReachedSpendLimit, parseErr := strconv.ParseBool(value)
 		if parseErr != nil {
-			return false, fmt.Errorf("problem parsing value from redis %w", parseErr)
+			return false, fmt.Errorf("problem parsing cached spending limit %w", parseErr)
 		}
 		return hasReachedSpendLimit, nil
 	}
 
 	if db == nil {
-		log.Println("no spending limit key in redis and no db provided, defaulting to false")
+		log.Println("no cached spending limit and no db provided, defaulting to false")
 		return false, nil
 	}
 
-	hasReached, err := RefreshOrgSpendingLimitCache(ctx, db, redisClient, orgId)
+	hasReached, err := RefreshOrgSpendingLimitCache(ctx, db, orgId)
 	if err != nil {
 		return false, fmt.Errorf("computing spending limit from db: %w", err)
 	}
@@ -134,10 +125,10 @@ func HasOrgReachedSpendingLimit(
 // (a refresh racing a budget change's DEL) heals itself.
 const OrgSpendingLimitCacheTTL = 60 * time.Second
 
-// OrgSpendingLimitRedisKey is the Redis key caching whether the org has
-// reached its max credit budget.
-func OrgSpendingLimitRedisKey(orgId uuid.UUID) string {
-	return fmt.Sprintf("%s::%s", orgId.String(), SPENDING_LIMIT_REDIS_KEY)
+// OrgSpendingLimitCacheKey is the cache key of whether the org has reached
+// its max credit budget.
+func OrgSpendingLimitCacheKey(orgId uuid.UUID) string {
+	return fmt.Sprintf("%s::%s", orgId.String(), SPENDING_LIMIT_CACHE_KEY)
 }
 
 // OrgCreditsSpent is the org's all-time credit spend: the sum of
@@ -164,13 +155,10 @@ func OrgBudgetReached(spent int64, budget int64) bool {
 }
 
 // RefreshOrgSpendingLimitCache recomputes whether the org has reached its
-// max credit budget from Postgres and stores the answer in Redis.
-func RefreshOrgSpendingLimitCache(ctx context.Context, db *gorm.DB, redisClient *redis.Client, orgId uuid.UUID) (bool, error) {
+// max credit budget from the database and caches the answer.
+func RefreshOrgSpendingLimitCache(ctx context.Context, db *gorm.DB, orgId uuid.UUID) (bool, error) {
 	if db == nil {
 		return false, errors.New("db is nil")
-	}
-	if redisClient == nil {
-		return false, errors.New("redisClient is nil")
 	}
 
 	var budget int64
@@ -187,8 +175,6 @@ func RefreshOrgSpendingLimitCache(ctx context.Context, db *gorm.DB, redisClient 
 	}
 
 	hasReached := OrgBudgetReached(spent, budget)
-	if err := redisClient.Set(ctx, OrgSpendingLimitRedisKey(orgId), hasReached, OrgSpendingLimitCacheTTL).Err(); err != nil {
-		return false, fmt.Errorf("caching spending limit: %w", err)
-	}
+	cache.Set(OrgSpendingLimitCacheKey(orgId), strconv.FormatBool(hasReached), OrgSpendingLimitCacheTTL)
 	return hasReached, nil
 }

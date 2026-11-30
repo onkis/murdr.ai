@@ -2,8 +2,6 @@ package model
 
 import (
 	"database/sql/driver"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -64,20 +62,13 @@ type OrgAPIKeyView struct {
 
 // Value Marshal
 func (c OrgProviderCredentials) Value() (driver.Value, error) {
-	return json.Marshal(c)
+	return jsonValue(c)
 }
 
 // Scan Unmarshal
 func (c *OrgProviderCredentials) Scan(value interface{}) error {
-	if value == nil {
-		*c = OrgProviderCredentials{}
-		return nil
-	}
-	b, ok := value.([]byte)
-	if !ok {
-		return errors.New("type assertion to []byte failed")
-	}
-	return json.Unmarshal(b, c)
+	*c = OrgProviderCredentials{}
+	return scanJSON(value, c)
 }
 
 // cleanProviderCredential trims value and reports whether it can be a key:

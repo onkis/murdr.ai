@@ -11,22 +11,26 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestKVStoreExpireAtColumnIsTimestamptz guards the schema half of the
-// timezone fix directly: kv_stores.expire_at must be `timestamptz`, not a
-// plain `timestamp`. A naive `timestamp` column stores wall-clock digits
-// with no zone info, so a value written by a process whose local timezone
-// isn't UTC gets silently mislabeled - which is exactly what caused login
-// codes to look expired within seconds of being issued.
-func TestKVStoreExpireAtColumnIsTimestamptz(t *testing.T) {
+// TestKVStoreExpireAtIsStoredInUTC guards the storage half of the timezone
+// fix directly. Times are stored as text and compared as text, so every one
+// must be written in the same zone: a value stored with another offset would
+// sort wrongly against a UTC bound, which is what once made login codes look
+// expired within seconds of being issued.
+func TestKVStoreExpireAtIsStoredInUTC(t *testing.T) {
 	db := database.DB
-	var dataType string
-	err := db.Raw(`
-		SELECT data_type FROM information_schema.columns
-		WHERE table_name = 'kv_stores' AND column_name = 'expire_at'
-	`).Scan(&dataType).Error
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
 	assert.NoError(t, err)
-	assert.Equal(t, "timestamp with time zone", dataType,
-		"kv_stores.expire_at must stay timestamptz - reverting to a plain timestamp column reintroduces the timezone bug")
+	key := "kv_test:" + uuid.NewString()
+	expiresAt := time.Now().In(tokyo).Add(10 * time.Minute)
+	// Bypass KVSet's own UTC conversion: the driver must do it too.
+	assert.NoError(t, db.Create(&model.KVStore{Key: key, Value: key, ExpireAt: &expiresAt}).Error)
+
+	// Only the offset is selected: read as a time, the column would hide
+	// the zone it was stored in.
+	var offset string
+	err = db.Raw(`SELECT substr(expire_at, -6) FROM kv_stores WHERE key = ?`, key).Scan(&offset).Error
+	assert.NoError(t, err)
+	assert.Equal(t, "+00:00", offset, "kv_stores.expire_at must be stored in UTC")
 }
 
 // TestKVSet_TimezoneIndependence is the core regression test: a caller can
@@ -63,7 +67,7 @@ func TestKVSet_TimezoneIndependence(t *testing.T) {
 
 			var secondsUntilExpiry float64
 			rawErr := db.Raw(`
-				SELECT EXTRACT(EPOCH FROM (expire_at - now()))
+				SELECT (julianday(expire_at) - julianday('now')) * 86400.0
 				FROM kv_stores WHERE key = ?
 			`, key).Scan(&secondsUntilExpiry).Error
 			assert.NoError(t, rawErr)

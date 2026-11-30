@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"tiga-bot/pkg/cache"
 	"tiga-bot/pkg/creditusage"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/middleware"
@@ -102,9 +103,7 @@ func UpdateOrgForUser(ctx fiber.Ctx) error {
 	// Drop the cached "budget reached" flag so the next credit check
 	// recomputes it against the new budget.
 	if budgetChanged {
-		if delErr := database.REDIS.Del(ctx.RequestCtx(), util.OrgSpendingLimitRedisKey(orgIdParams)).Err(); delErr != nil {
-			return fmt.Errorf("invalidating org spending limit cache | %w", delErr)
-		}
+		cache.Del(util.OrgSpendingLimitCacheKey(orgIdParams))
 	}
 
 	return ctx.SendStatus(200)
@@ -189,7 +188,6 @@ type UserLimitStatusRes struct {
 // Get credit usage statistics for organization (requires user authentication)
 func GetCreditUsageForOrg(ctx fiber.Ctx) error {
 	db := database.DB
-	redisClient := database.REDIS
 	sessionOrgId := middleware.GetOrgIdFromSessionAsUUID(ctx)
 	orgId, parseErr := uuid.Parse(ctx.Params("id"))
 	if parseErr != nil {
@@ -221,7 +219,7 @@ func GetCreditUsageForOrg(ctx fiber.Ctx) error {
 	// UserIdFrom, not GetUserIdFromSessionAsUUID: no session user means no
 	// personal limit, not a panic.
 	sessionUserId := creditusage.UserIdFrom(ctx.RequestCtx())
-	_, userStatus, userLimitErr := model.HasUserReachedSpendingLimit(ctx.RequestCtx(), db, redisClient, sessionUserId, orgId)
+	_, userStatus, userLimitErr := model.HasUserReachedSpendingLimit(ctx.RequestCtx(), db, sessionUserId, orgId)
 	if userLimitErr != nil {
 		return userLimitErr
 	}
@@ -279,7 +277,7 @@ func DisableUser(ctx fiber.Ctx) error {
 	if delRoleErr != nil {
 		return fmt.Errorf("problem deleting role record for user | handlers/org.go#DeleteUser %s", delRoleErr)
 	}
-	model.ClearLiveRoleCache(ctx.RequestCtx(), database.REDIS, orgId, delUserIdUUID)
+	model.ClearLiveRoleCache(orgId, delUserIdUUID)
 
 	return ctx.SendStatus(204)
 }
@@ -299,7 +297,7 @@ func ReActivate(ctx fiber.Ctx) error {
 	if err := reactivateUserInOrg(db, orgId, userIdToReActivate); err != nil {
 		return err
 	}
-	model.ClearLiveRoleCache(ctx.RequestCtx(), database.REDIS, orgId, userIdToReActivate)
+	model.ClearLiveRoleCache(orgId, userIdToReActivate)
 
 	return ctx.SendStatus(200)
 }

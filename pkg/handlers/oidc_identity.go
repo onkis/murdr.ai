@@ -170,7 +170,10 @@ func authenticateLinkedOIDCIdentity(c fiber.Ctx, result oidcauth.AuthorizationRe
 // stagePendingOIDCIdentity stashes the provider identity so the email-code path
 // (signup verify, or /auth/enter-code) can link it once the address is proven.
 func stagePendingOIDCIdentity(c fiber.Ctx, identity oidcauth.VerifiedIdentity, targetUserID uuid.UUID) error {
-	sess := middleware.GetSession(c)
+	sess, err := middleware.GetSession(c)
+	if err != nil {
+		return err
+	}
 	defer sess.Release()
 	if err := writePendingOIDCIdentity(sess, pendingOIDCIdentityFrom(identity, targetUserID)); err != nil {
 		return err
@@ -205,7 +208,10 @@ func clearPendingOIDCSessionValues(sess *session.Session) {
 }
 
 func pendingOIDCIdentityFromSession(c fiber.Ctx) (pendingOIDCIdentity, bool, error) {
-	sess := middleware.GetSession(c)
+	sess, err := middleware.GetSession(c)
+	if err != nil {
+		return pendingOIDCIdentity{}, false, err
+	}
 	raw, _ := sess.Get(pendingOIDCSessionKey).(string)
 	sess.Release()
 	if strings.TrimSpace(raw) == "" {
@@ -239,7 +245,10 @@ func persistPendingOIDCLink(c fiber.Ctx, userID uuid.UUID) error {
 	if err := ensureOIDCIdentity(database.DB, pending, userID); err != nil {
 		return err
 	}
-	sess := middleware.GetSession(c)
+	sess, err := middleware.GetSession(c)
+	if err != nil {
+		return err
+	}
 	defer sess.Release()
 	clearPendingOIDCSessionValues(sess)
 	return sess.Save()
@@ -287,7 +296,10 @@ func ensureOIDCIdentity(db *gorm.DB, pending pendingOIDCIdentity, userID uuid.UU
 // distinct records instead of silently reusing whichever store ran first.
 func setAuthenticatedSessions(c fiber.Ctx, user model.User, role model.Role) error {
 	previous := middleware.CapturePreviousSessionIDs(c)
-	strictSession := middleware.GetSession(c)
+	strictSession, err := middleware.GetSession(c)
+	if err != nil {
+		return err
+	}
 	defer strictSession.Release()
 	if err := strictSession.Reset(); err != nil {
 		return err
@@ -298,7 +310,10 @@ func setAuthenticatedSessions(c fiber.Ctx, user model.User, role model.Role) err
 		return err
 	}
 
-	laxSession := middleware.GetLaxSession(c)
+	laxSession, err := middleware.GetLaxSession(c)
+	if err != nil {
+		return err
+	}
 	defer laxSession.Release()
 	if err := laxSession.Reset(); err != nil {
 		return err
@@ -332,7 +347,10 @@ func oidcLoginViewData(data fiber.Map) fiber.Map {
 }
 
 func clearPendingOIDCIdentityForLoginStart(c fiber.Ctx) error {
-	sess := middleware.GetSession(c)
+	sess, err := middleware.GetSession(c)
+	if err != nil {
+		return err
+	}
 	defer sess.Release()
 	if raw, _ := sess.Get(pendingOIDCSessionKey).(string); strings.TrimSpace(raw) == "" {
 		return nil

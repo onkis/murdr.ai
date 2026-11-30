@@ -117,3 +117,31 @@ func TestInviteUser_SendFailureRollsBack(t *testing.T) {
 	_, err = model.FindUserByEmail(database.DB, "bob@x.com")
 	assert.Error(t, err, "a failed invite must not leave the user behind, so the admin can retry")
 }
+
+// The email is sent after the add commits. If another org adds the same new
+// user in that moment and the send then fails, undoing our add must leave the
+// user for the other org.
+func TestInviteUser_SendFailureKeepsAUserAnotherOrgNowUses(t *testing.T) {
+	db := useEmptyInstance(t)
+	org, err := model.CreateOrg(db, "Acme")
+	require.NoError(t, err)
+	admin, err := model.CreateOrgUser(db, org.ID, "Ada Admin", "ada@x.com")
+	require.NoError(t, err)
+	otherOrgID := uuid.New()
+	stubEmailSend(t, func() error {
+		bob, findErr := model.FindUserByEmail(database.DB, "bob@x.com")
+		require.NoError(t, findErr, "the add is committed before the email is sent")
+		require.NoError(t, database.DB.Create(&model.Role{UserId: bob.ID, OrgId: otherOrgID}).Error)
+		return errors.New("MessageRejected")
+	})
+
+	status := postInvite(t, newInviteApp(org.ID, admin.ID, true), "Bob", "bob@x.com")
+
+	assert.Equal(t, fiber.StatusBadGateway, status)
+	bob, err := model.FindUserByEmail(database.DB, "bob@x.com")
+	require.NoError(t, err, "the other org's member must still exist")
+	roles := []model.Role{}
+	require.NoError(t, database.DB.Where("user_id = ?", bob.ID).Find(&roles).Error)
+	require.Len(t, roles, 1, "our role is undone, theirs stays")
+	assert.Equal(t, otherOrgID, roles[0].OrgId)
+}

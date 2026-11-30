@@ -11,7 +11,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // errOrgCredentialsInput marks an error whose message is safe and useful to
@@ -43,7 +42,7 @@ func changeOrgProviderCredentials(ctx fiber.Ctx, change func(*model.OrgProviderC
 	var creds model.OrgProviderCredentials
 	txErr := database.DB.Transaction(func(tx *gorm.DB) error {
 		org := model.Org{}
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		if err := tx.
 			Select("provider_credentials").Where("id = ?", orgId).First(&org).Error; err != nil {
 			return err
 		}

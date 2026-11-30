@@ -3,12 +3,12 @@ package model
 import (
 	"errors"
 	"strings"
+	"tiga-bot/pkg/database"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 const (
@@ -18,14 +18,6 @@ const (
 	AgentRoleNameMaxLen        = 60
 	AgentRoleDescriptionMaxLen = 1000
 	WorkingGroupNameMaxLen     = 120
-)
-
-// Index names the model translates duplicate-key errors from. Pre-checks in
-// each transaction catch the normal case; these are the race-safe backstop.
-const (
-	workingGroupOrgNameIndex  = "idx_agent_working_groups_org_name"
-	workingGroupMemberAgentIx = "idx_agent_working_group_members_agent"
-	workingGroupOneLeadIndex  = "agent_working_group_members_one_lead"
 )
 
 var (
@@ -43,11 +35,11 @@ var (
 // AgentWorkingGroup is an org-scoped team of Tiga agents: one lead that
 // delegates and N specialists it delegates to (Specs B–D add the runtime).
 type AgentWorkingGroup struct {
-	ID              uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	OrgId           uuid.UUID `gorm:"type:uuid;uniqueIndex:idx_agent_working_groups_org_name,priority:1" json:"org_id"`
+	ID              uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
+	OrgId           uuid.UUID `gorm:"type:text;uniqueIndex:idx_agent_working_groups_org_name,priority:1" json:"org_id"`
 	Name            string    `gorm:"type:text;uniqueIndex:idx_agent_working_groups_org_name,priority:2" json:"name"`
 	Description     string    `gorm:"type:text" json:"description"`
-	CreatedByUserId uuid.UUID `gorm:"type:uuid" json:"created_by_user_id"`
+	CreatedByUserId uuid.UUID `gorm:"type:text" json:"created_by_user_id"`
 	CreatedAt       time.Time `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt       time.Time `gorm:"autoUpdateTime" json:"updated_at"`
 }
@@ -64,10 +56,10 @@ func (g *AgentWorkingGroup) BeforeCreate(tx *gorm.DB) error {
 // allows at most one lead per group. IsActive is the admin's on/off switch:
 // an inactive member stays listed but takes no part in the group.
 type AgentWorkingGroupMember struct {
-	ID            uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	OrgId         uuid.UUID `gorm:"type:uuid;index" json:"org_id"`
-	GroupId       uuid.UUID `gorm:"type:uuid;index" json:"group_id"`
-	AgentConfigId uuid.UUID `gorm:"type:uuid;uniqueIndex:idx_agent_working_group_members_agent" json:"agent_config_id"`
+	ID            uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
+	OrgId         uuid.UUID `gorm:"type:text;index" json:"org_id"`
+	GroupId       uuid.UUID `gorm:"type:text;index" json:"group_id"`
+	AgentConfigId uuid.UUID `gorm:"type:text;uniqueIndex:idx_agent_working_group_members_agent" json:"agent_config_id"`
 	Role          string    `gorm:"type:text" json:"role"`
 	IsActive      bool      `gorm:"default:false" json:"is_active"`
 	CreatedAt     time.Time `gorm:"autoCreateTime" json:"created_at"`
@@ -118,17 +110,6 @@ type AgentGroupMembership struct {
 
 func isValidWorkingGroupRole(role string) bool {
 	return role == WorkingGroupRoleLead || role == WorkingGroupRoleSpecialist
-}
-
-// isUniqueViolation reports whether err is a Postgres duplicate-key error on
-// the named index. GORM's TranslateError isn't enabled in this app, so match
-// the SQLSTATE in the driver's message.
-func isUniqueViolation(err error, index string) bool {
-	if err == nil {
-		return false
-	}
-	s := err.Error()
-	return strings.Contains(s, "SQLSTATE 23505") && strings.Contains(s, index)
 }
 
 func normalizeWorkingGroupName(name string) (string, error) {
@@ -210,7 +191,7 @@ func CreateWorkingGroup(db *gorm.DB, orgId, userId uuid.UUID, name, description 
 	}
 	g := AgentWorkingGroup{OrgId: orgId, Name: name, Description: strings.TrimSpace(description), CreatedByUserId: userId}
 	if err := db.Create(&g).Error; err != nil {
-		if isUniqueViolation(err, workingGroupOrgNameIndex) {
+		if database.IsUniqueViolation(err, "org_id", "name") {
 			return nil, ErrWorkingGroupNameTaken
 		}
 		return nil, err
@@ -231,7 +212,7 @@ func UpdateWorkingGroup(db *gorm.DB, orgId, groupId uuid.UUID, name, description
 		return nil, err
 	}
 	err = db.Model(&g).Updates(map[string]any{"name": name, "description": strings.TrimSpace(description)}).Error
-	if isUniqueViolation(err, workingGroupOrgNameIndex) {
+	if database.IsUniqueViolation(err, "org_id", "name") {
 		return nil, ErrWorkingGroupNameTaken
 	}
 	if err != nil {
@@ -257,12 +238,13 @@ func DeleteWorkingGroup(db *gorm.DB, orgId, groupId uuid.UUID) error {
 	})
 }
 
-// lockWorkingGroup row-locks the group so concurrent membership changes on
-// it (e.g. two "make lead" clicks) serialize behind each other's checks.
+// lockWorkingGroup checks the group exists in the org. Call it inside a
+// transaction: every transaction holds the database write lock from BEGIN, so
+// concurrent membership changes (e.g. two "make lead" clicks) already run one
+// after the other and each sees the other's result.
 func lockWorkingGroup(tx *gorm.DB, orgId, groupId uuid.UUID) error {
 	var g AgentWorkingGroup
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("id = ? AND org_id = ?", groupId, orgId).First(&g).Error
+	err := tx.Where("id = ? AND org_id = ?", groupId, orgId).First(&g).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrWorkingGroupNotFound
 	}
@@ -275,9 +257,10 @@ func lockWorkingGroup(tx *gorm.DB, orgId, groupId uuid.UUID) error {
 // ErrWorkingGroupHasLead (and the partial unique index). Call with the
 // group locked.
 func purgeOrphanedMembers(tx *gorm.DB, groupId uuid.UUID) error {
-	return tx.Exec(`DELETE FROM agent_working_group_members m
-		USING agent_configs a
-		WHERE m.group_id = ? AND a.id = m.agent_config_id AND a.deleted_at IS NOT NULL`, groupId).Error
+	return tx.Exec(`DELETE FROM agent_working_group_members
+		WHERE group_id = ? AND agent_config_id IN (
+			SELECT id FROM agent_configs WHERE deleted_at IS NOT NULL
+		)`, groupId).Error
 }
 
 func groupHasOtherLead(tx *gorm.DB, groupId, exceptMemberId uuid.UUID) (bool, error) {
@@ -290,9 +273,9 @@ func groupHasOtherLead(tx *gorm.DB, groupId, exceptMemberId uuid.UUID) (bool, er
 
 func translateMemberWriteErr(err error) error {
 	switch {
-	case isUniqueViolation(err, workingGroupMemberAgentIx):
+	case database.IsUniqueViolation(err, "agent_config_id"):
 		return ErrAgentAlreadyInWorkingGroup
-	case isUniqueViolation(err, workingGroupOneLeadIndex):
+	case database.IsUniqueViolation(err, "group_id"):
 		return ErrWorkingGroupHasLead
 	}
 	return err

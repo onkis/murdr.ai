@@ -28,24 +28,24 @@ var terminalAgentScheduledTaskRunStatuses = map[string]bool{
 }
 
 type AgentScheduledTaskRun struct {
-	ID                   uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	AgentScheduledTaskId uuid.UUID `gorm:"type:uuid;index;index:idx_agent_scheduled_task_runs_active,priority:1" json:"agent_scheduled_task_id"`
-	OrgId                uuid.UUID `gorm:"type:uuid;index" json:"org_id"`
-	UserId               uuid.UUID `gorm:"type:uuid;index" json:"user_id"`
-	AgentConfigId        uuid.UUID `gorm:"type:uuid;index;index:idx_agent_scheduled_task_runs_agent_active,priority:1" json:"agent_config_id"`
+	ID                   uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
+	AgentScheduledTaskId uuid.UUID `gorm:"type:text;index;index:idx_agent_scheduled_task_runs_active,priority:1" json:"agent_scheduled_task_id"`
+	OrgId                uuid.UUID `gorm:"type:text;index" json:"org_id"`
+	UserId               uuid.UUID `gorm:"type:text;index" json:"user_id"`
+	AgentConfigId        uuid.UUID `gorm:"type:text;index;index:idx_agent_scheduled_task_runs_agent_active,priority:1" json:"agent_config_id"`
 
 	Trigger string `gorm:"type:varchar(32);index" json:"trigger"`
 	Status  string `gorm:"type:varchar(32);index;index:idx_agent_scheduled_task_runs_active,priority:2;index:idx_agent_scheduled_task_runs_agent_active,priority:2" json:"status"`
 
 	ScheduledFor time.Time  `gorm:"index" json:"scheduled_for"`
-	JobId        *uuid.UUID `gorm:"type:uuid;index" json:"job_id,omitempty"`
-	ThreadId     *uuid.UUID `gorm:"column:agent_convo_thread_id;type:uuid;index" json:"agent_convo_thread_id,omitempty"`
-	MessageId    *uuid.UUID `gorm:"column:agent_message_log_id;type:uuid;index" json:"agent_message_log_id,omitempty"`
+	JobId        *uuid.UUID `gorm:"type:text;index" json:"job_id,omitempty"`
+	ThreadId     *uuid.UUID `gorm:"column:agent_convo_thread_id;type:text;index" json:"agent_convo_thread_id,omitempty"`
+	MessageId    *uuid.UUID `gorm:"column:agent_message_log_id;type:text;index" json:"agent_message_log_id,omitempty"`
 
 	StartedAt    *time.Time                           `json:"started_at,omitempty"`
 	CompletedAt  *time.Time                           `json:"completed_at,omitempty"`
 	ErrorDetail  string                               `gorm:"type:text" json:"error_detail,omitempty"`
-	Notification AgentScheduledTaskNotificationConfig `gorm:"type:jsonb;default:'{}';not null" json:"notification"`
+	Notification AgentScheduledTaskNotificationConfig `gorm:"type:text;default:'{}';not null" json:"notification"`
 
 	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt time.Time `gorm:"autoUpdateTime" json:"updated_at"`

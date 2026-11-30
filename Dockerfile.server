@@ -1,4 +1,5 @@
-# tiga-bot web server: the UI, the API and the LLM proxy (/llm-proxy).
+# tiga-bot server: the UI, the API, the LLM proxy (/llm-proxy), the agent
+# workers, the scheduler and the cron jobs, in one process.
 # Build context is the repository root.
 
 # --- front-end assets (Tailwind CSS + the agents Vue app) ---
@@ -14,7 +15,7 @@ RUN mkdir -p pkg/static/files/dist \
     && node frontend/agent/esbuild.js \
     && node -e "process.stdout.write(require('crypto').randomUUID())" > pkg/static/files/dist/agent/build_id
 
-# --- Go binaries ---
+# --- Go binary ---
 FROM golang:1.27.4-bookworm AS build
 WORKDIR /build
 COPY go.mod go.sum ./
@@ -23,15 +24,14 @@ COPY cmd ./cmd
 COPY pkg ./pkg
 # .dockerignore keeps any local dist out of the context; embed the fresh one.
 COPY --from=assets /build/pkg/static/files/dist ./pkg/static/files/dist
-RUN CGO_ENABLED=0 go build -o /out/tiga-bot-server ./cmd/server \
-    && CGO_ENABLED=0 go build -o /out/admin ./cmd/admin
+RUN CGO_ENABLED=0 go build -o /out/tiga-bot-server ./cmd/server
 
 FROM debian:bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/tiga-bot-server /usr/local/bin/tiga-bot-server
-# `docker compose exec server admin bootstrap ...` creates the first admin.
-COPY --from=build /out/admin /usr/local/bin/admin
+# `docker compose exec server tiga-bot-server admin bootstrap ...` creates the
+# first admin.
 EXPOSE 3000
 CMD ["tiga-bot-server"]

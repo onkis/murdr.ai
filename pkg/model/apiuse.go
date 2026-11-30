@@ -15,10 +15,10 @@ const (
 )
 
 type ApiUse struct {
-	ID               uint          `gorm:"type:bigint;primaryKey;autoIncrement;" json:"id"`
-	OrgId            uuid.UUID     `gorm:"type:uuid;index:org_id_created_at,priority:1;index:agent_id_org_id_created_at,priority:2;index:user_id_org_id_created_at,priority:2;" json:"org_id"`
-	UserId           uuid.NullUUID `gorm:"type:uuid;index:user_id_org_id_created_at,priority:1;" json:"user_id,omitempty"`
-	AgentId          uuid.NullUUID `gorm:"type:uuid;index:agent_id_org_id_created_at,priority:1" json:"agent_id,omitempty"`
+	ID               uint          `gorm:"primaryKey;autoIncrement;" json:"id"`
+	OrgId            uuid.UUID     `gorm:"type:text;index:org_id_created_at,priority:1;index:agent_id_org_id_created_at,priority:2;index:user_id_org_id_created_at,priority:2;" json:"org_id"`
+	UserId           uuid.NullUUID `gorm:"type:text;index:user_id_org_id_created_at,priority:1;" json:"user_id,omitempty"`
+	AgentId          uuid.NullUUID `gorm:"type:text;index:agent_id_org_id_created_at,priority:1" json:"agent_id,omitempty"`
 	CallsMade        int           `gorm:"type:integer;" json:"calls_made"`
 	PromptTokens     int           `gorm:"type:integer;" json:"prompt_tokens"`
 	CompletionTokens int           `gorm:"type:integer;" json:"completion_tokens"`

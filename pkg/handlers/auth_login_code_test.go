@@ -196,7 +196,10 @@ func newLoginCodeSessionProbeApp() *fiber.App {
 	app := fiber.New()
 	app.Post("/auth/enter-code", handlers.HandleLoginCodePost)
 	app.Get("/probe", func(c fiber.Ctx) error {
-		dump := func(s *session.Session) map[string]any {
+		dump := func(s *session.Session, err error) map[string]any {
+			if err != nil {
+				return map[string]any{"error": err.Error()}
+			}
 			defer s.Release()
 			out := map[string]any{}
 			for _, k := range s.Keys() {
