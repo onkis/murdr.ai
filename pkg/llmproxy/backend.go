@@ -28,9 +28,9 @@ type Credentials struct {
 
 // Backend supplies everything the proxy needs that is deployment-specific:
 // who the caller is, whether they may spend, which provider keys they use,
-// which secrets to scrub from their prompts, and where usage goes. pkg/llmproxy/tigabackend implements it
-// against Postgres/Redis for the tiga-bot server; pkg/llmproxy/staticbackend
-// implements it from command-line configuration for the llmproxy CLI.
+// which secrets to scrub from their prompts, and where usage goes.
+// pkg/llmproxy/tigabackend implements it against Postgres/Redis; the tests
+// here use a fake, so the proxy core is tested without a database.
 type Backend interface {
 	// Authenticate resolves a raw bearer (possibly empty) to an agent
 	// context. Any error is returned to the client as a 401 with err.Error()

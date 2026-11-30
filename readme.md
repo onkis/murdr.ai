@@ -159,8 +159,6 @@ There is no automated end-to-end test of a real install. After setting one up, c
 
 `.env.example` lists every variable the code reads, grouped as required, optional, and development/test, with what each one does. Docker Compose sets `RUN_ENV`, `PG_CONN`, `REDIS`, `PORT` and `SERVICE_PORT` for the containers itself.
 
-`docker compose --profile llmproxy up` also starts `cmd/llmproxy`, a standalone LLM proxy with a static bearer token (`LLM_PROXY_TOKEN`). Agents do not need it; the server's proxy at `$HOST/llm-proxy` is the one they use.
-
 ## The daemon inside a sandbox
 
 Every sandbox runs `sandboxd` (`cmd/sandboxd`), which the server uses to run commands and to read and write files there. It is built from this repository into the agent image, and the image carries a `tiga.sandboxd.api` label that says which version of its API it speaks.
@@ -235,7 +233,7 @@ make test-js                      # front-end tests (vitest)
 make test-sandbox-integration     # real sandboxes; needs `make sandbox-host` and the agent image
 ```
 
-Repository layout: `cmd/` (server, service, admin, llmproxy, and sandboxd, which is built into the agent image), `pkg/` (Go packages; `pkg/agentruntime` runs agents and their sandboxes, `pkg/sandboxd` is the daemon inside each sandbox), `frontend/agent` (the Vue app), `pkg/views` (Pug pages), `infra/` (the agent image and the gVisor installer).
+Repository layout: `cmd/` (server, service, admin, and sandboxd, which is built into the agent image), `pkg/` (Go packages; `pkg/agentruntime` runs agents and their sandboxes, `pkg/sandboxd` is the daemon inside each sandbox), `frontend/agent` (the Vue app), `pkg/views` (Pug pages), `infra/` (the agent image and the gVisor installer).
 
 ### The iOS app
 

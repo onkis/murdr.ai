@@ -111,7 +111,7 @@ run-service: partial-clean
 
 .PHONY: test
 test:
-	go test -p 1 -cover ./pkg/ai ./pkg/util ./pkg/model ./pkg/handlers ./pkg/queue ./pkg/llmproxy/... ./cmd/llmproxy ./pkg/agentruntime ./pkg/sandboxd ./pkg/oidcauth ./pkg/setup ./pkg/middleware ./pkg/router ./pkg/agentscheduler ./pkg/creditusage ./pkg/cronjobs ./cmd/service
+	go test -p 1 -cover ./pkg/ai ./pkg/util ./pkg/model ./pkg/handlers ./pkg/queue ./pkg/llmproxy/... ./pkg/agentruntime ./pkg/sandboxd ./pkg/oidcauth ./pkg/setup ./pkg/middleware ./pkg/router ./pkg/agentscheduler ./pkg/creditusage ./pkg/cronjobs ./cmd/service
 
 # Runs the whole pkg/agentruntime suite with the integration tag: real sandboxes
 # on the sandbox engine plus the package's unit tests. Needs `make sandbox-host`
@@ -134,18 +134,12 @@ update-go:
 
 GIT_SHA := $(shell git rev-parse --short=7 HEAD)
 
-# Docker images for the server, the background service and the standalone LLM
-# proxy. The server image builds the front-end assets itself, so a stale local
+# Docker images for the server and the background service. The server image builds the front-end assets itself, so a stale local
 # pkg/static/files/dist can never be embedded (.dockerignore keeps it out too).
 .PHONY: build
 build:
 	docker build -f Dockerfile.server -t tiga-bot-server:$(GIT_SHA) .
 	docker build -f Dockerfile.service -t tiga-bot-service:$(GIT_SHA) .
-	docker build -f Dockerfile.llmproxy -t tiga-bot-llmproxy:$(GIT_SHA) .
-
-.PHONY: build-llmproxy
-build-llmproxy:
-	go build -o bin/llmproxy ./cmd/llmproxy
 
 ##############
 # Front End Commands

@@ -167,54 +167,6 @@ func TestProxy_XAISignsWithTheCallersAWSCredentials(t *testing.T) {
 	}
 }
 
-// EnvCredentials is what the standalone llmproxy binary uses.
-func TestEnvCredentials(t *testing.T) {
-	t.Run("prefers the proxy's own OpenAI key", func(t *testing.T) {
-		withEnv(t, map[string]string{"RUN_ENV": "DEV", "LLM_PROXY_OPENAI_KEY": "sk-proxy", "OPENAI_API_KEY": "sk-shared"})
-		c, err := EnvCredentials(context.Background())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if c.OpenAIKey != "sk-proxy" {
-			t.Errorf("OpenAIKey: got %q want sk-proxy", c.OpenAIKey)
-		}
-	})
-	t.Run("reads the OpenRouter key, the proxy's own first", func(t *testing.T) {
-		withEnv(t, map[string]string{"RUN_ENV": "DEV", "LLM_PROXY_OPENROUTER_KEY": "", "OPENROUTER_API_KEY": "sk-or-shared"})
-		c, err := EnvCredentials(context.Background())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if c.OpenRouterKey != "sk-or-shared" {
-			t.Errorf("OpenRouterKey: got %q want sk-or-shared", c.OpenRouterKey)
-		}
-		withEnv(t, map[string]string{"LLM_PROXY_OPENROUTER_KEY": "sk-or-proxy"})
-		if c, _ = EnvCredentials(context.Background()); c.OpenRouterKey != "sk-or-proxy" {
-			t.Errorf("OpenRouterKey: got %q want sk-or-proxy", c.OpenRouterKey)
-		}
-	})
-	t.Run("falls back to OPENAI_API_KEY and reads static AWS keys in dev", func(t *testing.T) {
-		withEnv(t, map[string]string{
-			"RUN_ENV": "DEV", "LLM_PROXY_OPENAI_KEY": "", "OPENAI_API_KEY": "sk-shared",
-			"AWS_ACCESS_KEY_ID": "AKIATESTDEV", "AWS_SECRET_ACCESS_KEY": "secret-dev",
-		})
-		c, err := EnvCredentials(context.Background())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if c.OpenAIKey != "sk-shared" {
-			t.Errorf("OpenAIKey: got %q want sk-shared", c.OpenAIKey)
-		}
-		got, err := c.AWS.Retrieve(context.Background())
-		if err != nil {
-			t.Fatalf("retrieve: %v", err)
-		}
-		if got.AccessKeyID != "AKIATESTDEV" {
-			t.Errorf("AccessKeyID: got %q", got.AccessKeyID)
-		}
-	})
-}
-
 // The shared SDK client has no credentials of its own; each call must be
 // signed with the ones passed to it.
 func TestSDKBedrockInvoker_SignsEachCallWithItsOwnCredentials(t *testing.T) {

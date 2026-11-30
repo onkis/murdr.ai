@@ -408,54 +408,6 @@ func TestProxy_BedrockUnknownModel_Returns404(t *testing.T) {
 	}
 }
 
-// TestLoadBedrockAWSConfig_DevUsesStaticCreds verifies the dev fork wires the
-// AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY env vars into the SDK config.
-func TestLoadBedrockAWSConfig_DevUsesStaticCreds(t *testing.T) {
-	withEnv(t, map[string]string{
-		"RUN_ENV":               "DEV",
-		"AWS_ACCESS_KEY_ID":     "AKIATESTDEV",
-		"AWS_SECRET_ACCESS_KEY": "secret-dev",
-	})
-
-	cfg, err := loadBedrockAWSConfig(context.Background())
-	if err != nil {
-		t.Fatalf("loadBedrockAWSConfig: %v", err)
-	}
-	creds, err := cfg.Credentials.Retrieve(context.Background())
-	if err != nil {
-		t.Fatalf("retrieve credentials: %v", err)
-	}
-	if creds.AccessKeyID != "AKIATESTDEV" {
-		t.Errorf("AccessKeyID: got %q want AKIATESTDEV", creds.AccessKeyID)
-	}
-	if creds.SecretAccessKey != "secret-dev" {
-		t.Errorf("SecretAccessKey: got %q want secret-dev", creds.SecretAccessKey)
-	}
-}
-
-// TestLoadBedrockAWSConfig_ProductionUsesDefaultChain verifies that in
-// PRODUCTION the static-creds override is skipped, leaving the SDK to use the
-// default credential chain (ECS task role on Fargate). Asserted indirectly:
-// AWS_ACCESS_KEY_ID is set in env but should NOT be returned by the chain
-// because the static provider was bypassed and there's no other source.
-func TestLoadBedrockAWSConfig_ProductionUsesDefaultChain(t *testing.T) {
-	withEnv(t, map[string]string{
-		"RUN_ENV":               "PRODUCTION",
-		"AWS_ACCESS_KEY_ID":     "",
-		"AWS_SECRET_ACCESS_KEY": "",
-	})
-
-	cfg, err := loadBedrockAWSConfig(context.Background())
-	if err != nil {
-		t.Fatalf("loadBedrockAWSConfig: %v", err)
-	}
-	if cfg.Credentials == nil {
-		t.Fatal("cfg.Credentials is nil; expected default chain provider")
-	}
-	// Don't call Retrieve — outside ECS the chain has nothing to return and
-	// would error. The point is just that we didn't install a static provider.
-}
-
 // --- beta forwarding ---
 
 func TestBedrockBetasFromHeader(t *testing.T) {

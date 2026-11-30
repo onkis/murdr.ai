@@ -14,7 +14,6 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 	bedrocktypes "github.com/aws/aws-sdk-go-v2/service/bedrockruntime/types"
 	"github.com/aws/smithy-go"
@@ -23,11 +22,8 @@ import (
 )
 
 // The Anthropic-shaped /v1/messages route is served exclusively by Amazon
-// Bedrock. Auth follows the same pattern as pkg/s3: in dev (RUN_ENV != "PRODUCTION")
-// we load static credentials from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY;
-// in stage/prod the SDK picks up the ECS task role via the container metadata
-// endpoint. Bedrock model access lives in the same AWS account as the workload,
-// so no sts:AssumeRole is needed — the task role just needs bedrock:InvokeModel*.
+// Bedrock. Each call is signed with the caller's own AWS keys
+// (Credentials.AWS); the server's AWS credentials are never used.
 
 const bedrockAnthropicVersion = "bedrock-2023-05-31"
 
@@ -107,24 +103,6 @@ func bedrockRegion() string {
 		return "us-east-1"
 	}
 	return v
-}
-
-// loadBedrockAWSConfig resolves AWS credentials from the process environment,
-// for EnvCredentials. Mirrors pkg/s3/s3.go:getAWSConfig — default chain in
-// PRODUCTION (ECS task role on Fargate), static credentials from env in dev.
-func loadBedrockAWSConfig(ctx context.Context) (aws.Config, error) {
-	cfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(bedrockRegion()))
-	if err != nil {
-		return cfg, fmt.Errorf("load aws config: %w", err)
-	}
-	if os.Getenv("RUN_ENV") != "PRODUCTION" {
-		cfg.Credentials = aws.NewCredentialsCache(credentials.NewStaticCredentialsProvider(
-			os.Getenv("AWS_ACCESS_KEY_ID"),
-			os.Getenv("AWS_SECRET_ACCESS_KEY"),
-			"",
-		))
-	}
-	return cfg, nil
 }
 
 // --- usage extractor ---

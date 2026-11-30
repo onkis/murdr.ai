@@ -26,5 +26,5 @@ infra/dist/
 # <code>", so logs carry live-format login codes and addresses.
 *.log
 
-# Local binaries: the LLM proxy from `make build-llmproxy`, and `air` for live reload.
+# Local binaries: `air` for live reload.
 bin/

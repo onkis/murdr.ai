@@ -102,19 +102,6 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Optional standalone LLM proxy with a static bearer token (LLM_PROXY_TOKEN).
-  # Agents do not need it: the server already serves their proxy at
-  # $HOST/llm-proxy. Start it with `docker compose --profile llmproxy up`.
-  llmproxy:
-    profiles: ["llmproxy"]
-    build:
-      context: .
-      dockerfile: Dockerfile.llmproxy
-    env_file: .env
-    ports:
-      - "127.0.0.1:${LLM_PROXY_PORT:-8080}:8080"
-    restart: unless-stopped
-
 volumes:
   pgdata:
   redisdata:

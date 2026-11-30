@@ -9,11 +9,9 @@ package llmproxy
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"io"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -306,28 +304,6 @@ func proxyUpstreamCode(p provider) string {
 		return codeAnthropicOverload
 	}
 	return codeOpenAIUpstream
-}
-
-// EnvCredentials reads provider keys from the process environment: the OpenAI
-// key from LLM_PROXY_OPENAI_KEY, then OPENAI_API_KEY, the OpenRouter key from
-// LLM_PROXY_OPENROUTER_KEY, then OPENROUTER_API_KEY, and AWS credentials as
-// loadBedrockAWSConfig resolves them. It is for backends with one set of keys
-// for every caller (staticbackend, the llmproxy CLI). The tiga-bot server
-// does not use it: each org enters its own keys.
-func EnvCredentials(ctx context.Context) (Credentials, error) {
-	cfg, err := loadBedrockAWSConfig(ctx)
-	if err != nil {
-		return Credentials{}, err
-	}
-	key := os.Getenv("LLM_PROXY_OPENAI_KEY")
-	if key == "" {
-		key = os.Getenv("OPENAI_API_KEY")
-	}
-	openRouterKey := os.Getenv("LLM_PROXY_OPENROUTER_KEY")
-	if openRouterKey == "" {
-		openRouterKey = os.Getenv("OPENROUTER_API_KEY")
-	}
-	return Credentials{OpenAIKey: key, OpenRouterKey: openRouterKey, AWS: cfg.Credentials}, nil
 }
 
 const (
