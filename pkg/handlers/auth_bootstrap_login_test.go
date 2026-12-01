@@ -45,7 +45,7 @@ type sentEmail struct {
 	to, subject, html string
 }
 
-// stubEmailSend replaces the SES send with fn and records every call.
+// stubEmailSend replaces the Resend send with fn and records every call.
 func stubEmailSend(t *testing.T, fn func() error) *[]sentEmail {
 	t.Helper()
 	sent := &[]sentEmail{}
@@ -102,7 +102,7 @@ func TestLoginFlow_BootstrappedAdmin(t *testing.T) {
 
 func TestLoginPost_SESFailure_ShowsError(t *testing.T) {
 	t.Setenv("RUN_ENV", "TEST")
-	t.Setenv("LOG_EMAILS", "") // .env may set it; this test needs the SES path
+	t.Setenv("LOG_EMAILS", "") // .env may set it; this test needs the send path
 	handlers.CODE_FOR_DEV = ""
 
 	orgAndUsers, err := testhelper.SetupOrgAndUsersForTesting()

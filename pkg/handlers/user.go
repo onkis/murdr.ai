@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"tiga-bot/pkg/awsemail"
 	"tiga-bot/pkg/database"
+	"tiga-bot/pkg/mailer"
 	"tiga-bot/pkg/middleware"
 	"tiga-bot/pkg/model"
 
@@ -324,8 +324,8 @@ func CreateUserForOrg(c fiber.Ctx) error {
 
 	/* Send the invite; a failed send undoes the add. */
 	loginURL := strings.TrimRight(os.Getenv("HOST"), "/") + "/login"
-	html := awsemail.InviteEmailBody(inviterName, loginURL)
-	if sendErr := sendHTMLEmail(c.RequestCtx(), newUser.Email, awsemail.InviteEmailSubject, html); sendErr != nil {
+	html := mailer.InviteEmailBody(inviterName, loginURL)
+	if sendErr := sendHTMLEmail(c.RequestCtx(), newUser.Email, mailer.InviteEmailSubject, html); sendErr != nil {
 		log.Println("error sending invite email | handlers/user.go#CreateUserForOrg", "user_id:", newUser.ID, "err:", sendErr)
 		undoErr := db.Transaction(func(tx *gorm.DB) error {
 			if createdRoleId != uuid.Nil {

@@ -1,4 +1,6 @@
-package awsemail
+// Package mailer sends tiga-bot's email (login codes, invites, scheduled-task
+// notifications) through Resend, or prints it to the server log.
+package mailer
 
 import (
 	"bytes"
@@ -12,22 +14,21 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/credentials"
-	"github.com/aws/aws-sdk-go-v2/service/ses"
-	"github.com/aws/aws-sdk-go-v2/service/ses/types"
-	"github.com/aws/smithy-go"
+	"github.com/resend/resend-go/v4"
 )
 
+// newResendClient builds the Resend client; tests replace it to point the
+// client at a local server.
+var newResendClient = resend.NewClient
+
 // LogEmailsFlag reports whether LOG_EMAILS=true: print every email (and login
-// code) to the server log instead of sending it through SES.
+// code) to the server log instead of sending it through Resend.
 func LogEmailsFlag() bool {
 	return strings.EqualFold(strings.TrimSpace(os.Getenv("LOG_EMAILS")), "true")
 }
 
 // LogEmailsInsteadOfSending reports whether email goes to the server log
-// rather than SES. That is the case when LOG_EMAILS=true (works with
+// rather than Resend. That is the case when LOG_EMAILS=true (works with
 // RUN_ENV=PRODUCTION, which the compose containers use), or when RUN_ENV is not
 // PRODUCTION and SEND_EMAILS_IN_DEV is not "true".
 func LogEmailsInsteadOfSending() bool {
@@ -38,15 +39,32 @@ func LogEmailsInsteadOfSending() bool {
 	return os.Getenv("RUN_ENV") != "PRODUCTION" && !sendInDev
 }
 
+// logEmail prints an email to the server log in place of sending it.
+func logEmail(recipient, subject, html string) {
+	log.Println("Logging Rather than sending Email to: ", recipient)
+	log.Println("Subject: ", subject)
+	log.Println("HTML Body: ", html)
+}
+
+// SendHTMLEmail sends an HTML email from EMAIL_SENDER through Resend.
+//
+// The email is printed to the server log instead when
+// LogEmailsInsteadOfSending is true or RESEND_API_KEY is not set (both return
+// nil), and also when the send fails (the error is still returned), so a login
+// code can always be read from the log.
 func SendHTMLEmail(ctx context.Context, Recipient, Subject, html string) error {
 	recipient := strings.TrimSpace(Recipient)
 	if _, err := mail.ParseAddress(recipient); err != nil {
 		return fmt.Errorf("invalid email recipient %q: %w", recipient, err)
 	}
 	if LogEmailsInsteadOfSending() {
-		log.Println("Logging Rather than sending Email to: ", recipient)
-		log.Println("Subject: ", Subject)
-		log.Println("HTML Body: ", html)
+		logEmail(recipient, Subject, html)
+		return nil
+	}
+	apiKey := strings.TrimSpace(os.Getenv("RESEND_API_KEY"))
+	if apiKey == "" {
+		log.Println("RESEND_API_KEY is not set: email is logged, not sent | mailer.go#SendHTMLEmail")
+		logEmail(recipient, Subject, html)
 		return nil
 	}
 	sender := strings.TrimSpace(os.Getenv("EMAIL_SENDER"))
@@ -57,75 +75,19 @@ func SendHTMLEmail(ctx context.Context, Recipient, Subject, html string) error {
 		return fmt.Errorf("invalid EMAIL_SENDER %q: %w", sender, err)
 	}
 
-	loadOptions := []func(*config.LoadOptions) error{config.WithRegion("us-east-1")}
-	if os.Getenv("RUN_ENV") != "PRODUCTION" {
-		loadOptions = append(loadOptions, config.WithCredentialsProvider(
-			credentials.NewStaticCredentialsProvider(
-				os.Getenv("AWS_ACCESS_KEY_ID"),
-				os.Getenv("AWS_SECRET_ACCESS_KEY"),
-				"",
-			),
-		))
-	}
-	cfg, cfgErr := config.LoadDefaultConfig(ctx, loadOptions...)
-
-	if cfgErr != nil {
-		return fmt.Errorf("failed to load email configuration: %w", cfgErr)
-	}
-
-	CharSet := "UTF-8"
-	// Create an SES session.
-	svc := ses.NewFromConfig(cfg)
-
-	// Assemble the email.
-	input := &ses.SendEmailInput{
-		Destination: &types.Destination{
-			CcAddresses: []string{},
-			ToAddresses: []string{
-				recipient,
-			},
-		},
-		Message: &types.Message{
-			Body: &types.Body{
-				Html: &types.Content{
-					Charset: aws.String(CharSet),
-					Data:    aws.String(html),
-				},
-			},
-			Subject: &types.Content{
-				Charset: aws.String(CharSet),
-				Data:    aws.String(Subject),
-			},
-		},
-		Source: aws.String(sender),
-	}
-
-	// Attempt to send the email.
-	result, err := svc.SendEmail(ctx, input)
-
-	// Display error messages if they occur.
+	sent, err := newResendClient(apiKey).Emails.SendWithContext(ctx, &resend.SendEmailRequest{
+		From:    sender,
+		To:      []string{recipient},
+		Subject: Subject,
+		Html:    html,
+	})
 	if err != nil {
-		// smithy is an open source library maintained by AWS to help with error handling
-		var apiErr smithy.APIError
-		if errors.As(err, &apiErr) {
-			switch apiErr.ErrorCode() {
-			case "MessageRejected":
-				log.Println("MessageRejected:", apiErr.Error())
-			case "MailFromDomainNotVerifiedException":
-				log.Println("MailFromDomainNotVerifiedException:", apiErr.Error())
-			case "ConfigurationSetDoesNotExistException":
-				log.Println("ConfigurationSetDoesNotExistException:", apiErr.Error())
-			default:
-				log.Println(apiErr.Error())
-			}
-		} else {
-			log.Println(err.Error())
-		}
-		return err
+		log.Println("failed to send email through Resend | mailer.go#SendHTMLEmail", "recipient:", recipient, "err:", err)
+		logEmail(recipient, Subject, html)
+		return fmt.Errorf("resend send failed: %w", err)
 	}
 
-	log.Println("Email Sent to address: " + recipient)
-	log.Println(result)
+	log.Println("Email sent to address:", recipient, "resend id:", sent.Id)
 	return nil
 }
 
@@ -192,7 +154,7 @@ func InviteEmailBody(inviterName, loginURL string) string {
 		"loginURL": loginURL,
 	}); err != nil {
 		// Only a write to bytes.Buffer can fail here, and it does not.
-		log.Println("invite email template error | awsemail.go#InviteEmailBody", err)
+		log.Println("invite email template error | mailer.go#InviteEmailBody", err)
 	}
 	return buf.String()
 }

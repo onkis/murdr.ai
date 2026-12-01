@@ -9,7 +9,7 @@ tiga-bot is a self-hosted harness for a team's custom agents. An admin sets up o
 - per-user and per-agent credit limits and a team-wide credit budget
 - a web search tool (`tiga_websearch`, ScrapingBee; optional)
 
-This revision runs locally with Docker Compose and assumes AWS for email and file storage.
+This revision runs locally with Docker Compose and assumes AWS for file storage and Resend for email.
 
 ## Prerequisites
 
@@ -20,8 +20,8 @@ This revision runs locally with Docker Compose and assumes AWS for email and fil
 - **LLM credentials**: an OpenAI API key for OpenAI models, and an AWS access key with Bedrock model access for Anthropic and xAI (Grok) models, which go through AWS Bedrock. Its IAM user needs `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`. An OpenRouter API key is optional and adds the models listed under OpenRouter. You enter these in the app after you log in (step 8), not in `.env`.
 - **AWS**, all in **us-east-1** (the region is fixed in this revision):
   - an **S3 bucket** for uploaded plugin zips (`S3_BUCKET`)
-  - a **verified SES sender**: an address or domain verified in SES (`EMAIL_SENDER`). Login codes and invites are emailed from it. While your SES account is in the SES sandbox, every recipient must be verified too.
-  - an access key whose IAM user may `s3:GetObject`/`s3:PutObject` on the bucket, and `ses:SendEmail`
+  - an access key whose IAM user may `s3:GetObject`/`s3:PutObject` on the bucket
+- **[Resend](https://resend.com)** for email: an API key (`RESEND_API_KEY`) and a sender address on a domain verified in Resend (`EMAIL_SENDER`). Login codes and invites are emailed from it. Without a key, or when a send fails, the email is printed to the server log instead.
 - **An https URL for the server** (`HOST`). People sign in through it: the stack runs in production mode, where the session cookie needs https. For a local install use a Cloudflare tunnel (below). Agent sandboxes do not use this URL; they call the server directly over a private network.
 - **The agent image** (built once with `make build-agent-image`; no registry needed):
   - `make`

@@ -7,9 +7,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"tiga-bot/pkg/awsemail"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/handlers"
+	"tiga-bot/pkg/mailer"
 	"tiga-bot/pkg/middleware"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/testhelper"
@@ -100,7 +100,7 @@ func TestInviteUser_SendsInvite(t *testing.T) {
 	require.Len(t, *sent, 1)
 	assert.Equal(t, "bob@x.com", (*sent)[0].to)
 	assert.Equal(t, "You're invited to tiga-bot", (*sent)[0].subject)
-	assert.Equal(t, awsemail.InviteEmailBody("Ada Admin", "https://bot.example.com/login"), (*sent)[0].html)
+	assert.Equal(t, mailer.InviteEmailBody("Ada Admin", "https://bot.example.com/login"), (*sent)[0].html)
 }
 
 func TestInviteUser_SendFailureRollsBack(t *testing.T) {

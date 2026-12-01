@@ -13,7 +13,7 @@ func SetAfterRoleLoadForUpdate(f func()) (restore func()) {
 	return func() { afterRoleLoadForUpdate = prev }
 }
 
-// SetSendHTMLEmail replaces the SES send used for login codes and invites.
+// SetSendHTMLEmail replaces the Resend send used for login codes and invites.
 // It returns a restore func.
 func SetSendHTMLEmail(f func(ctx context.Context, to, subject, html string) error) (restore func()) {
 	prev := sendHTMLEmail

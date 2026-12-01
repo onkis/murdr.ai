@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"tiga-bot/pkg/ai"
-	"tiga-bot/pkg/awsemail"
 	"tiga-bot/pkg/database"
+	"tiga-bot/pkg/mailer"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/queue"
 
@@ -33,7 +33,7 @@ type completionSummary struct {
 }
 
 var summarizeScheduledRun = generateCompletionSummary
-var sendScheduledEmail = awsemail.SendHTMLEmail
+var sendScheduledEmail = mailer.SendHTMLEmail
 
 func ProcessNotificationJob(ctx context.Context, db *gorm.DB, job *model.Job) error {
 	if db == nil || job == nil {

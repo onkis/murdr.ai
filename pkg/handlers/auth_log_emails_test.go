@@ -16,7 +16,7 @@ import (
 )
 
 // With LOG_EMAILS=true the login code is printed to the server log instead of
-// going through SES, even when RUN_ENV is PRODUCTION (as it is in compose).
+// going through Resend, even when RUN_ENV is PRODUCTION (as it is in compose).
 func TestLoginPost_LogEmails_PrintsCodeInsteadOfSending(t *testing.T) {
 	t.Setenv("RUN_ENV", "PRODUCTION")
 	t.Setenv("LOG_EMAILS", "true")
@@ -26,7 +26,7 @@ func TestLoginPost_LogEmails_PrintsCodeInsteadOfSending(t *testing.T) {
 	require.NoError(t, err)
 	user := orgAndUsers.Users[0]
 
-	sent := stubEmailSend(t, func() error { return errors.New("SES must not be called") })
+	sent := stubEmailSend(t, func() error { return errors.New("email must not be sent") })
 
 	var logs bytes.Buffer
 	log.SetOutput(&logs)
@@ -36,6 +36,6 @@ func TestLoginPost_LogEmails_PrintsCodeInsteadOfSending(t *testing.T) {
 	resp := postForm(t, app, "/auth/login", url.Values{"email": {user.Email}})
 
 	assert.Equal(t, "/login-code", resp.Header.Get("Location"), "should move on to the code step")
-	assert.Empty(t, *sent, "SES must not be called when LOG_EMAILS=true")
+	assert.Empty(t, *sent, "email must not be sent when LOG_EMAILS=true")
 	assert.Contains(t, logs.String(), "login code for "+user.Email+": ")
 }

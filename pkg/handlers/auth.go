@@ -7,8 +7,8 @@ import (
 	"log"
 	"os"
 	"strings"
-	"tiga-bot/pkg/awsemail"
 	"tiga-bot/pkg/database"
+	"tiga-bot/pkg/mailer"
 	"tiga-bot/pkg/middleware"
 	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/util"
@@ -20,8 +20,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// sendHTMLEmail sends through SES; tests replace it (SetSendHTMLEmail).
-var sendHTMLEmail = awsemail.SendHTMLEmail
+// sendHTMLEmail sends through Resend (pkg/mailer); tests replace it (SetSendHTMLEmail).
+var sendHTMLEmail = mailer.SendHTMLEmail
 
 // CODE_FOR_DEV exposes the most recently generated login code for tests.
 var CODE_FOR_DEV string = ""
@@ -173,18 +173,18 @@ func SendLoginCodeForEmail(
 	/* 📝 Generate a login code */
 	loginCode := util.RandomString(6)
 
-	if os.Getenv("RUN_ENV") == "DEV" || awsemail.LogEmailsFlag() {
+	if os.Getenv("RUN_ENV") == "DEV" || mailer.LogEmailsFlag() {
 		log.Printf("🔐 login code for %s: %s", email, loginCode)
 	} else {
 		/* 📝 Create an email's HTML */
-		emailhtml, err := awsemail.LoginEmailBody(loginCode)
+		emailhtml, err := mailer.LoginEmailBody(loginCode)
 		if err != nil {
 			log.Println("AUTH_ISSUE: login email template error | auth.go#SendLoginCodeForEmail", "email:", email, "user_id:", userId, "err:", err)
 			return "", err
 		}
 
 		/* 📝 Send the email */
-		sendEmailErr := sendHTMLEmail(ctx, email, awsemail.LoginEmailSubject, emailhtml)
+		sendEmailErr := sendHTMLEmail(ctx, email, mailer.LoginEmailSubject, emailhtml)
 		if sendEmailErr != nil {
 			log.Println("AUTH_ISSUE: failed to send login code email | auth.go#SendLoginCodeForEmail", "email:", email, "user_id:", userId, "err:", sendEmailErr)
 			return "", sendEmailErr
