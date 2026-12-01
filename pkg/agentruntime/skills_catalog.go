@@ -10,8 +10,9 @@ import (
 // To add a system plugin, add an entry here. A migration is not necessary because
 // MergedSkills combines the catalog with each agent during a read.
 //
-// SourceUrl is the S3 object key for the plugin zip under the skills/ prefix.
-// InstallPlugin gets system and user-uploaded plugins from S3 through the server.
+// InstallPlugin reads a plugin's zip from the server's skill store by slug
+// (pkg/skillstore), which today holds user uploads only and accepts only UUID
+// slugs: a system plugin also needs a way to ship its zip.
 func SystemPlugins() []model.AgentSkill {
 	return []model.AgentSkill{}
 }

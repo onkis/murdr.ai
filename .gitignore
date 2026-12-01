@@ -29,5 +29,5 @@ infra/dist/
 # Local binaries: `air` for live reload.
 bin/
 
-# The SQLite database of a host-run server (TIGA_DATA_DIR default).
+# The SQLite database and uploaded skills of a host-run server (TIGA_DATA_DIR default).
 /data/

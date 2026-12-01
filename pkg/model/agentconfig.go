@@ -794,9 +794,10 @@ type AgentSkill struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Publisher   string `json:"publisher"`
-	// SourceUrl is the S3 object key of the plugin's zip, fetched server-side on
-	// install: skills/<slug>.zip for system plugins, user-skills/<uuid>.zip for
-	// user-uploaded plugins.
+	// SourceUrl records where the plugin's zip is kept, relative to the data
+	// directory: user-skills/<uuid>.zip for a user-uploaded plugin. It is
+	// informational: the server finds the zip by Slug (pkg/skillstore) and
+	// never builds a path from this value.
 	SourceUrl string `json:"source_url"`
 	IsEnabled bool   `json:"is_enabled"`
 }

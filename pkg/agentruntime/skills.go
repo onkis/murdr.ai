@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"regexp"
 	"strings"
@@ -12,7 +11,7 @@ import (
 
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/s3"
+	"tiga-bot/pkg/skillstore"
 
 	"github.com/google/uuid"
 )
@@ -94,16 +93,6 @@ func removeGenericPluginCmd(slug string) string {
 		` && rm -rf ` + stage
 }
 
-// readS3Object loads a complete S3 object into memory.
-func readS3Object(ctx context.Context, key string) ([]byte, error) {
-	out, err := s3.GetObject(ctx, key)
-	if err != nil {
-		return nil, fmt.Errorf("get s3 object %q: %w", key, err)
-	}
-	defer out.Body.Close()
-	return io.ReadAll(out.Body)
-}
-
 // snippet removes surrounding spaces from s and limits its length. This keeps an error readable in a UI toast or 500 response body.
 func snippet(s string) string {
 	s = strings.TrimSpace(s)
@@ -158,8 +147,8 @@ func runSandboxProcess(ctx context.Context, sandbox, procName, cmd string) error
 }
 
 // InstallPlugin installs or reinstalls one plugin in the active agent sandbox.
-// Each system or user-uploaded plugin is an S3 zip. SourceUrl contains its object key.
-// The server gets the bytes, sends them to the sandbox, and extracts them.
+// Each plugin is a zip in the server's skill store (pkg/skillstore), found by its slug.
+// The server reads the bytes, sends them to the sandbox, and extracts them.
 // InstallPlugin returns ErrSessionNotRunning if the agent does not run.
 func InstallPlugin(ctx context.Context, agentID uuid.UUID, plugin model.AgentSkill) error {
 	if !validSlug(plugin.Slug) {
@@ -182,8 +171,8 @@ func InstallPlugin(ctx context.Context, agentID uuid.UUID, plugin model.AgentSki
 	log.Printf("skills: install agent=%s slug=%q sandbox=%q key=%q",
 		agentID, plugin.Slug, sandbox, plugin.SourceUrl)
 
-	// Get the zip from S3 through the server, and send it to the sandbox.
-	raw, err := readS3Object(ctx, plugin.SourceUrl)
+	// Read the zip from the server's disk, and send it to the sandbox.
+	raw, err := skillstore.Get(plugin.Slug)
 	if err != nil {
 		return err
 	}

@@ -26,14 +26,20 @@ const maxOpenConns = 8
 // busyTimeoutMS is how long a statement waits for the write lock.
 var busyTimeoutMS = 10000
 
-// DataFilePath returns the path of the database file, $TIGA_DATA_DIR/tiga.db
-// (./data by default), without creating anything.
-func DataFilePath() string {
+// DataDir returns the directory that holds everything the server stores,
+// $TIGA_DATA_DIR (./data by default), without creating anything.
+func DataDir() string {
 	dir := strings.TrimSpace(os.Getenv("TIGA_DATA_DIR"))
 	if dir == "" {
 		dir = "data"
 	}
-	return filepath.Join(dir, "tiga.db")
+	return dir
+}
+
+// DataFilePath returns the path of the database file, $TIGA_DATA_DIR/tiga.db
+// (./data by default), without creating anything.
+func DataFilePath() string {
+	return filepath.Join(DataDir(), "tiga.db")
 }
 
 // DataFile returns DataFilePath after creating its directory if needed.

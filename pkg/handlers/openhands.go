@@ -23,7 +23,7 @@ import (
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/middleware"
 	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/s3"
+	"tiga-bot/pkg/skillstore"
 	"tiga-bot/pkg/util"
 
 	"github.com/gofiber/fiber/v3"
@@ -1222,7 +1222,8 @@ func UploadOpenHandsAgentSkill(c fiber.Ctx) error {
 
 	slug := uuid.NewString()
 	key := "user-skills/" + slug + ".zip"
-	if _, putErr := s3.PutObject(c.RequestCtx(), key, bytes.NewReader(archive)); putErr != nil {
+	if putErr := skillstore.Put(slug, archive); putErr != nil {
+		log.Printf("openhands UploadOpenHandsAgentSkill: store agent=%s slug=%q failed: %v", cfg.ID, slug, putErr)
 		return c.Status(fiber.StatusInternalServerError).SendString("Failed to store skill")
 	}
 

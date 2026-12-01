@@ -9,7 +9,7 @@ tiga-bot is a self-hosted harness for a team's custom agents. An admin sets up o
 - per-user and per-agent credit limits and a team-wide credit budget
 - a web search tool (`tiga_websearch`, ScrapingBee; optional)
 
-This revision runs locally with Docker Compose and assumes AWS for file storage and Resend for email.
+This revision runs locally with Docker Compose and uses Resend for email. Everything it stores is on local disk.
 
 ## Prerequisites
 
@@ -18,9 +18,6 @@ This revision runs locally with Docker Compose and assumes AWS for file storage 
   - **macOS**: [Lima](https://lima-vm.io/) (`brew install lima`) and the `docker` command-line client. gVisor needs Linux, so `make sandbox-host` creates a Lima VM with Docker and gVisor in it, and `make up` runs the stack there. The VM takes 4 CPUs, 12 GB of memory and up to 60 GB of disk by default (`LIMA_CPUS`, `LIMA_MEMORY_GB`, `LIMA_DISK_GB`).
   - Plan for up to 4 GB of memory per running agent.
 - **LLM credentials**: an OpenAI API key for OpenAI models, and an AWS access key with Bedrock model access for Anthropic and xAI (Grok) models, which go through AWS Bedrock. Its IAM user needs `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`. An OpenRouter API key is optional and adds the models listed under OpenRouter. You enter these in the app after you log in (step 8), not in `.env`.
-- **AWS**, all in **us-east-1** (the region is fixed in this revision):
-  - an **S3 bucket** for uploaded plugin zips (`S3_BUCKET`)
-  - an access key whose IAM user may `s3:GetObject`/`s3:PutObject` on the bucket
 - **[Resend](https://resend.com)** for email: an API key (`RESEND_API_KEY`) and a sender address on a domain verified in Resend (`EMAIL_SENDER`). Login codes and invites are emailed from it. Without a key, or when a send fails, the email is printed to the server log instead.
 - **An https URL for the server** (`HOST`). People sign in through it: the stack runs in production mode, where the session cookie needs https. For a local install use a Cloudflare tunnel (below). Agent sandboxes do not use this URL; they call the server directly over a private network.
 - **The agent image** (built once with `make build-agent-image`; no registry needed):
@@ -105,7 +102,7 @@ This builds `infra/agent-base.Dockerfile` straight into the sandbox engine, for 
 make up
 ```
 
-This starts the server, on the sandbox engine. It is one process: it runs the database migrations, then the web server, the agent workers, the scheduler and the cron jobs. All data is one SQLite file in the `tigadata` volume (see [Data and backups](#data-and-backups)). The server refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
+This starts the server, on the sandbox engine. It is one process: it runs the database migrations, then the web server, the agent workers, the scheduler and the cron jobs. All data is in the `tigadata` volume, one SQLite file plus uploaded skills (see [Data and backups](#data-and-backups)). The server refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
 
 On macOS these commands run against the Lima VM. To use `docker` yourself against it, set `DOCKER_HOST=unix://$HOME/.lima/tiga-bot/sock/docker.sock`.
 
@@ -161,16 +158,22 @@ There is no automated end-to-end test of a real install. After setting one up, c
 
 ## Data and backups
 
-Everything tiga-bot stores is in one SQLite file, `tiga.db`, in the directory `TIGA_DATA_DIR` (`/data` in the container, on the `tigadata` volume; `./data` for a host run). Two more files sit next to it while the server runs, `tiga.db-wal` and `tiga.db-shm`.
+Everything tiga-bot stores is in the directory `TIGA_DATA_DIR` (`/data` in the container, on the `tigadata` volume; `./data` for a host run):
+
+- `tiga.db`, one SQLite file with all the records. Two more files sit next to it while the server runs, `tiga.db-wal` and `tiga.db-shm`.
+- `user-skills/`, the zip of every skill that was uploaded to an agent.
 
 Back up with the server's own command, which is safe while it is running:
 
 ```bash
 docker compose exec server tiga-bot-server admin backup /data/backup-$(date +%F).db
 docker compose cp server:/data/backup-$(date +%F).db .
+docker compose cp server:/data/user-skills ./user-skills-$(date +%F)
 ```
 
-Do not copy `tiga.db` from a running server: recent writes are still in the `-wal` file and the copy can be inconsistent. To restore, stop the server, replace `tiga.db` with a backup, delete `tiga.db-wal` and `tiga.db-shm`, and start again. Sandboxes belong to the instance id stored in the database, so they stay attached after a restore.
+The second `cp` copies the uploaded skills, which `admin backup` does not include. It fails with "no such file" when no skill was ever uploaded; there is nothing to copy then.
+
+Do not copy `tiga.db` from a running server: recent writes are still in the `-wal` file and the copy can be inconsistent. To restore, stop the server, replace `tiga.db` with a backup, delete `tiga.db-wal` and `tiga.db-shm`, put the saved `user-skills` directory back next to it, and start again. A skill whose zip is missing still shows in its agent, but enabling it fails until it is uploaded again. Sandboxes belong to the instance id stored in the database, so they stay attached after a restore.
 
 ### Upgrading from a version that used Postgres
 
