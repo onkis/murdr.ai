@@ -72,7 +72,7 @@
 		68EDB836C58DEEAE7D2F8210 /* SessionCookieTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCookieTests.swift; sourceTree = "<group>"; };
 		6B047D2B4FE3A327D35E10BA /* ServerURL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerURL.swift; sourceTree = "<group>"; };
 		6FD86DE8A8D4966C6E60DE6A /* RelativeDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelativeDate.swift; sourceTree = "<group>"; };
-		705364EF3618ED9712369881 /* TigaBot.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TigaBot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		705364EF3618ED9712369881 /* TigaBot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TigaBot.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		71B767B49DDC8218BA012F3D /* ModelDecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDecodingTests.swift; sourceTree = "<group>"; };
 		76444821F124EE71F59187DC /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
 		7A116C6B48FA528D437C8EFE /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
@@ -269,9 +269,6 @@
 					9C68F9A2145497F258962328 = {
 						DevelopmentTeam = WM83C9L523;
 					};
-					D877D0351F4AE476AB6D581B = {
-						DevelopmentTeam = WM83C9L523;
-					};
 				};
 			};
 			buildConfigurationList = E57FA277759F145680E08FDA /* Build configuration list for PBXProject "TigaBot" */;
@@ -388,6 +385,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 964E55229K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
@@ -428,6 +426,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 964E55229K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
