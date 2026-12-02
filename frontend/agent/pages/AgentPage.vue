@@ -379,9 +379,9 @@
 							ref="inputBox"
 						)
 
-		//- Customize tab — Skills (plugins) + MCP. Kept mounted alongside the
-		//- Messages pane; hidden rather than unmounted so toggle state and the
-		//- loaded skill list survive tab switches.
+		//- Customize tab. Kept mounted alongside the Messages pane; hidden rather
+		//- than unmounted so form state survives tab switches. Skills are not
+		//- managed here: they live in the Contexts section (/agents/context-admin).
 		#CustomizeTab.flex-auto.min-h-0.overflow-y-auto.bg-slate-50.p-6.flex.flex-col.items-center.gap-y-6(
 			:class="{ hidden: activeTab !== 'customize' }"
 		)
@@ -400,53 +400,6 @@
 						v-model="agentName"
 						class="py-1.5 focus:border-blue-500 focus:ring-blue-500"
 					)
-
-			//- Skills section
-			.agent-tab-card.w-full.max-w-5xl.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-6
-				.flex.items-start.justify-between.gap-x-4.mb-3
-					div
-						.text-base.font-semibold.text-gray-800 Skills
-						.text-sm.text-gray-500 Enable plugins to add their skills to this agent.
-					TgButton(
-						type="primaryOutline"
-						:disabled="agent.status !== STATUS.RUNNING || uploadingSkill"
-						@click="triggerSkillUpload"
-					)
-						span {{ uploadingSkill ? 'Uploading…' : 'Upload A Skill' }}
-					input.hidden(
-						ref="skillUpload"
-						type="file"
-						accept=".zip,.skill,.md,.txt"
-						@change="handleSkillUpload"
-					)
-				.text-xs.text-amber-600.mb-2(
-					v-if="agent.status !== STATUS.RUNNING"
-				) Start the agent to enable, disable, or upload skills.
-				.flex.flex-col.rounded-xl.border.divide-y.divide-gray-100.overflow-hidden
-					.text-center.text-gray-400.text-sm.py-6(
-						v-if="!skills.length"
-					) No skills available.
-					.flex.items-center.gap-x-4.px-4.py-3.transition-colors.duration-200(
-						v-for="skill in skills"
-						:key="skill.slug"
-						:class="skill.is_enabled ? 'bg-white' : 'opacity-60'"
-					)
-						.flex-auto.min-w-0
-							.flex.items-center.gap-x-2
-								.text-sm.font-medium.text-gray-800.truncate {{ skill.name }}
-								.text-xs.px-2.rounded-full.bg-gray-100.text-gray-500.flex-none(
-									class="py-0.5"
-								) {{ skill.is_system ? skill.publisher : 'You' }}
-							.text-xs.text-gray-500.truncate {{ skill.description }}
-						ArrowPathIcon.w-5.h-5.flex-none.text-blue-500.animate-spin(
-							v-if="togglingSlug === skill.slug"
-						)
-						TigaLabsToggle.flex-none(
-							v-else
-							:model-value="skill.is_enabled"
-							:is-enabled="agent.status === STATUS.RUNNING && !togglingSlug"
-							@toggle-changed="handleToggleSkill(skill, $event)"
-						)
 
 			//- Working group — read-only here; agent admins manage groups on
 			//- /agents/groups-admin.
@@ -478,7 +431,7 @@
 			//- Secrets — credentials the agent uses, such as API keys. Values are
 			//- write-only: the API returns names and a last-4 hint, never a value.
 			//- A save writes /home/workspace/.env in the sandbox at once, so editing
-			//- needs a running agent, like Skills.
+			//- needs a running agent.
 			#SecretsCard.agent-tab-card.w-full.max-w-5xl.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-6
 				.text-base.font-semibold.text-gray-800 Secrets
 				.text-sm.text-gray-500.mb-3
@@ -653,7 +606,6 @@ import EditAgentModal from "./EditAgentModal.vue"
 import { formatSize } from "./fileSize.js"
 import NewAgentModal from "./NewAgentModal.vue"
 import AgentSetupBanner from "./AgentSetupBanner.vue"
-import TigaLabsToggle from "../components/TigaLabsToggle.vue"
 import UsageMetrics from "./UsageMetrics.vue"
 import AgentMemoryTab from "./AgentMemoryTab.vue"
 import AgentTerminalTab from "./AgentTerminalTab.vue"
@@ -1106,7 +1058,6 @@ export default {
 		AgentTerminalTab,
 		AgentShellSheet,
 		AgentThreadSidebar,
-		TigaLabsToggle,
 		UsageMetrics,
 		ScheduledTasksPanel,
 
@@ -1161,12 +1112,6 @@ export default {
 			// Whether an agent admin has locked this agent's credit limits from
 			// being changed by the agent's own owner (see isCreditLimitsLocked).
 			lockedByAdmin: false,
-
-			// Customize tab — plugin list + in-flight flags. skills is the merged
-			// catalog from GET /skills; togglingSlug gates concurrent toggles.
-			skills: [],
-			togglingSlug: null,
-			uploadingSkill: false,
 
 			// Customize tab — secrets from GET /secrets (names + last-4 hint,
 			// never values). secretForm.value is cleared right after each save.
@@ -1727,39 +1672,6 @@ export default {
 			}
 		},
 
-		// --- Customize: skills (plugins) ---
-		async _fetchSkills () {
-			if (!this.agent?.id) { return }
-			const [err, res] = await aw(this.$http.get(
-				`/api/openhands/agents/${this.agent.id}/skills`
-			))
-			if (err) { return }
-			this.skills = res?.data || []
-		},
-
-		// handleToggleSkill PUTs the new state; the server reconciles the sandbox
-		// and returns the refreshed list. On failure we re-fetch so the toggle
-		// snaps back to server truth.
-		async handleToggleSkill (skill, newVal) {
-			if (this.togglingSlug) { return }
-			this.togglingSlug = skill.slug
-			const [err, res] = await aw(this.$http.put(
-				`/api/openhands/agents/${this.agent.id}/skills/${skill.slug}`,
-				{ is_enabled: newVal }
-			))
-			this.togglingSlug = null
-			if (err) {
-				const msg = (typeof err.response?.data === "string" && err.response.data)
-					? err.response.data
-					: "Failed to update skill"
-				AlertManager.error(msg)
-				await this._fetchSkills()
-				return
-			}
-			this.skills = res?.data || this.skills
-			AlertManager.success(`${skill.name} ${newVal ? "enabled" : "disabled"}`)
-		},
-
 		// --- Customize: secrets ---
 		async _fetchSecrets () {
 			if (!this.agent?.id) { return }
@@ -1849,34 +1761,6 @@ export default {
 			this.secrets = res?.data || this.secrets.filter(s => s.name !== secret.name)
 			if (this.secretFormIsReplace && this.secretForm.name === secret.name) { this.resetSecretForm() }
 			AlertManager.success(`${secret.name} deleted`)
-		},
-
-		triggerSkillUpload () {
-			this.$refs.skillUpload?.click()
-		},
-
-		async handleSkillUpload (event) {
-			const file = event.target.files?.[0]
-			// Reset so re-selecting the same file fires change again.
-			event.target.value = ""
-			if (!file) { return }
-			this.uploadingSkill = true
-			const form = new FormData()
-			form.append("file", file)
-			const [err, res] = await aw(this.$http.post(
-				`/api/openhands/agents/${this.agent.id}/skills`,
-				form,
-				{ headers: { "Content-Type": "multipart/form-data" } }
-			))
-			this.uploadingSkill = false
-			if (err) {
-				const msg = (typeof err.response?.data === "string" && err.response.data)
-					? err.response.data
-					: "Failed to upload skill"
-				return AlertManager.error(msg)
-			}
-			this.skills = res?.data || this.skills
-			AlertManager.success("Skill uploaded")
 		},
 
 		async handleClearHistory () {
@@ -2011,7 +1895,6 @@ export default {
 			this.agent = null
 			this.workingGroup = null
 			this.agentName = ""
-			this.skills = []
 			this.secrets = []
 			this.resetSecretForm()
 			this.savingSecret = false
@@ -2060,7 +1943,6 @@ export default {
 			this.memoryTabOpened = this.activeTab === "memory"
 			this.terminalTabOpened = this.activeTab === "terminal"
 			this._fetchDailyCreditsSpent()
-			await this._fetchSkills()
 			await this._fetchSecrets()
 			await this._fetchThreads()
 			if (loadToken !== this.agentLoadToken) { return }

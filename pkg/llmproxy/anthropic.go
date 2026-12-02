@@ -546,10 +546,15 @@ func (x *proxy) runBedrockStreaming(c fiber.Ctx, invoker bedrockInvoker, creds a
 	agentID := ac.AgentID
 	restorer := newAnthropicStreamRestorer(secrets)
 
+	timing := newStreamTiming()
+
 	c.RequestCtx().SetBodyStreamWriter(fasthttp.StreamWriter(func(w *bufio.Writer) {
 		defer stream.Close()
+		end := "client_gone"
+		defer func() { timing.log(agentID.String(), "anthropic", inboundModel, end) }()
 		ex := newAnthropicExtractor()
 		for chunk := range stream.Events() {
+			timing.event()
 			evType := extractEventType(chunk)
 			// Usage is extracted from the original chunk; the client gets the
 			// restored payload(s). Note Anthropic streams always name events,
@@ -561,7 +566,9 @@ func (x *proxy) runBedrockStreaming(c fiber.Ctx, invoker bedrockInvoker, creds a
 			}
 			ex.Feed(evType, chunk)
 		}
+		end = "ok"
 		if serr := stream.Err(); serr != nil {
+			end = "upstream_error"
 			log.Printf("llmproxy: bedrock stream err: %v", serr)
 		}
 		if u, ok := ex.Result(); ok {

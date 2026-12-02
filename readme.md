@@ -4,7 +4,7 @@ tiga-bot is a self-hosted harness for a team's custom agents. An admin sets up o
 
 - agent sandbox lifecycle: provision, warm pool, run, stop, recover, software updates
 - delegation between agents, working groups with a shared board, agent memory and contexts
-- per-agent secrets, bring-your-own-key models, plugins (skill zip upload), scheduled tasks and a shell
+- per-agent secrets, bring-your-own-key models, a shared library of skills and instructions (Contexts) that also picks up the skills agents install for themselves, scheduled tasks and a shell
 - an LLM proxy that keeps provider keys out of the sandboxes and records credit use with per-model pricing
 - per-user and per-agent credit limits and a team-wide credit budget
 - a web search tool (`tiga_websearch`, ScrapingBee; optional)
@@ -102,7 +102,7 @@ This builds `infra/agent-base.Dockerfile` straight into the sandbox engine, for 
 make up
 ```
 
-This starts the server, on the sandbox engine. It is one process: it runs the database migrations, then the web server, the agent workers, the scheduler and the cron jobs. All data is in the `tigadata` volume, one SQLite file plus uploaded skills (see [Data and backups](#data-and-backups)). The server refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
+This starts the server, on the sandbox engine. It is one process: it runs the database migrations, then the web server, the agent workers, the scheduler and the cron jobs. All data is in the `tigadata` volume, one SQLite file (see [Data and backups](#data-and-backups)). The server refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
 
 On macOS these commands run against the Lima VM. To use `docker` yourself against it, set `DOCKER_HOST=unix://$HOME/.lima/tiga-bot/sock/docker.sock`.
 
@@ -161,19 +161,15 @@ There is no automated end-to-end test of a real install. After setting one up, c
 Everything tiga-bot stores is in the directory `TIGA_DATA_DIR` (`/data` in the container, on the `tigadata` volume; `./data` for a host run):
 
 - `tiga.db`, one SQLite file with all the records. Two more files sit next to it while the server runs, `tiga.db-wal` and `tiga.db-shm`.
-- `user-skills/`, the zip of every skill that was uploaded to an agent.
 
 Back up with the server's own command, which is safe while it is running:
 
 ```bash
 docker compose exec server tiga-bot-server admin backup /data/backup-$(date +%F).db
 docker compose cp server:/data/backup-$(date +%F).db .
-docker compose cp server:/data/user-skills ./user-skills-$(date +%F)
 ```
 
-The second `cp` copies the uploaded skills, which `admin backup` does not include. It fails with "no such file" when no skill was ever uploaded; there is nothing to copy then.
-
-Do not copy `tiga.db` from a running server: recent writes are still in the `-wal` file and the copy can be inconsistent. To restore, stop the server, replace `tiga.db` with a backup, delete `tiga.db-wal` and `tiga.db-shm`, put the saved `user-skills` directory back next to it, and start again. A skill whose zip is missing still shows in its agent, but enabling it fails until it is uploaded again. Sandboxes belong to the instance id stored in the database, so they stay attached after a restore.
+Do not copy `tiga.db` from a running server: recent writes are still in the `-wal` file and the copy can be inconsistent. To restore, stop the server, replace `tiga.db` with a backup, delete `tiga.db-wal` and `tiga.db-shm`, and start again. Sandboxes belong to the instance id stored in the database, so they stay attached after a restore.
 
 ### Upgrading from a version that used Postgres
 

@@ -9,6 +9,7 @@ package llmproxy
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -25,8 +26,8 @@ import (
 //     propagates through http.Request.Context to close resp.Body.
 //  2. net/http's Transport IdleConnTimeout for idle connection cleanup.
 //
-// If a connected-but-silent upstream becomes a real operational problem,
-// wrap resp.Body in a deadline reader; v1 doesn't need it.
+// A connected-but-silent upstream is ended by the idle deadline on the stream
+// body (streamwatch.go).
 var upstreamClient = &http.Client{
 	Timeout: 0, // per-request deadlines applied by caller
 	Transport: &http.Transport{
@@ -137,15 +138,27 @@ func handleProxy(p proxyRequest) error {
 	// handler returns, so Context() must not be called inside the closure.
 	streamCtx := p.Ctx.Context()
 	restorer := newOpenAIStreamRestorer(p.Secrets)
+	// The deadline and the clock start now, at the upstream's headers.
+	upstream := newIdleBody(resp.Body, streamIdleTimeout())
+	timing := newStreamTiming()
 
 	p.Ctx.RequestCtx().SetBodyStreamWriter(fasthttp.StreamWriter(func(w *bufio.Writer) {
-		defer resp.Body.Close()
-		reader := bufio.NewReader(resp.Body)
+		defer upstream.Close()
+		end := "client_gone"
+		defer func() {
+			model := p.UsageModel
+			if u, ok := p.Extractor.Result(); ok && model == "" {
+				model = u.Model
+			}
+			timing.log(p.AgentCtx.AgentID.String(), p.Provider.String(), model, end)
+		}()
+		reader := bufio.NewReader(upstream)
 		sc := bufio.NewScanner(reader)
 		sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 		sc.Split(splitSSEEvents)
 
 		for sc.Scan() {
+			timing.event()
 			raw := sc.Bytes()
 			name, data := parseSSEEvent(raw)
 			if p.StreamTransform == nil {
@@ -187,7 +200,14 @@ func handleProxy(p proxyRequest) error {
 			}
 			p.Extractor.Feed(name, data)
 		}
-		if serr := sc.Err(); serr != nil {
+		end = "ok"
+		if serr := sc.Err(); errors.Is(serr, errStreamIdle) {
+			end = "idle_timeout"
+			log.Printf("llmproxy: upstream %s sent nothing for %s; ending the stream (agent=%s)", p.UpstreamURL, streamIdleTimeout(), p.AgentCtx.AgentID)
+			name, data := streamErrorEvent(p.Provider, p.UpstreamURL, "The model provider stopped sending data. Try again.")
+			_ = writeSSEEvent(w, name, data)
+		} else if serr != nil {
+			end = "upstream_error"
 			log.Printf("llmproxy: stream scan err: %v", serr)
 		}
 		if u, ok := p.Extractor.Result(); ok {

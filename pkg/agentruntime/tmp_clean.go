@@ -39,7 +39,7 @@ const tmpCleanCmd = `find /tmp -mindepth 1 -maxdepth 1 -ignore_readdir_race -exe
 
 // tmpCleanSandboxTimeout bounds one sandbox operation. The wake of a standby sandbox
 // occurs inside the 5-minute withWorkloadRetry budget before the 2-minute process wait
-// of runSandboxProcess starts. The 5-minute timeout of the plugin operations is too
+// of runSandboxProcess starts. The 2-minute timeout of the other short sandbox processes is too
 // tight for that sequence.
 const tmpCleanSandboxTimeout = 8 * time.Minute
 

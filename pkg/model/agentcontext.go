@@ -26,8 +26,9 @@ var agentContextSlugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 var agentContextSlugCollapse = regexp.MustCompile(`[^a-z0-9]+`)
 
 // AgentContext is an org-scoped library of reusable content blocks (skills,
-// system prompt sections) available to agents within that org — the DB-backed
-// counterpart to the hardcoded agentruntime.SystemPlugins() catalog.
+// system prompt sections) available to agents within that org. It is the only
+// place skills are managed; skills an agent installs by itself are added to it
+// by agentruntime.ReconcileAgentSkills.
 type AgentContext struct {
 	ID uuid.UUID `gorm:"type:text;primaryKey" json:"id"`
 
@@ -41,8 +42,7 @@ type AgentContext struct {
 	Name string `gorm:"type:text;" json:"name" validate:"required"`
 	// Slug is the stable, filesystem-safe identifier this context is written
 	// to disk under in an agent's sandbox (e.g. skills/<slug>/SKILL.md or a
-	// system-prompt section file named <slug>.md) — mirrors AgentSkill.Slug's
-	// role for the hardcoded skill catalog. Immutable after creation: renaming
+	// system-prompt section file named <slug>.md). Immutable after creation: renaming
 	// it would orphan the file already on disk. Auto-derived from Name via
 	// SlugifyAgentContextName when left blank on create. Unique per org, not
 	// globally (see OrgId).
@@ -56,6 +56,33 @@ type AgentContext struct {
 	// attach/detach any context regardless of this flag. Defaults to true so
 	// existing rows keep today's admin-only behavior.
 	IsAdminManageableOnly bool `gorm:"default:true" json:"is_admin_manageable_only"`
+
+	// SourceAgentConfigId and SourcePath say where a skill came from when the
+	// server found it in an agent's sandbox instead of an admin writing it
+	// (agentruntime.ReconcileAgentSkills): the agent, and the skill's directory
+	// there. In that agent's sandbox the skill stays in SourcePath; in every
+	// other sandbox it is written under the slug like any other skill. Both
+	// are set once, by the server, and never from a request.
+	SourceAgentConfigId *uuid.UUID `gorm:"type:text;index" json:"source_agent_config_id"`
+	SourcePath          string     `gorm:"type:text;" json:"source_path"`
+	// IsAgentOwned is true while such a skill still belongs to the agent that
+	// installed it: the sandbox file is the truth and Content follows it, the
+	// row goes away when the agent removes the skill, and it cannot be edited
+	// here or attached to other agents. An agent admin ends that by adding the
+	// skill to the library (PatchAgentContext), after which Content is the
+	// truth, as for a skill an admin wrote. The step is deliberate: without it
+	// one agent could change what other agents are told to do.
+	IsAgentOwned bool `gorm:"default:false" json:"is_agent_owned"`
+
+	// FileCount is how many files the skill has besides its SKILL.md
+	// (AgentContextFile). FilesTruncated says that its folder held more than
+	// the server keeps (too many files, or too large): such a skill may not
+	// work on another agent. FilesSignature identifies the folder listing the
+	// files were last read from, so that an unchanged folder is not read again.
+	// All three are written by the server together with the file rows.
+	FileCount      int    `gorm:"default:0" json:"file_count"`
+	FilesTruncated bool   `gorm:"default:false" json:"files_truncated"`
+	FilesSignature string `gorm:"type:text;" json:"-"`
 
 	CreatedAt time.Time      `gorm:"autoCreateTime;" json:"created_at"`
 	UpdatedAt time.Time      `gorm:"autoUpdateTime;" json:"updated_at"`
@@ -135,7 +162,7 @@ func (c AgentConfig) GetAdditionalCoreInstructions(db *gorm.DB) ([]string, error
 
 // OrphanedSkillSlugs returns slugs in c.LoadedSkillSlugs no longer attached via
 // agent_context_to_agent_configs — i.e. sandbox skills that should be removed.
-// Pure DB query; agentruntime.CleanupOrphanedSkills does the actual sandbox
+// Pure DB query; agentruntime.ReconcileAgentSkills does the actual sandbox
 // deletion (kept out of this package to avoid an import cycle).
 func (c AgentConfig) OrphanedSkillSlugs(db *gorm.DB) ([]string, error) {
 	if len(c.LoadedSkillSlugs) == 0 {

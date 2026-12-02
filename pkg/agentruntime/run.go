@@ -208,6 +208,11 @@ func RunAgentMessage(ctx context.Context, db *gorm.DB, agentID, threadID, parent
 		}
 	}
 	runOK = run.finalizeExit(ctx, client, streamErr)
+	// The agent may have installed a skill for itself during the run; the
+	// worker adds it to the Contexts library (ReconcileAgentSkills).
+	if err := PushAgentSkillScanJob(cfg.ID); err != nil {
+		log.Printf("agent %s: queue skill scan: %v", cfg.ID, err)
+	}
 	return nil
 }
 

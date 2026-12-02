@@ -17,8 +17,19 @@
 				:class="typeBadgeClass(context.type)"
 			)
 				| {{ typeLabel(context.type) }}
+			span.inline-flex.items-center.rounded-full.bg-amber-100.text-amber-800.text-xs.font-semibold(
+				v-if="context.is_agent_owned"
+				class="px-2.5 py-0.5"
+			)
+				| Installed by agent
 			.flex-1
 			TgButton(
+				v-if="context.is_agent_owned"
+				type="primary"
+				@click="addToLibrary"
+			) Add to Library
+			TgButton(
+				v-else
 				type="standard"
 				@click="openEditModal"
 			) Edit
@@ -55,6 +66,14 @@
 		.flex-none.flex.flex-col.gap-y-4.overflow-y-auto(
 			style="width: 320px; height: calc(100% - 2px)"
 		)
+			//- A skill the agent installed for itself: the sandbox is the truth
+			//- until an admin adds it to the library.
+			.flex-none.bg-amber-50.border.border-amber-200.rounded-xl.text-sm.text-amber-900(
+				v-if="context.is_agent_owned"
+				class="px-3.5 py-3"
+			)
+				| This skill was installed by the agent itself. It follows the agent's sandbox: edits the agent makes show up here, and it disappears when the agent removes it. Add it to the library to edit it or share it with other agents.
+
 			.flex-none.bg-white.border.border-gray-200.rounded-xl.overflow-hidden
 				.flex.items-center.gap-x-2.border-b.border-gray-100(class="px-3.5 py-2.5")
 					.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
@@ -63,12 +82,13 @@
 						| {{ assignedAgents.length }} {{ assignedAgents.length === 1 ? "agent" : "agents" }}
 					.flex-1
 					button.text-xs.font-medium.text-red-600.rounded(
-						v-if="assignedAgents.length > 0"
+						v-if="!context.is_agent_owned && assignedAgents.length > 0"
 						class="px-1 py-0.5 mr-1 hover:bg-red-100 active:bg-red-100/75 transition-all duration-100"
 						@click="openRemoveModal"
 					)
 						| Remove
 					button.text-xs.font-medium.text-blue-600.rounded(
+						v-if="!context.is_agent_owned"
 						class="px-1 py-0.5 hover:bg-blue-100 active:bg-blue-100/75 transition-all duration-100"
 						@click="openAssignModal"
 					)
@@ -107,6 +127,13 @@
 					.flex.items-center.justify-between.border-t.border-gray-50(class="py-1.5")
 						span.text-xs.text-gray-500 Type
 						span.text-xs.font-medium.text-gray-800 {{ typeLabel(context.type) }}
+					.flex.items-start.justify-between.gap-x-3.border-t.border-gray-50(v-if="context.source_path" class="py-1.5")
+						span.text-xs.text-gray-500.flex-none Found at
+						span.text-xs.font-medium.text-gray-800.text-right.break-all(style="font-family:ui-monospace,Menlo,monospace") {{ context.source_path }}
+					.flex.items-start.justify-between.gap-x-3.border-t.border-gray-50(v-if="context.file_count" class="py-1.5")
+						span.text-xs.text-gray-500.flex-none Other files
+						span.text-xs.font-medium.text-right(:class="context.files_truncated ? 'text-amber-700' : 'text-gray-800'")
+							| {{ context.file_count }}{{ context.files_truncated ? " — folder too large, not all kept" : "" }}
 					.flex.items-center.justify-between.border-t.border-gray-50(class="py-1.5")
 						span.text-xs.text-gray-500 Size
 						span.text-xs.font-medium.text-gray-800(style="font-family:ui-monospace,Menlo,monospace") {{ contentSizeLabel(context.content) }}
@@ -266,11 +293,35 @@ export default {
 			this.modalManager.hideModal()
 			await this._getContext()
 		},
+		// See addToLibrary in AgentContextManagementPage.vue.
+		async addToLibrary () {
+			const label = this.context.name
+			if (!await $confirm({
+				title: "Add Skill to Library?",
+				message: `"${label}" will be managed here from now on: you can edit it and add it to other agents, with all of its files, and the agent that installed it can no longer change or remove it.${this.context.files_truncated ? " Its folder holds more than is kept here, so it may not work on other agents." : ""}`,
+				confirmButtonText: "Add to Library",
+				style: "info"
+			})) {
+				return
+			}
+
+			const [err] = await aw(this.$http.patch(`/api/openhands/agent-context/${this.context.id}`, { is_agent_owned: false }))
+			if (err) {
+				console.error("failed to add skill to library | AgentContextDetailPage#addToLibrary", this.context.id, err)
+				AlertManager.error(`Couldn't add "${label}" to the library — try again`)
+				return
+			}
+
+			AlertManager.success(`"${label}" added to the library`)
+			await this._getContext()
+		},
 		async deleteContext () {
 			const label = this.context.name
 			if (!await $confirm({
 				title: "Delete Agent Context?",
-				message: `Deleting "${label}" removes it from every agent it's assigned to. This cannot be undone.`,
+				message: this.context.is_agent_owned
+					? `Deleting "${label}" removes the skill from the sandbox of the agent that installed it. This cannot be undone.`
+					: `Deleting "${label}" removes it from every agent it's assigned to. This cannot be undone.`,
 				confirmButtonText: "Delete",
 				style: "danger"
 			})) {

@@ -555,16 +555,6 @@ describe("AgentPage", () => {
 		expect(wrapper.findAll("button").some((button) => button.text() === "Save Name")).toBe(false)
 	})
 
-	it("accepts zip and standalone text skill uploads", async () => {
-		const http = makeHttp()
-		const agent = { id: "agent-1", name: "Scout", status: STATUS.RUNNING, settings: {} }
-		seedLoad(http, agent)
-		const wrapper = await mountPage(http)
-
-		expect(wrapper.get("input[type=\"file\"][accept]").attributes("accept"))
-			.toBe(".zip,.skill,.md,.txt")
-	})
-
 	it("uses light gray canvases and white rounded cards across the secondary tabs", async () => {
 		const http = makeHttp()
 		const agent = { id: "agent-1", name: "Scout", status: STATUS.RUNNING, settings: {} }

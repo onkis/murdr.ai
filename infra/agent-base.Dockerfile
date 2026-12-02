@@ -126,10 +126,10 @@ RUN mkdir -p /home/workspace
 COPY infra/agent-tools.md /home/workspace/AGENTS.md
 
 # Skills live under ~/.claude/skills, which the pi command names with --skill
-# (the path is the one existing sandboxes already use). Plugins
-# (pkg/agentruntime installGenericPluginCmd) and AgentContext skills
-# (writeAgentContextSkillToSandbox) are written there, so the directory exists
-# from the start.
+# (the path is the one existing sandboxes already use). Skills of the Contexts
+# library are written there (pkg/agentruntime ReconcileAgentSkills), so the
+# directory exists from the start. A skill this image puts there must also be
+# in imageSkillNames (pkg/agentruntime/skills.go).
 RUN mkdir -p /root/.claude/skills
 
 # sandboxd (built in the first stage) listens on :8080; the server reaches it

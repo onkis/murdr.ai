@@ -13,6 +13,17 @@
 			.text-sm.text-gray-500
 				| {{ totalContexts }} {{ totalContexts === 1 ? "entry" : "entries" }}
 			.flex-1
+			//- Skills an agent installed for itself are added when one of its
+			//- runs ends; this looks in every running agent's sandbox now.
+			TgButton(
+				type="standard"
+				:disabled="scanning"
+				@click="scanAgents"
+			)
+				.flex.items-center.gap-x-2
+					ArrowPathIcon.w-4.h-4(:class="{ 'animate-spin': scanning }")
+					span.select-none
+						| {{ scanning ? "Scanning…" : "Scan Agents for Skills" }}
 			TgButton(
 				type="primary"
 				@click="openCreateModal"
@@ -52,13 +63,19 @@
 				) Select All
 
 				TgButton(
-					v-if="singleSelectedContext"
+					v-if="singleSelectedContext && !singleSelectedContext.isAgentOwned"
 					type="standard"
 					@click="openAssignModal(singleSelectedContext)"
 				) Add to Agent(s)
 
 				TgButton(
-					v-if="singleSelectedContext && singleSelectedContext.assignedAgents.length > 0"
+					v-if="singleSelectedContext && singleSelectedContext.isAgentOwned"
+					type="standard"
+					@click="addToLibrary(singleSelectedContext)"
+				) Add to Library
+
+				TgButton(
+					v-if="singleSelectedContext && !singleSelectedContext.isAgentOwned && singleSelectedContext.assignedAgents.length > 0"
 					type="dangerOutline"
 					@click="openRemoveModal(singleSelectedContext)"
 				) Remove from Agent(s)
@@ -109,9 +126,28 @@
 								| {{ row.name }}
 							.text-xs.text-gray-400(style="font-family:ui-monospace,Menlo,monospace")
 								| {{ row.slug }} · {{ contentSizeLabel(row.content) }}
+								//- A skill's folder beside its SKILL.md: playbooks, scripts.
+								span(
+									v-if="row.fileCount"
+									:title="row.filesTruncated ? 'The skill folder holds more than is kept here; it may not work on other agents.' : ''"
+								)
+									| &nbsp;· +{{ row.fileCount }} {{ row.fileCount === 1 ? "file" : "files" }}{{ row.filesTruncated ? " (incomplete)" : "" }}
+							span.inline-flex.items-center.rounded-full.bg-amber-100.text-amber-800.font-semibold.w-fit(
+								v-if="row.isAgentOwned"
+								class="px-2 py-0.5 mt-0.5 text-[11px]"
+								:title="`Found in the agent's sandbox at ${row.sourcePath}. It follows that sandbox until you add it to the library.`"
+							)
+								| Installed by agent
 
 				template(#assigned_agents="{ row }")
+					//- An agent-installed skill belongs to the one agent that has it.
+					span.inline-flex.items-center.rounded-full.bg-gray-100.text-xs.font-medium.text-gray-700.truncate(
+						v-if="row.isAgentOwned"
+						class="px-2 py-0.5 max-w-[10rem]"
+					)
+						| {{ row.assignedAgents[0]?.name || "Unnamed agent" }}
 					.cursor-pointer.w-fit(
+						v-else
 						class="transition-transform duration-150 hover:scale-105"
 						@click="openAssignModal(row)"
 					)
@@ -184,6 +220,15 @@
 								class="w-48 py-1"
 							)
 								button.w-full.text-left.text-sm.text-gray-700(
+									v-if="row.isAgentOwned"
+									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
+									@click="addToLibrary(row)"
+								)
+									.flex.items-center.gap-x-2
+										PlusIcon.w-4.h-4.flex-none
+										span.select-none Add to Library
+								button.w-full.text-left.text-sm.text-gray-700(
+									v-if="!row.isAgentOwned"
 									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
 									@click="openAssignModal(row)"
 								)
@@ -191,7 +236,7 @@
 										CloudArrowUpIcon.w-4.h-4.flex-none
 										span.select-none Add to Agent
 								button.w-full.text-left.text-sm.text-gray-700(
-									v-if="row.assignedAgents.length > 0"
+									v-if="!row.isAgentOwned && row.assignedAgents.length > 0"
 									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
 									@click="openRemoveModal(row)"
 								)
@@ -199,6 +244,7 @@
 										MinusCircleIcon.w-4.h-4.flex-none
 										span.select-none Remove from Agent
 								button.w-full.text-left.text-sm.text-gray-700(
+									v-if="!row.isAgentOwned"
 									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
 									@click="openEditModal(row)"
 								)
@@ -229,7 +275,7 @@
 
 <script>
 import { inject } from "vue"
-import { PlusIcon, DocumentIcon, CommandLineIcon, EllipsisVerticalIcon, PencilSquareIcon, TrashIcon, CloudArrowUpIcon, MinusCircleIcon, LockClosedIcon } from "@heroicons/vue/20/solid"
+import { PlusIcon, DocumentIcon, CommandLineIcon, EllipsisVerticalIcon, PencilSquareIcon, TrashIcon, CloudArrowUpIcon, MinusCircleIcon, LockClosedIcon, ArrowPathIcon } from "@heroicons/vue/20/solid"
 
 import TgButton from "../components/tg_base/TgButton.vue"
 import TigaLabsSearchInput from "../components/TigaLabsSearchInput.vue"
@@ -277,6 +323,7 @@ export default {
 		CloudArrowUpIcon,
 		MinusCircleIcon,
 		LockClosedIcon,
+		ArrowPathIcon,
 		TgButton,
 		TigaLabsSearchInput,
 		GridTable,
@@ -290,6 +337,7 @@ export default {
 		return {
 			PAGE_SIZE,
 			contexts: [],
+			scanning: false,
 			search: "",
 			page: 1,
 			sortBy: "name",
@@ -424,6 +472,13 @@ export default {
 				assignedAgents: raw.assigned_agents || [],
 				content: raw.content,
 				isAdminManageableOnly: !!raw.is_admin_manageable_only,
+				// True for a skill an agent installed for itself that no admin has
+				// added to the library yet (model.AgentContext.IsAgentOwned).
+				isAgentOwned: !!raw.is_agent_owned,
+				sourcePath: raw.source_path || "",
+				// Files of the skill's folder other than SKILL.md, kept by the server.
+				fileCount: raw.file_count || 0,
+				filesTruncated: !!raw.files_truncated,
 				createdAt: raw.created_at
 			}
 		},
@@ -533,6 +588,63 @@ export default {
 			this.modalManager.hideModal()
 			await this._getContexts()
 		},
+		// scanAgents has the server look in every running agent's sandbox for
+		// skills the agent installed for itself, then reloads the list.
+		async scanAgents () {
+			if (this.scanning) {
+				return
+			}
+			this.scanning = true
+			const [err, res] = await aw(this.$http.post("/api/openhands/agent-context/scan-agents"))
+			this.scanning = false
+			if (err) {
+				console.error("failed to scan agents for skills | AgentContextManagementPage#scanAgents", err)
+				AlertManager.error("Couldn't scan the agents — try again")
+				return
+			}
+
+			const { scanned = 0, failed = 0, detected = 0, removed = 0 } = res?.data || {}
+			await this._getContexts()
+
+			const agents = `${scanned} running agent${scanned === 1 ? "" : "s"}`
+			const changes = []
+			if (detected) {
+				changes.push(`${detected} new skill${detected === 1 ? "" : "s"} found`)
+			}
+			if (removed) {
+				changes.push(`${removed} removed by ${removed === 1 ? "its" : "their"} agent`)
+			}
+			AlertManager.success(changes.length
+				? `Scanned ${agents}: ${changes.join(", ")}`
+				: `Scanned ${agents}: nothing new`)
+			if (failed) {
+				AlertManager.error(`${failed} agent${failed === 1 ? "" : "s"} couldn't be scanned`)
+			}
+		},
+		// addToLibrary turns a skill an agent installed for itself into an
+		// ordinary library skill: editable here and attachable to other agents.
+		// From then on the library's text replaces what that agent has on disk.
+		async addToLibrary (row) {
+			this.openRowMenuId = null
+			if (!await $confirm({
+				title: "Add Skill to Library?",
+				message: `"${row.name}" will be managed here from now on: you can edit it and add it to other agents, with all of its files, and the agent that installed it can no longer change or remove it.${row.filesTruncated ? " Its folder holds more than is kept here, so it may not work on other agents." : ""}`,
+				confirmButtonText: "Add to Library",
+				style: "info"
+			})) {
+				return
+			}
+
+			const [err] = await aw(this.$http.patch(`/api/openhands/agent-context/${row.id}`, { is_agent_owned: false }))
+			if (err) {
+				console.error("failed to add skill to library | AgentContextManagementPage#addToLibrary", row.id, err)
+				AlertManager.error(`Couldn't add "${row.name}" to the library — try again`)
+				return
+			}
+
+			row.isAgentOwned = false
+			AlertManager.success(`"${row.name}" added to the library`)
+		},
 		async toggleAdminManageableOnly (row) {
 			this.openRowMenuId = null
 			const nextValue = !row.isAdminManageableOnly
@@ -553,7 +665,9 @@ export default {
 			this.openRowMenuId = null
 			if (!await $confirm({
 				title: "Delete Agent Context?",
-				message: `Deleting "${row.name}" removes it from every agent it's assigned to. This cannot be undone.`,
+				message: row.isAgentOwned
+					? `Deleting "${row.name}" removes the skill from the sandbox of the agent that installed it. This cannot be undone.`
+					: `Deleting "${row.name}" removes it from every agent it's assigned to. This cannot be undone.`,
 				confirmButtonText: "Delete",
 				style: "danger"
 			})) {

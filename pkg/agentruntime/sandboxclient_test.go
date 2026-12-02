@@ -292,11 +292,13 @@ func TestSandboxClient_Files(t *testing.T) {
 	require.NoError(t, err)
 	byName := map[string]FsDirEntry{}
 	for _, e := range entries {
+		assert.WithinDuration(t, time.Now(), e.ModTime, time.Minute, e.Name)
+		e.ModTime = time.Time{}
 		byName[e.Name] = e
 	}
 	assert.Equal(t, map[string]FsDirEntry{
-		"deep":  {Name: "deep", Path: root + "/deep", IsDir: true},
-		"empty": {Name: "empty", Path: root + "/empty"},
+		"deep":  {Name: "deep", Path: root + "/deep", IsDir: true, Mode: "0755"},
+		"empty": {Name: "empty", Path: root + "/empty", Mode: "0644"},
 	}, byName)
 
 	missing := filepath.Join(root, "missing")

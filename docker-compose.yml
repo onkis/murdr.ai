@@ -1,5 +1,5 @@
 # tiga-bot: one container, the server (web UI, API, LLM proxy, agent workers).
-# All data is in the `tigadata` volume: one SQLite file and the uploaded skills.
+# All data is in the `tigadata` volume: one SQLite file.
 #
 #   cp .env.example .env   # then fill it in (see readme.md)
 #   docker compose up --build --remove-orphans
@@ -20,7 +20,7 @@ x-app-env: &app-env
   # Containers serve the embedded, prebuilt assets; DEV mode needs node and the
   # source tree, so it only works for `make run-web` on the host.
   RUN_ENV: PRODUCTION
-  # The database file (tiga.db) and uploaded skills (user-skills/) live here;
+  # The database file (tiga.db) lives here;
   # the tigadata volume is mounted on it.
   TIGA_DATA_DIR: /data
   # Container runtime for sandboxes. runsc is gVisor; set SANDBOX_RUNTIME=runc

@@ -119,8 +119,11 @@ type AgentConfig struct {
 	// because it's operational state, not user-set configuration.
 	ClaudeSessionStarted bool `gorm:"default:false" json:"claude_session_started"`
 
-	// AgentContext slugs (type=skill) currently written to this sandbox at
-	// /root/.claude/skills/<slug>/. Keyed by slug, not id, so a slug is
+	// AgentContext slugs (type=skill) the server tracks in this sandbox: the
+	// ones it wrote to /root/.claude/skills/<slug>/, and the ones it found
+	// there that the agent installed (AgentContext.SourcePath says where). A
+	// tracked slug that is no longer attached is removed from the sandbox.
+	// Keyed by slug, not id, so a slug is
 	// still locatable/removable after its AgentContext row is gone. Mutate
 	// only via AddLoadedSkillSlug / RemoveLoadedSkillSlug — never load, edit
 	// in Go, and Save() the row — to avoid racing concurrent syncs.
@@ -209,8 +212,6 @@ type AgentSettings struct {
 	// access. Provisioned lazily in runStartAsync on first session start
 	// and reused for the lifetime of the agent. Empty until then.
 	TigaApiKeyId string `json:"tiga_api_key_id,omitempty"`
-
-	Skills []AgentSkill `json:"skills"`
 
 	// Deprecated: no longer used. It held the user's choice for each opencode
 	// subagent; pi has none. The field stays so that stored settings load
@@ -783,23 +784,6 @@ func GetAgentIdsFromBulkActionFilter(
 		return nil, err
 	}
 	return ids, nil
-}
-
-type AgentSkill struct {
-	// Slug is the stable identifier used to install/remove the plugin in the
-	// sandbox (it names the ~/.claude/skills/<slug> directory) and to address
-	// the plugin in the API. System plugins have fixed slugs from the Go
-	// catalog; user-uploaded plugins use their generated uuid as the slug.
-	Slug        string `json:"slug"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Publisher   string `json:"publisher"`
-	// SourceUrl records where the plugin's zip is kept, relative to the data
-	// directory: user-skills/<uuid>.zip for a user-uploaded plugin. It is
-	// informational: the server finds the zip by Slug (pkg/skillstore) and
-	// never builds a path from this value.
-	SourceUrl string `json:"source_url"`
-	IsEnabled bool   `json:"is_enabled"`
 }
 
 // ProviderFromModel maps a "provider/model" id to a proxy provider key.

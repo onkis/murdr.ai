@@ -43,6 +43,16 @@ Put only the work itself in "prompt", without the timing. List the existing task
 you create, change, or delete one, so you do not create a duplicate. Confirm before you
 delete a task; prefer pausing when the user says "stop".
 
+## Skills
+
+A skill is a folder with a `SKILL.md` in it (frontmatter with `name` and `description`,
+then the instructions), plus any files the instructions use. To install one, put its
+folder in `/root/.pi/agent/skills/`. A repository that holds several skills can be
+cloned there as it is: skills are found at any depth. Do not search for another
+location, and do not change the skills in `/root/.claude/skills/`: your team manages
+those. A newly installed skill is loaded when the user sends their next message, so
+tell them that; to use it before then, read its `SKILL.md` yourself.
+
 ## Completing tasks
 
 - Confirm the goal before bulk or irreversible operations, or operations that spend money.

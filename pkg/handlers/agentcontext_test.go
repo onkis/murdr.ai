@@ -43,6 +43,7 @@ func newAgentContextTestAppAs(userID, orgID uuid.UUID, isAgentAdmin bool) *fiber
 	app.Patch("/agent-context/:id", inject(handlers.PatchAgentContext))
 	app.Delete("/agent-context/:id", inject(handlers.DeleteAgentContext))
 	app.Post("/agent-context/bulk-add-to-agents", inject(handlers.BulkAddAgentContextToAgentConfigs))
+	app.Post("/agent-context/bulk-remove-from-agents", inject(handlers.BulkRemoveAgentContextFromAgentConfigs))
 	return app
 }
 
@@ -469,4 +470,131 @@ func TestAgentContext_OrgIsolation(t *testing.T) {
 	var got model.AgentContext
 	require.NoError(t, database.DB.Where("id = ?", ctxA.ID).First(&got).Error)
 	assert.Equal(t, "org a content", got.Content, "org A's context must be untouched")
+}
+
+// A skill an agent installed for itself follows that agent's sandbox until an
+// admin adds it to the library: until then it can be deleted and nothing else.
+func TestAgentOwnedContext(t *testing.T) {
+	setup, err := testhelper.SetupOrgAndUsersForTesting()
+	require.NoError(t, err)
+	owner := setup.Users[0]
+	app := newAgentContextTestApp(owner.ID, setup.Org.ID)
+	agent := seedOpenHandsAgentWithKey(t, setup.Org.ID, owner.ID)
+	other := seedOpenHandsAgentWithKey(t, setup.Org.ID, owner.ID)
+
+	seedAgentOwned := func(t *testing.T, name string) model.AgentContext {
+		t.Helper()
+		agentID := agent.ID
+		ctx := model.AgentContext{
+			OrgId: setup.Org.ID, OwnerId: owner.ID, Name: name, Content: "from the sandbox",
+			Type: model.AgentContextTypeSkill, IsAgentOwned: true,
+			SourceAgentConfigId: &agentID, SourcePath: "/root/.pi/agent/skills/" + name,
+		}
+		require.NoError(t, database.DB.Create(&ctx).Error)
+		require.NoError(t, database.DB.Create(&model.AgentContextToAgentConfig{AgentContextId: ctx.ID, AgentConfigId: agent.ID}).Error)
+		return ctx
+	}
+	load := func(t *testing.T, id uuid.UUID) model.AgentContext {
+		t.Helper()
+		got := model.AgentContext{}
+		require.NoError(t, database.DB.Where("id = ?", id).First(&got).Error)
+		return got
+	}
+
+	t.Run("cannot be edited, attached or detached", func(t *testing.T) {
+		ctx := seedAgentOwned(t, "owned-locked")
+		url := "/agent-context/" + ctx.ID.String()
+
+		_, code, _ := doJSON(t, app, "PUT", url, fiber.Map{"name": "x", "content": "y", "type": "skill"})
+		assert.Equal(t, fiber.StatusConflict, code)
+		for _, body := range []fiber.Map{{"content": "y"}, {"name": "x"}, {"type": "system_prompt"}} {
+			_, code, _ = doJSON(t, app, "PATCH", url, body)
+			assert.Equal(t, fiber.StatusConflict, code, "%v", body)
+		}
+		_, code, _ = doJSON(t, app, "POST", "/agent-context/bulk-add-to-agents", fiber.Map{
+			"agent_context_id": ctx.ID, "agent_config_ids": []uuid.UUID{other.ID},
+		})
+		assert.Equal(t, fiber.StatusConflict, code)
+		_, code, _ = doJSON(t, app, "POST", "/agent-context/bulk-remove-from-agents", fiber.Map{
+			"agent_context_id": ctx.ID, "agent_config_ids": []uuid.UUID{agent.ID},
+		})
+		assert.Equal(t, fiber.StatusConflict, code)
+
+		got := load(t, ctx.ID)
+		assert.Equal(t, "owned-locked", got.Name)
+		assert.Equal(t, "from the sandbox", got.Content)
+		assert.True(t, got.IsAgentOwned)
+		var links int64
+		require.NoError(t, database.DB.Model(&model.AgentContextToAgentConfig{}).Where("agent_context_id = ?", ctx.ID).Count(&links).Error)
+		assert.EqualValues(t, 1, links)
+	})
+
+	t.Run("who may attach it can still be changed", func(t *testing.T) {
+		ctx := seedAgentOwned(t, "owned-flag")
+		_, code, _ := doJSON(t, app, "PATCH", "/agent-context/"+ctx.ID.String(), fiber.Map{"is_admin_manageable_only": false})
+		require.Equal(t, fiber.StatusOK, code)
+		got := load(t, ctx.ID)
+		assert.False(t, got.IsAdminManageableOnly)
+		assert.True(t, got.IsAgentOwned)
+	})
+
+	t.Run("added to the library it is an ordinary skill", func(t *testing.T) {
+		ctx := seedAgentOwned(t, "owned-promoted")
+		url := "/agent-context/" + ctx.ID.String()
+
+		_, code, body := doJSON(t, app, "PATCH", url, fiber.Map{"is_agent_owned": false})
+		require.Equal(t, fiber.StatusOK, code, string(body))
+		got := load(t, ctx.ID)
+		assert.False(t, got.IsAgentOwned)
+		assert.Equal(t, "from the sandbox", got.Content)
+		require.NotNil(t, got.SourceAgentConfigId, "where it came from stays on the row")
+		assert.Equal(t, agent.ID, *got.SourceAgentConfigId)
+
+		_, code, _ = doJSON(t, app, "PATCH", url, fiber.Map{"content": "edited"})
+		require.Equal(t, fiber.StatusOK, code)
+		assert.Equal(t, "edited", load(t, ctx.ID).Content)
+		_, code, _ = doJSON(t, app, "POST", "/agent-context/bulk-add-to-agents", fiber.Map{
+			"agent_context_id": ctx.ID, "agent_config_ids": []uuid.UUID{other.ID},
+		})
+		assert.Equal(t, fiber.StatusOK, code)
+	})
+
+	t.Run("a library skill cannot be made agent-owned", func(t *testing.T) {
+		ctx := seedAgentContext(t, setup.Org.ID, owner.ID, "never-owned", "c", model.AgentContextTypeSkill)
+		_, code, _ := doJSON(t, app, "PATCH", "/agent-context/"+ctx.ID.String(), fiber.Map{"is_agent_owned": true})
+		assert.Equal(t, fiber.StatusBadRequest, code)
+		assert.False(t, load(t, ctx.ID).IsAgentOwned)
+	})
+
+	t.Run("can be deleted, and its files go with it", func(t *testing.T) {
+		ctx := seedAgentOwned(t, "owned-doomed")
+		keep := seedAgentOwned(t, "owned-kept")
+		for _, c := range []model.AgentContext{ctx, keep} {
+			require.NoError(t, database.DB.Create(&model.AgentContextFile{
+				AgentContextId: c.ID, OrgId: c.OrgId, Path: "scripts/run.sh", Content: []byte("x"), Size: 1, Mode: "0755",
+			}).Error)
+		}
+		_, code, _ := doJSON(t, app, "DELETE", "/agent-context/"+ctx.ID.String(), nil)
+		assert.Equal(t, fiber.StatusNoContent, code)
+
+		var left []model.AgentContextFile
+		require.NoError(t, database.DB.Where("org_id = ?", setup.Org.ID).Find(&left).Error)
+		require.Len(t, left, 1)
+		assert.Equal(t, keep.ID, left[0].AgentContextId)
+	})
+
+	t.Run("file contents are not in the API", func(t *testing.T) {
+		ctx := seedAgentOwned(t, "owned-files")
+		require.NoError(t, database.DB.Create(&model.AgentContextFile{
+			AgentContextId: ctx.ID, OrgId: ctx.OrgId, Path: "notes.md", Content: []byte("file-body-marker"), Size: 16, Mode: "0644",
+		}).Error)
+		require.NoError(t, database.DB.Table("agent_contexts").Where("id = ?", ctx.ID).
+			Updates(map[string]any{"file_count": 1, "files_signature": "sig-marker"}).Error)
+
+		_, code, body := doJSON(t, app, "GET", "/agent-context/"+ctx.ID.String(), nil)
+		require.Equal(t, fiber.StatusOK, code)
+		assert.Contains(t, string(body), `"file_count":1`)
+		assert.NotContains(t, string(body), "file-body-marker")
+		assert.NotContains(t, string(body), "sig-marker")
+	})
 }

@@ -104,7 +104,7 @@ run-web: partial-clean
 # and nothing needs to be started first.
 .PHONY: test
 test:
-	go test -cover ./pkg/ai ./pkg/util ./pkg/model ./pkg/handlers ./pkg/queue ./pkg/llmproxy/... ./pkg/agentruntime ./pkg/sandboxd ./pkg/oidcauth ./pkg/setup ./pkg/middleware ./pkg/router ./pkg/agentscheduler ./pkg/creditusage ./pkg/cronjobs ./pkg/cache ./pkg/database ./pkg/keylock ./pkg/mailer ./pkg/skillstore ./cmd/server
+	go test -cover ./pkg/ai ./pkg/util ./pkg/model ./pkg/handlers ./pkg/queue ./pkg/llmproxy/... ./pkg/agentruntime ./pkg/sandboxd ./pkg/oidcauth ./pkg/setup ./pkg/middleware ./pkg/router ./pkg/agentscheduler ./pkg/creditusage ./pkg/cronjobs ./pkg/cache ./pkg/database ./pkg/keylock ./pkg/mailer ./cmd/server
 
 # Runs the whole pkg/agentruntime suite with the integration tag: real sandboxes
 # on the sandbox engine plus the package's unit tests. Needs `make sandbox-host`

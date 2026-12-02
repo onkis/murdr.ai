@@ -42,8 +42,8 @@ const (
 	piBoardReadToolPath = piExtensionsDir + "tiga_board_read.ts"
 	piDelegateToolPath  = piExtensionsDir + "tiga_delegate_task.ts"
 
-	// sandboxSkillsDir is where plugins and AgentContext skills are installed
-	// (see skills.go). pi does not look there by itself, so the command names it.
+	// sandboxSkillsDir is where library skills (AgentContext, see skills.go)
+	// are written. pi does not look there by itself, so the command names it.
 	sandboxSkillsDir = "/root/.claude/skills"
 )
 

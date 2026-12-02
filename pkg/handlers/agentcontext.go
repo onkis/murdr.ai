@@ -1,10 +1,14 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
+	"sync"
+	"time"
 
 	"tiga-bot/pkg/agentruntime"
 	"tiga-bot/pkg/database"
@@ -13,6 +17,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -336,6 +341,9 @@ func UpdateAgentContext(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if ctx.IsAgentOwned {
+		return c.Status(fiber.StatusConflict).SendString(agentOwnedContextMessage)
+	}
 	req := UpdateAgentContextRequest{}
 	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Failed to parse request body")
@@ -374,7 +382,15 @@ type PatchAgentContextRequest struct {
 	Content               *string `json:"content"`
 	Type                  *string `json:"type"`
 	IsAdminManageableOnly *bool   `json:"is_admin_manageable_only"`
+	// IsAgentOwned can only be sent as false: it adds a skill an agent
+	// installed for itself to the library (see model.AgentContext.IsAgentOwned).
+	// Nothing makes a library skill agent-owned again.
+	IsAgentOwned *bool `json:"is_agent_owned"`
 }
+
+// agentOwnedContextMessage is the 409 body for a change to a skill that still
+// belongs to the agent that installed it.
+const agentOwnedContextMessage = "This skill was installed by an agent and follows that agent's sandbox. Add it to the library first."
 
 // PatchAgentContext partially updates an agent_contexts row. Restricted to agent admins.
 func PatchAgentContext(c fiber.Ctx) error {
@@ -390,6 +406,34 @@ func PatchAgentContext(c fiber.Ctx) error {
 	req := PatchAgentContextRequest{}
 	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Failed to parse request body")
+	}
+
+	if req.IsAgentOwned != nil && *req.IsAgentOwned {
+		return c.Status(fiber.StatusBadRequest).SendString("is_agent_owned can only be set to false")
+	}
+	addToLibrary := ctx.IsAgentOwned && req.IsAgentOwned != nil
+	if addToLibrary && ctx.SourceAgentConfigId != nil {
+		// What the library keeps from here on is what the server last read
+		// from the agent's sandbox. Read it once more, so that it is the
+		// skill as it is now; an agent that is not running keeps the last
+		// reading. The agent may have removed the skill meanwhile, hence the
+		// reload.
+		rctx, cancel := context.WithTimeout(context.Background(), scanAgentSkillsTimeout)
+		_, rerr := reconcileAgentSkills(rctx, *ctx.SourceAgentConfigId)
+		cancel()
+		if rerr != nil && !errors.Is(rerr, agentruntime.ErrSessionNotRunning) {
+			log.Printf("agentcontext: skill scan before adding context=%s to the library failed: %v", ctx.ID, rerr)
+		}
+		if ctx, err = loadAgentContext(c); err != nil {
+			return err
+		}
+		addToLibrary = ctx.IsAgentOwned
+	}
+	if ctx.IsAgentOwned && !addToLibrary && (req.Name != nil || req.Content != nil || req.Type != nil) {
+		return c.Status(fiber.StatusConflict).SendString(agentOwnedContextMessage)
+	}
+	if addToLibrary {
+		ctx.IsAgentOwned = false
 	}
 
 	// See the matching comment in UpdateAgentContext for why both fields matter.
@@ -448,7 +492,9 @@ func syncAgentContextToAssignedAgents(actx *model.AgentContext) {
 	}
 }
 
-// DeleteAgentContext soft-deletes an agent_contexts row. Restricted to agent admins.
+// DeleteAgentContext soft-deletes an agent_contexts row and has the skill
+// removed from the sandboxes it was written to. For a skill an agent installed
+// for itself that is the agent's own copy. Restricted to agent admins.
 func DeleteAgentContext(c fiber.Ctx) error {
 	isAgentAdmin, _ := c.Locals("is_agent_admin").(bool)
 	if !isAgentAdmin {
@@ -459,9 +505,21 @@ func DeleteAgentContext(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := database.DB.Delete(ctx).Error; err != nil {
+	// The skill's other files go with it. One short transaction, database only.
+	if err := database.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.
+			Where("agent_context_id = ?", ctx.ID).
+			Where("org_id = ?", ctx.OrgId).
+			Delete(&model.AgentContextFile{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(ctx).Error
+	}); err != nil {
 		return err
 	}
+	// The bridge rows stay, so the agents are still found: their next
+	// reconcile removes the skill from the sandbox.
+	syncAgentContextToAssignedAgents(ctx)
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
@@ -500,6 +558,10 @@ func BulkAddAgentContextToAgentConfigs(c fiber.Ctx) error {
 	agentContext := model.AgentContext{}
 	if err := database.DB.Where("id = ? AND org_id = ?", body.AgentContextId, orgId).First(&agentContext).Error; err != nil {
 		return c.Status(fiber.StatusNotFound).SendString("Agent context not found")
+	}
+
+	if agentContext.IsAgentOwned {
+		return c.Status(fiber.StatusConflict).SendString(agentOwnedContextMessage)
 	}
 
 	// De-dupe and drop uuid.Nil before validating against agent_configs, so a
@@ -569,9 +631,9 @@ type BulkRemoveAgentContextFromAgentConfigsRequest struct {
 // BulkRemoveAgentContextFromAgentConfigs deletes the
 // agent_context_to_agent_configs bridge rows linking body.AgentContextId to
 // every id in body.AgentConfigIds. For "skill" contexts it also re-pushes an
-// AGENT_CONTEXT_SYNC job for the detached agents — that job always runs
-// CleanupOrphanedSkills after writing, which is what actually deletes the
-// sandbox file now that the bridge row is gone. Restricted to agent admins.
+// AGENT_CONTEXT_SYNC job for the detached agents — that job reconciles each
+// agent's sandbox with the library, which is what actually deletes the
+// skill there now that the bridge row is gone. Restricted to agent admins.
 func BulkRemoveAgentContextFromAgentConfigs(c fiber.Ctx) error {
 	isAgentAdmin, _ := c.Locals("is_agent_admin").(bool)
 	if !isAgentAdmin {
@@ -595,6 +657,12 @@ func BulkRemoveAgentContextFromAgentConfigs(c fiber.Ctx) error {
 	agentContext := model.AgentContext{}
 	if err := database.DB.Where("id = ? AND org_id = ?", body.AgentContextId, orgId).First(&agentContext).Error; err != nil {
 		return c.Status(fiber.StatusNotFound).SendString("Agent context not found")
+	}
+
+	// Detaching would leave the skill in the sandbox, where the next scan
+	// finds it again. Deleting the entry is what removes it.
+	if agentContext.IsAgentOwned {
+		return c.Status(fiber.StatusConflict).SendString(agentOwnedContextMessage)
 	}
 
 	// Only detach ids that actually belong to this org.
@@ -630,3 +698,77 @@ func BulkRemoveAgentContextFromAgentConfigs(c fiber.Ctx) error {
 		"detached":  len(validAgentIds),
 	})
 }
+
+// scanAgentSkillsTimeout bounds one sandbox in ScanAgentSkills, and
+// scanAgentSkillsParallel how many are scanned at once.
+const (
+	scanAgentSkillsTimeout  = 20 * time.Second
+	scanAgentSkillsParallel = 8
+)
+
+// ScanAgentSkills reconciles the skills of every running agent of the caller's
+// org now (agentruntime.ReconcileAgentSkills), so that skills the agents
+// installed for themselves show up in the library without waiting for their
+// next run. It answers with how many agents were scanned and what was found.
+// A sandbox that fails or is not running is counted, not reported as an
+// error. Restricted to agent admins.
+func ScanAgentSkills(c fiber.Ctx) error {
+	isAgentAdmin, _ := c.Locals("is_agent_admin").(bool)
+	if !isAgentAdmin {
+		return c.Status(fiber.StatusBadRequest).SendString("Admin access required")
+	}
+	orgId := middleware.GetOrgIdFromSessionAsUUID(c)
+
+	var agentIds []uuid.UUID
+	if err := database.DB.
+		Table("agent_configs").
+		Where("org_id = ?", orgId).
+		Where("status = ?", model.OH_AGENT_STATUS_RUNNING).
+		Where("deleted_at IS NULL").
+		Pluck("id", &agentIds).Error; err != nil {
+		return err
+	}
+
+	var (
+		mu                                 sync.Mutex
+		wg                                 sync.WaitGroup
+		scanned, failed, detected, removed int
+		slots                              = make(chan struct{}, scanAgentSkillsParallel)
+	)
+	for _, agentId := range agentIds {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+
+			ctx, cancel := context.WithTimeout(context.Background(), scanAgentSkillsTimeout)
+			defer cancel()
+			res, err := reconcileAgentSkills(ctx, agentId)
+
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case errors.Is(err, agentruntime.ErrSessionNotRunning):
+			case err != nil:
+				failed++
+				log.Printf("agentcontext: skill scan of agent=%s failed: %v", agentId, err)
+			default:
+				scanned++
+				detected += res.Detected
+				removed += res.Removed
+			}
+		}()
+	}
+	wg.Wait()
+
+	return c.JSON(fiber.Map{
+		"scanned":  scanned,
+		"failed":   failed,
+		"detected": detected,
+		"removed":  removed,
+	})
+}
+
+// reconcileAgentSkills is a variable so that a test can stand in for the sandboxes.
+var reconcileAgentSkills = agentruntime.ReconcileAgentSkills

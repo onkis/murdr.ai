@@ -491,6 +491,24 @@ func (b *SandboxClient) FsWrite(ctx context.Context, sandbox, path string, body 
 	return nil
 }
 
+// FsWriteMode is FsWrite with the file's permission bits in octal ("0755");
+// FsWrite leaves them to sandboxd's default.
+func (b *SandboxClient) FsWriteMode(ctx context.Context, sandbox, path string, body []byte, mode string) error {
+	if body == nil {
+		body = []byte{}
+	}
+	query := filePath(path)
+	query.Set("mode", mode)
+	_, err := b.call(ctx, sandbox, request{method: http.MethodPut, path: "/v1/files/content", query: query, body: body})
+	if err != nil {
+		if errors.Is(err, ErrSandboxNotFound) {
+			return err
+		}
+		return fmt.Errorf("fs write %q in sandbox %q: %w", path, sandbox, err)
+	}
+	return nil
+}
+
 // FsWriteBinary is FsWrite. It remains because callers name their intent with it.
 func (b *SandboxClient) FsWriteBinary(ctx context.Context, sandbox, path string, body []byte) error {
 	return b.FsWrite(ctx, sandbox, path, body)
@@ -546,6 +564,9 @@ type FsDirEntry struct {
 	Path  string
 	Size  int64
 	IsDir bool
+	// Mode is the permission bits in octal, for example "0644".
+	Mode    string
+	ModTime time.Time
 }
 
 // FsListDir returns the direct children of directory `path` in `sandbox`.
@@ -569,7 +590,7 @@ func (b *SandboxClient) FsListDir(ctx context.Context, sandbox, path string) ([]
 	entries := make([]FsDirEntry, 0, len(list.Entries))
 	base := strings.TrimSuffix(path, "/")
 	for _, e := range list.Entries {
-		entry := FsDirEntry{Name: e.Name, Path: base + "/" + e.Name, IsDir: e.Type == api.TypeDir}
+		entry := FsDirEntry{Name: e.Name, Path: base + "/" + e.Name, IsDir: e.Type == api.TypeDir, Mode: e.Mode, ModTime: e.ModTime}
 		if !entry.IsDir {
 			entry.Size = e.Size
 		}
@@ -581,6 +602,20 @@ func (b *SandboxClient) FsListDir(ctx context.Context, sandbox, path string) ([]
 // FsDelete removes the file `path` in `sandbox` and is idempotent.
 func (b *SandboxClient) FsDelete(ctx context.Context, sandbox, path string) error {
 	_, err := b.call(ctx, sandbox, request{method: http.MethodDelete, path: "/v1/files", query: filePath(path)})
+	if err != nil {
+		if isNotFound(err) || errors.Is(err, ErrSandboxNotFound) {
+			return nil // The path, or the sandbox that held it, is already gone.
+		}
+		return fmt.Errorf("fs delete %q in sandbox %q: %w", path, sandbox, err)
+	}
+	return nil
+}
+
+// FsDeleteAll removes `path` in `sandbox` with everything below it, and is idempotent.
+func (b *SandboxClient) FsDeleteAll(ctx context.Context, sandbox, path string) error {
+	query := filePath(path)
+	query.Set("recursive", "true")
+	_, err := b.call(ctx, sandbox, request{method: http.MethodDelete, path: "/v1/files", query: query})
 	if err != nil {
 		if isNotFound(err) || errors.Is(err, ErrSandboxNotFound) {
 			return nil // The path, or the sandbox that held it, is already gone.

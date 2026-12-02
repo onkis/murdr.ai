@@ -40,9 +40,6 @@ func Initialize(app *fiber.App) {
 	app.Get("/api/openhands/agents/:id/usage-metrics", middleware.RequiresUser, handlers.GetOpenHandsAgentUsageMetrics)
 	app.Post("/api/openhands/agents/:id/shell", middleware.RequiresUser, handlers.RunOpenHandsAgentShellCommand)
 	app.Get("/api/openhands/agents/:id/terminal", middleware.RequiresUser, handlers.OpenHandsAgentTerminal)
-	app.Get("/api/openhands/agents/:id/skills", middleware.RequiresUser, handlers.ListOpenHandsAgentSkills)
-	app.Post("/api/openhands/agents/:id/skills", middleware.RequiresUser, handlers.UploadOpenHandsAgentSkill)
-	app.Put("/api/openhands/agents/:id/skills/:slug", middleware.RequiresUser, handlers.SetOpenHandsAgentSkillEnabled)
 	app.Get("/api/openhands/agents/:id/secrets", middleware.RequiresUser, handlers.ListOpenHandsAgentSecrets)
 	app.Put("/api/openhands/agents/:id/secrets/:name", middleware.RequiresUser, handlers.SetOpenHandsAgentSecret)
 	app.Delete("/api/openhands/agents/:id/secrets/:name", middleware.RequiresUser, handlers.DeleteOpenHandsAgentSecret)
@@ -78,6 +75,7 @@ func Initialize(app *fiber.App) {
 	app.Post("/api/openhands/agent-context", middleware.RequiresUser, handlers.CreateAgentContext)
 	// Registered ahead of GET /agent-context/:id so "slugs" isn't captured as an :id.
 	app.Get("/api/openhands/agent-context/slugs", middleware.RequiresUser, handlers.ListAgentContextSlugs)
+	app.Post("/api/openhands/agent-context/scan-agents", middleware.RequiresUser, handlers.ScanAgentSkills)
 	app.Get("/api/openhands/agent-context/:id", middleware.RequiresUser, handlers.GetAgentContext)
 	app.Put("/api/openhands/agent-context/:id", middleware.RequiresUser, handlers.UpdateAgentContext)
 	app.Patch("/api/openhands/agent-context/:id", middleware.RequiresUser, handlers.PatchAgentContext)

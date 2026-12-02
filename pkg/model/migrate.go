@@ -22,6 +22,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&AgentConfig{},
 		&AgentContext{},
 		&AgentContextToAgentConfig{},
+		&AgentContextFile{},
 		&AgentWorkingGroup{},
 		&AgentWorkingGroupMember{},
 		&AgentGroupBoardPost{},
