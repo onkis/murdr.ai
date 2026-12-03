@@ -2,7 +2,12 @@ package agentruntime
 
 import (
 	_ "embed"
-	"os"
+	"log"
+
+	"tiga-bot/pkg/database"
+	"tiga-bot/pkg/model"
+
+	"github.com/google/uuid"
 )
 
 // webSearchToolSource is a pi extension that gives sandboxed agents web search.
@@ -15,9 +20,16 @@ import (
 //go:embed assets/tiga_websearch.ts
 var webSearchToolSource string
 
-// webSearchEnabled reports whether the server can serve tiga_websearch.
-// Web search is optional: without SCRAPING_BEE_KEY the tool is not given to agents,
-// and POST /api/v1/web-search answers 503.
-func webSearchEnabled() bool {
-	return os.Getenv("SCRAPING_BEE_KEY") != ""
+// webSearchEnabled reports whether the org's agents get tiga_websearch.
+// Web search is optional: it needs the ScrapingBee key a team admin saves in
+// Settings. Without one the tool is not given to agents, and
+// POST /api/v1/web-search answers 503. A failed lookup runs the agent without
+// the tool rather than failing the message.
+func webSearchEnabled(orgId uuid.UUID) bool {
+	creds, err := model.LoadOrgProviderCredentials(database.DB, orgId)
+	if err != nil {
+		log.Printf("load web search key for org %s: %v", orgId, err)
+		return false
+	}
+	return creds.HasScrapingBeeKey()
 }

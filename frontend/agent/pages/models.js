@@ -50,7 +50,7 @@ export const DEFAULT_MODEL = "openai/gpt-5.6-terra"
 
 // KEY_PROVIDERS are the providers a model can run through, named for whose
 // key pays for it, in the order the pickers show them. They are the key rows
-// on the Settings page ("Model providers"). prefixes are the model id
+// on the Settings page ("Provider keys"). prefixes are the model id
 // segments before the first "/" that use that key: Claude (anthropic) and
 // Grok (xai) both run on AWS Bedrock with the team's AWS keys.
 export const KEY_PROVIDERS = [

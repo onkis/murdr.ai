@@ -42,6 +42,8 @@ func newOrgCredentialsApp(sessionOrgId, userId uuid.UUID, isAdmin bool) *fiber.A
 	app.Delete(base+"/openai", session, middleware.RequiresUserIsAdmin, handlers.DeleteOrgOpenAIKey)
 	app.Put(base+"/openrouter", session, middleware.RequiresUserIsAdmin, handlers.SetOrgOpenRouterKey)
 	app.Delete(base+"/openrouter", session, middleware.RequiresUserIsAdmin, handlers.DeleteOrgOpenRouterKey)
+	app.Put(base+"/scrapingbee", session, middleware.RequiresUserIsAdmin, handlers.SetOrgScrapingBeeKey)
+	app.Delete(base+"/scrapingbee", session, middleware.RequiresUserIsAdmin, handlers.DeleteOrgScrapingBeeKey)
 	return app
 }
 
@@ -68,7 +70,8 @@ func TestOrgProviderCredentialsSetShowAndRemove(t *testing.T) {
 	assert.JSONEq(t, `{
 		"aws": {"configured": false, "access_key_id_last4": "", "secret_last4": "", "updated_at": null},
 		"openai": {"configured": false, "last4": "", "updated_at": null},
-		"openrouter": {"configured": false, "last4": "", "updated_at": null}
+		"openrouter": {"configured": false, "last4": "", "updated_at": null},
+		"scrapingbee": {"configured": false, "last4": "", "updated_at": null}
 	}`, body)
 
 	status, body = orgCredentialsRequest(t, app, "PUT", orgId, "/aws",
@@ -218,4 +221,33 @@ func TestOrgProviderCredentialsOpenRouterKey(t *testing.T) {
 	status, body = orgCredentialsRequest(t, app, "DELETE", orgId, "/openrouter", "")
 	require.Equal(t, fiber.StatusOK, status)
 	assert.Contains(t, body, `"openrouter":{"configured":false`)
+}
+
+func TestOrgProviderCredentialsScrapingBeeKey(t *testing.T) {
+	t.Setenv("AES_SECRET", "test-aes-secret")
+	setup, err := testhelper.SetupOrgAndUsersForTesting()
+	require.NoError(t, err)
+	orgId := setup.Org.ID
+	app := newOrgCredentialsApp(orgId, setup.Users[0].ID, true)
+	const key = "SBKEYABCDEFGHIJKLMNOP9876"
+
+	status, body := orgCredentialsRequest(t, app, "PUT", orgId, "/scrapingbee", `{"api_key": "`+key+`"}`)
+	require.Equal(t, fiber.StatusOK, status, body)
+	assert.Contains(t, body, `"scrapingbee":{"configured":true,"last4":"9876"`)
+	assert.NotContains(t, body, key)
+
+	saved, err := model.LoadOrgProviderCredentials(database.DB, orgId)
+	require.NoError(t, err)
+	got, ok, err := saved.DecryptedScrapingBeeKey()
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, key, got)
+
+	nonAdmin := newOrgCredentialsApp(orgId, setup.Users[0].ID, false)
+	status, _ = orgCredentialsRequest(t, nonAdmin, "DELETE", orgId, "/scrapingbee", "")
+	assert.Equal(t, fiber.StatusForbidden, status)
+
+	status, body = orgCredentialsRequest(t, app, "DELETE", orgId, "/scrapingbee", "")
+	require.Equal(t, fiber.StatusOK, status)
+	assert.Contains(t, body, `"scrapingbee":{"configured":false`)
 }

@@ -63,7 +63,7 @@ func changeOrgProviderCredentials(ctx fiber.Ctx, change func(*model.OrgProviderC
 }
 
 // GetOrgProviderCredentials handles GET /api/org/:id/provider-credentials
-// Says which model-provider keys the org has set (requires org admin). The
+// Says which provider keys the org has set (requires org admin). The
 // response has last-4 hints and never a key.
 func GetOrgProviderCredentials(ctx fiber.Ctx) error {
 	orgId, err := orgIdForCredentials(ctx)
@@ -143,6 +143,22 @@ func DeleteOrgOpenRouterKey(ctx fiber.Ctx) error {
 func DeleteOrgOpenAIKey(ctx fiber.Ctx) error {
 	return changeOrgProviderCredentials(ctx, func(c *model.OrgProviderCredentials) error {
 		c.ClearOpenAI()
+		return nil
+	})
+}
+
+// SetOrgScrapingBeeKey handles PUT /api/org/:id/provider-credentials/scrapingbee
+// Saves the ScrapingBee API key the org's agents use for web search (requires org admin)
+// Request body: api_key
+func SetOrgScrapingBeeKey(ctx fiber.Ctx) error {
+	return setOrgAPIKey(ctx, (*model.OrgProviderCredentials).SetScrapingBee)
+}
+
+// DeleteOrgScrapingBeeKey handles DELETE /api/org/:id/provider-credentials/scrapingbee
+// Removes the org's ScrapingBee API key (requires org admin)
+func DeleteOrgScrapingBeeKey(ctx fiber.Ctx) error {
+	return changeOrgProviderCredentials(ctx, func(c *model.OrgProviderCredentials) error {
+		c.ClearScrapingBee()
 		return nil
 	})
 }

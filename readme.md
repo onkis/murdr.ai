@@ -22,7 +22,7 @@ This revision runs locally with Docker Compose and uses Resend for email. Everyt
 - **An https URL for the server** (`HOST`). People sign in through it: the stack runs in production mode, where the session cookie needs https. For a local install use a Cloudflare tunnel (below). Agent sandboxes do not use this URL; they call the server directly over a private network.
 - **The agent image** (built once with `make build-agent-image`; no registry needed):
   - `make`
-- Optional: a [ScrapingBee](https://www.scrapingbee.com/) key for web search; Google or Microsoft OIDC clients for single sign-on.
+- Optional: a [ScrapingBee](https://www.scrapingbee.com/) key for web search (added in Settings, see step 8); Google or Microsoft OIDC clients for single sign-on.
 
 ## Quickstart
 
@@ -120,9 +120,11 @@ Bootstrap runs once; it refuses when the instance already has a team.
 
 Open `HOST` (the public https URL, not `http://localhost:3000`: the containers run with `RUN_ENV=PRODUCTION`, so session cookies are `Secure` and need https). Enter your email; tiga-bot emails a login code from `EMAIL_SENDER`. Enter the code.
 
-### 8. Add your model provider keys
+### 8. Add your provider keys
 
-As an admin, open **Settings** and fill in **Model providers**: the AWS access key ID and secret access key for Bedrock (Claude and Grok models), the OpenAI API key (GPT models and scheduled-run summaries), and optionally an OpenRouter API key (the models listed under OpenRouter in the model pickers). You only need the keys for the providers whose models you use. The keys are stored encrypted with `AES_SECRET` and are never shown again. Agents cannot call a provider until its key is set; a model call without one fails with a message that points here.
+As an admin, open **Settings** and fill in **Provider keys**: the AWS access key ID and secret access key for Bedrock (Claude and Grok models), the OpenAI API key (GPT models and scheduled-run summaries), and optionally an OpenRouter API key (the models listed under OpenRouter in the model pickers). You only need the keys for the providers whose models you use. The keys are stored encrypted with `AES_SECRET` and are never shown again. Agents cannot call a provider until its key is set; a model call without one fails with a message that points here.
+
+Web search is optional. To give agents the `tiga_websearch` tool, add a ScrapingBee API key in the same section. Agents get the tool from their next message; without the key they do not have it.
 
 ### 9. Invite a teammate
 

@@ -87,7 +87,7 @@ func TestSecretsSectionListsNamesNotValues(t *testing.T) {
 	if err := cfg.Settings.SetSecret("GITHUB_TOKEN", "GitHub fine-grained token", &value); err != nil {
 		t.Fatal(err)
 	}
-	md := buildAgentsDotMD(cfg, nil, nil)
+	md := buildAgentsDotMD(cfg, nil, nil, false)
 	for _, want := range []string{"## Secrets", "`GITHUB_TOKEN` — GitHub fine-grained token", sandboxSecretsPath, "Never echo"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("AGENTS.md missing %q", want)

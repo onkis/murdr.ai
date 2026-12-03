@@ -241,9 +241,9 @@ func TestAgentsMD_DoesNotNameAToolPiLacks(t *testing.T) {
 }
 
 func TestPrepareSandboxEnv_Pi_WritesModelsInstructionsAndTools(t *testing.T) {
-	t.Setenv("SCRAPING_BEE_KEY", "sb-test-key")
 	bx, fs := newFakeSandbox(t)
 	cfg := seedEnvAgent(t)
+	giveOrgScrapingBeeKey(t, cfg)
 	cfg.Settings.Model = "openai/gpt-5.5"
 
 	_, err := prepareSandboxEnv(context.Background(), bx, cfg)

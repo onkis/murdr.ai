@@ -26,20 +26,21 @@ var agentsMDWebSearch string
 // function stays a pure function of its arguments and the environment, so
 // it's cheap to unit test without a database.
 //
-// The Web search section appears only when webSearchEnabled, so the agent is
-// never told about a tool that prepareSandboxEnv did not give it.
+// webSearch adds the Web search section. prepareSandboxEnv passes the same
+// value it uses for the tool file, so the agent is never told about a tool it
+// was not given.
 //
 // board, when non-nil, adds the Working group section after memory (see
 // boardSection); nil for non-members. The Secrets section (secretsSection)
 // follows it when the agent has secrets.
-func buildAgentsDotMD(cfg model.AgentConfig, coreInstructions []string, board *model.BoardDigestData) string {
-	webSearch := ""
-	if webSearchEnabled() {
-		webSearch = agentsMDWebSearch
+func buildAgentsDotMD(cfg model.AgentConfig, coreInstructions []string, board *model.BoardDigestData, webSearch bool) string {
+	webSearchSection := ""
+	if webSearch {
+		webSearchSection = agentsMDWebSearch
 	}
 	sections := []string{
 		fmt.Sprintf(agentsMDMain, sandboxTigaBase()),
-		webSearch,
+		webSearchSection,
 		agentsMDMemory,
 		boardSection(board),
 		secretsSection(&cfg),

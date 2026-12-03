@@ -15,14 +15,17 @@ import (
 // MaxProviderCredentialBytes is the longest key an admin may save.
 const MaxProviderCredentialBytes = 1 << 10
 
-// OrgProviderCredentials are the model-provider keys a team admin enters on
-// the Settings page. The LLM proxy uses them for every model call the org's
-// agents make (see llmproxy/tigabackend.Backend.ProviderCredentials); there is
+// OrgProviderCredentials are the provider keys a team admin enters on the
+// Settings page. The LLM proxy uses the model-provider keys for every model
+// call the org's agents make (see
+// llmproxy/tigabackend.Backend.ProviderCredentials), and the web search
+// endpoint uses the ScrapingBee key (see handlers.HandleWebSearch); there is
 // no server-wide fallback.
 //
 // The AWS keys are for Bedrock, which serves the Claude and Grok models. The
-// OpenRouter key is for the openrouter/ models. The secret values are stored only in encrypted form (util.EncryptString), and
-// the API returns View, never the values.
+// OpenRouter key is for the openrouter/ models. The ScrapingBee key is for the
+// agents' tiga_websearch tool. The secret values are stored only in encrypted
+// form (util.EncryptString), and the API returns View, never the values.
 type OrgProviderCredentials struct {
 	AWSAccessKeyID        string     `json:"aws_access_key_id,omitempty"`
 	AWSSecretAccessKeyEnc string     `json:"aws_secret_access_key_enc,omitempty"`
@@ -36,14 +39,19 @@ type OrgProviderCredentials struct {
 	OpenRouterAPIKeyEnc string     `json:"openrouter_api_key_enc,omitempty"`
 	OpenRouterLast4     string     `json:"openrouter_last4,omitempty"`
 	OpenRouterUpdatedAt *time.Time `json:"openrouter_updated_at,omitempty"`
+
+	ScrapingBeeAPIKeyEnc string     `json:"scrapingbee_api_key_enc,omitempty"`
+	ScrapingBeeLast4     string     `json:"scrapingbee_last4,omitempty"`
+	ScrapingBeeUpdatedAt *time.Time `json:"scrapingbee_updated_at,omitempty"`
 }
 
 // OrgProviderCredentialsView is the API form of OrgProviderCredentials. It
 // says which keys are set and shows a last-4 hint, and holds no key.
 type OrgProviderCredentialsView struct {
-	AWS        OrgAWSCredentialsView `json:"aws"`
-	OpenAI     OrgAPIKeyView         `json:"openai"`
-	OpenRouter OrgAPIKeyView         `json:"openrouter"`
+	AWS         OrgAWSCredentialsView `json:"aws"`
+	OpenAI      OrgAPIKeyView         `json:"openai"`
+	OpenRouter  OrgAPIKeyView         `json:"openrouter"`
+	ScrapingBee OrgAPIKeyView         `json:"scrapingbee"`
 }
 
 type OrgAWSCredentialsView struct {
@@ -196,6 +204,30 @@ func (c *OrgProviderCredentials) ClearOpenRouter() {
 	c.OpenRouterUpdatedAt = nil
 }
 
+// SetScrapingBee replaces the ScrapingBee API key.
+func (c *OrgProviderCredentials) SetScrapingBee(apiKey string) error {
+	key, err := cleanProviderCredential("ScrapingBee API key", apiKey)
+	if err != nil {
+		return err
+	}
+	enc, err := encryptProviderCredential("ScrapingBee API key", key)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	c.ScrapingBeeAPIKeyEnc = enc
+	c.ScrapingBeeLast4 = secretLast4(key)
+	c.ScrapingBeeUpdatedAt = &now
+	return nil
+}
+
+// ClearScrapingBee removes the ScrapingBee API key.
+func (c *OrgProviderCredentials) ClearScrapingBee() {
+	c.ScrapingBeeAPIKeyEnc = ""
+	c.ScrapingBeeLast4 = ""
+	c.ScrapingBeeUpdatedAt = nil
+}
+
 func (c OrgProviderCredentials) hasAWS() bool {
 	return c.AWSAccessKeyID != "" && c.AWSSecretAccessKeyEnc != ""
 }
@@ -239,6 +271,24 @@ func (c OrgProviderCredentials) DecryptedOpenRouterKey() (apiKey string, ok bool
 	return key, true, nil
 }
 
+// HasScrapingBeeKey reports whether a ScrapingBee API key is set.
+func (c OrgProviderCredentials) HasScrapingBeeKey() bool {
+	return c.ScrapingBeeAPIKeyEnc != ""
+}
+
+// DecryptedScrapingBeeKey returns the ScrapingBee API key. ok is false when
+// none is set. An error means a key is set but cannot be read.
+func (c OrgProviderCredentials) DecryptedScrapingBeeKey() (apiKey string, ok bool, err error) {
+	if !c.HasScrapingBeeKey() {
+		return "", false, nil
+	}
+	key, err := decryptProviderCredential("ScrapingBee API key", c.ScrapingBeeAPIKeyEnc)
+	if err != nil {
+		return "", false, err
+	}
+	return key, true, nil
+}
+
 // View returns the credentials without their values, for the API.
 func (c OrgProviderCredentials) View() OrgProviderCredentialsView {
 	v := OrgProviderCredentialsView{}
@@ -262,6 +312,13 @@ func (c OrgProviderCredentials) View() OrgProviderCredentialsView {
 			Configured: true,
 			Last4:      c.OpenRouterLast4,
 			UpdatedAt:  c.OpenRouterUpdatedAt,
+		}
+	}
+	if c.HasScrapingBeeKey() {
+		v.ScrapingBee = OrgAPIKeyView{
+			Configured: true,
+			Last4:      c.ScrapingBeeLast4,
+			UpdatedAt:  c.ScrapingBeeUpdatedAt,
 		}
 	}
 	return v

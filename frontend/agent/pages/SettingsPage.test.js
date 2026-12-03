@@ -5,12 +5,14 @@ import SettingsPage from "./SettingsPage.vue"
 const NO_KEYS = {
 	aws: { configured: false, access_key_id_last4: "", secret_last4: "", updated_at: null },
 	openai: { configured: false, last4: "", updated_at: null },
-	openrouter: { configured: false, last4: "", updated_at: null }
+	openrouter: { configured: false, last4: "", updated_at: null },
+	scrapingbee: { configured: false, last4: "", updated_at: null }
 }
 const BOTH_KEYS = {
 	aws: { configured: true, access_key_id_last4: "MPLE", secret_last4: "EKEY", updated_at: "2026-11-28T00:00:00Z" },
 	openai: { configured: true, last4: "1234", updated_at: "2026-11-28T00:00:00Z" },
-	openrouter: { configured: true, last4: "9876", updated_at: "2026-11-28T00:00:00Z" }
+	openrouter: { configured: true, last4: "9876", updated_at: "2026-11-28T00:00:00Z" },
+	scrapingbee: { configured: true, last4: "5678", updated_at: "2026-11-28T00:00:00Z" }
 }
 
 // makeHttp answers the page's two GETs by URL: credit usage and provider keys.
@@ -145,10 +147,10 @@ describe("SettingsPage", () => {
 		expect(wrapper.get("#OpenaiProvider").text()).toContain("••••1234")
 	})
 
-	it("lists the providers in the order the model pickers use: OpenAI, AWS Bedrock, OpenRouter", async () => {
+	it("lists the model providers in the order the model pickers use, then web search", async () => {
 		const wrapper = await mountPage(makeHttp())
 		const ids = wrapper.findAll("#ProviderSettings [id$='Provider']").map(el => el.attributes("id"))
-		expect(ids).toEqual(["OpenaiProvider", "AwsProvider", "OpenrouterProvider"])
+		expect(ids).toEqual(["OpenaiProvider", "AwsProvider", "OpenrouterProvider", "ScrapingbeeProvider"])
 		expect(wrapper.get("#AwsProvider").text()).toContain("AWS Bedrock")
 	})
 
@@ -165,6 +167,39 @@ describe("SettingsPage", () => {
 		expect(window.AlertManager.success).toHaveBeenCalledWith("OpenRouter key saved")
 		expect(wrapper.get("#OpenrouterProvider").text()).toContain("••••9876")
 		expect(wrapper.find("#openrouterApiKey").exists()).toBe(false)
+	})
+
+	it("saves the ScrapingBee key for web search", async () => {
+		const http = makeHttp()
+		const wrapper = await mountPage(http)
+		expect(wrapper.get("#ScrapingbeeProvider").text()).toContain("Not set")
+		expect(wrapper.get("#ScrapingbeeProvider").text()).toContain("web search")
+		expect(wrapper.get("#scrapingbeeApiKey").attributes("type")).toBe("password")
+		await wrapper.get("#scrapingbeeApiKey").setValue(" SBKEYABC5678 ")
+		await wrapper.get("#saveScrapingbeeKey").trigger("click")
+		await flushPromises()
+
+		expect(http.put).toHaveBeenCalledWith("/api/org/org-1/provider-credentials/scrapingbee", { api_key: "SBKEYABC5678" })
+		expect(window.AlertManager.success).toHaveBeenCalledWith("ScrapingBee key saved")
+		expect(wrapper.get("#ScrapingbeeProvider").text()).toContain("••••5678")
+		expect(wrapper.find("#scrapingbeeApiKey").exists()).toBe(false)
+	})
+
+	it("removes the ScrapingBee key after a confirm that names web search, not models", async () => {
+		const http = makeHttp(undefined, BOTH_KEYS)
+		const wrapper = await mountPage(http)
+		const confirm = vi.spyOn(window, "$confirm").mockResolvedValue(true)
+		await wrapper.get("#removeScrapingbeeKey").trigger("click")
+		await flushPromises()
+
+		expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+			title: "Remove ScrapingBee key",
+			message: "Your team's agents will not be able to search the web until a new key is saved."
+		}))
+		confirm.mockRestore()
+		expect(http.delete).toHaveBeenCalledWith("/api/org/org-1/provider-credentials/scrapingbee")
+		expect(window.AlertManager.success).toHaveBeenCalledWith("ScrapingBee key removed")
+		expect(wrapper.get("#ScrapingbeeProvider").text()).toContain("Not set")
 	})
 
 	it("typing one provider's key does not fill another's", async () => {

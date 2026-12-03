@@ -150,6 +150,8 @@ func Initialize(app *fiber.App) {
 	app.Delete("/api/org/:id/provider-credentials/openai", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.DeleteOrgOpenAIKey)
 	app.Put("/api/org/:id/provider-credentials/openrouter", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.SetOrgOpenRouterKey)
 	app.Delete("/api/org/:id/provider-credentials/openrouter", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.DeleteOrgOpenRouterKey)
+	app.Put("/api/org/:id/provider-credentials/scrapingbee", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.SetOrgScrapingBeeKey)
+	app.Delete("/api/org/:id/provider-credentials/scrapingbee", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.DeleteOrgScrapingBeeKey)
 	app.Get("/api/users", middleware.RequiresUser, handlers.GetUsersForOrg)
 	app.Get("/api/users-roles", middleware.RequiresUser, middleware.RequiresUserIsAdmin, handlers.ListUsersAndRoles)
 	app.Get("/api/org/:id/credit-usage", middleware.RequiresUser, handlers.GetCreditUsageForOrg)

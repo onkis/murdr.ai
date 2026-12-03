@@ -11,7 +11,7 @@ import (
 // base URL is interpolated, and no product-specific workflow remains.
 func TestBuildAgentsDotMDIsGeneric(t *testing.T) {
 	t.Setenv("HOST", "https://agents.example.com")
-	context := buildAgentsDotMD(model.AgentConfig{}, nil, nil)
+	context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, false)
 	for _, want := range []string{"https://agents.example.com", "$TIGA_API_KEY", "$TIGA_BASE", "/api/v1/agent/scheduled-tasks", "## Memory"} {
 		if !strings.Contains(context, want) {
 			t.Errorf("AGENTS.md missing %q", want)
@@ -25,24 +25,22 @@ func TestBuildAgentsDotMDIsGeneric(t *testing.T) {
 	}
 }
 
-// TestBuildAgentsDotMDWebSearchSectionFollowsKey keeps AGENTS.md in step with
+// TestBuildAgentsDotMDWebSearchSectionFollowsFlag keeps AGENTS.md in step with
 // prepareSandboxEnv: the agent is told about tiga_websearch only when it has the tool.
-func TestBuildAgentsDotMDWebSearchSectionFollowsKey(t *testing.T) {
-	t.Setenv("SCRAPING_BEE_KEY", "")
-	if context := buildAgentsDotMD(model.AgentConfig{}, nil, nil); strings.Contains(context, "tiga_websearch") {
-		t.Error("AGENTS.md describes tiga_websearch without SCRAPING_BEE_KEY")
+func TestBuildAgentsDotMDWebSearchSectionFollowsFlag(t *testing.T) {
+	if context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, false); strings.Contains(context, "tiga_websearch") {
+		t.Error("AGENTS.md describes tiga_websearch when the agent does not have the tool")
 	}
-	t.Setenv("SCRAPING_BEE_KEY", "sb-test-key")
-	if context := buildAgentsDotMD(model.AgentConfig{}, nil, nil); !strings.Contains(context, "## Web search") || !strings.Contains(context, `"tiga_websearch"`) {
-		t.Error("AGENTS.md omits the Web search section with SCRAPING_BEE_KEY")
+	if context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, true); !strings.Contains(context, "## Web search") || !strings.Contains(context, `"tiga_websearch"`) {
+		t.Error("AGENTS.md omits the Web search section when the agent has the tool")
 	}
 }
 
 func TestBuildAgentsDotMDAppendsCoreInstructions(t *testing.T) {
 	t.Setenv("HOST", "https://bot.example.com")
 
-	withoutInstructions := buildAgentsDotMD(model.AgentConfig{}, nil, nil)
-	withInstructions := buildAgentsDotMD(model.AgentConfig{}, []string{"first attached instructions", "second attached instructions"}, nil)
+	withoutInstructions := buildAgentsDotMD(model.AgentConfig{}, nil, nil, false)
+	withInstructions := buildAgentsDotMD(model.AgentConfig{}, []string{"first attached instructions", "second attached instructions"}, nil, false)
 
 	if !strings.Contains(withInstructions, "first attached instructions") || !strings.Contains(withInstructions, "second attached instructions") {
 		t.Errorf("context missing appended core instructions: %q", withInstructions)
@@ -83,7 +81,7 @@ func TestRunProcessEnvIncludesTigaBase(t *testing.T) {
 		t.Errorf("pi variables missing from process environment: %v", env)
 	}
 	t.Setenv("HOST", env["TIGA_BASE"])
-	context := buildAgentsDotMD(model.AgentConfig{}, nil, nil)
+	context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, false)
 	if strings.Contains(context, env["TIGA_API_KEY"]) {
 		t.Error("Tiga API key leaked into AGENTS.md context")
 	}

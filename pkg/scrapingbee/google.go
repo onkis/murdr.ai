@@ -7,7 +7,8 @@ import (
 	"fmt"
 	"log"
 	"net/url"
-	"os"
+	"strconv"
+	"strings"
 	"tiga-bot/pkg/ai"
 	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/model"
@@ -94,10 +95,18 @@ type GoogleQuestionItem struct {
 // BaseURL is the ScrapingBee API origin; tests point it at a stub server.
 var BaseURL = "https://app.scrapingbee.com"
 
+// ErrRequestFailed is returned when the request to ScrapingBee could not be
+// made. The cause is logged, not returned: the API key is in the request URL,
+// and the caller sends the error text to the agent.
+var ErrRequestFailed = errors.New("web search request failed")
+
+// GoogleSearch runs a Google search through ScrapingBee with the org's API
+// key and records the credit use for the org and agent.
 func GoogleSearch(
 	ctx context.Context,
 	orgId uuid.UUID,
 	agentId uuid.UUID,
+	apiKey string,
 	search string,
 	searchType string,
 	numberOfResults int,
@@ -120,31 +129,30 @@ func GoogleSearch(
 		page = 1
 	}
 
-	SCRAPING_BEE_KEY := os.Getenv("SCRAPING_BEE_KEY")
-	if SCRAPING_BEE_KEY == "" {
-		return nil, fmt.Errorf("SCRAPING_BEE_KEY is required")
+	if apiKey == "" {
+		return nil, errors.New("apiKey is empty | google.go#GoogleSearch")
 	}
 
-	querySafeSearch := url.QueryEscape(search)
-
-	url := fmt.Sprintf(
-		"%s/api/v1/store/google?api_key=%s&search=%s&language=en&nb_results=%d&page=%d",
-		BaseURL,
-		SCRAPING_BEE_KEY,
-		querySafeSearch,
-		numberOfResults,
-		page,
-	)
-
+	query := url.Values{}
+	query.Set("api_key", apiKey)
+	query.Set("search", search)
+	query.Set("language", "en")
+	query.Set("nb_results", strconv.Itoa(numberOfResults))
+	query.Set("page", strconv.Itoa(page))
 	if searchType == "news" || searchType == "maps" {
-		url = fmt.Sprintf("%s&search_type=%s", url, searchType)
+		query.Set("search_type", searchType)
 	}
+	requestURL := BaseURL + "/api/v1/store/google?" + query.Encode()
 
 	googleSearchResults := GoogleSearchResult{}
 
-	resp, err := resty.New().R().SetResult(&googleSearchResults).Get(url)
+	resp, err := resty.New().R().SetContext(ctx).SetResult(&googleSearchResults).Get(requestURL)
 	if err != nil {
-		return nil, err
+		// The error text of a failed request holds the URL, and so the key.
+		detail := strings.ReplaceAll(err.Error(), url.QueryEscape(apiKey), "REDACTED")
+		detail = strings.ReplaceAll(detail, apiKey, "REDACTED")
+		log.Printf("scrapingbee google search for org %s: %s", orgId, detail)
+		return nil, ErrRequestFailed
 	}
 
 	if resp.StatusCode() < 199 || resp.StatusCode() > 299 {

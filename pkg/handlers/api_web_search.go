@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"encoding/json"
-	"os"
+	"log"
 	"strings"
+	"tiga-bot/pkg/database"
 	"tiga-bot/pkg/middleware"
+	"tiga-bot/pkg/model"
 	"tiga-bot/pkg/scrapingbee"
 
 	"github.com/gofiber/fiber/v3"
@@ -22,19 +24,34 @@ type webSearchBody struct {
 // webSearchTypes lists the accepted search_type values.
 var webSearchTypes = map[string]bool{"search": true, "news": true, "maps": true}
 
+// webSearchNotConfigured is the 503 message for an org with no ScrapingBee key.
+const webSearchNotConfigured = "web search is not configured. A team admin can add a ScrapingBee key in Settings."
+
 // HandleWebSearch handles POST /api/v1/web-search.
 // It runs a web search and records the credit use for the org and agent.
 // The tiga_websearch tool in each agent sandbox calls this endpoint.
-// Web search is optional: without SCRAPING_BEE_KEY it answers 503 and records nothing.
+// Web search is optional: it uses the ScrapingBee key the org's admin saved in
+// Settings, and without one it answers 503 and records nothing.
 func HandleWebSearch(ctx fiber.Ctx) error {
-	if os.Getenv("SCRAPING_BEE_KEY") == "" {
-		return ctx.Status(503).JSON(fiber.Map{"error": "web search is not configured (SCRAPING_BEE_KEY)"})
-	}
 	orgId := middleware.GetOrgIdFromSessionAsUUID(ctx)
 	if orgId == uuid.Nil {
 		return ctx.SendStatus(401)
 	}
 	agentId := middleware.GetAgentIdFromSession(ctx)
+
+	creds, err := model.LoadOrgProviderCredentials(database.DB.WithContext(ctx.RequestCtx()), orgId)
+	if err != nil {
+		log.Printf("web search: load provider credentials for org %s: %v", orgId, err)
+		return ctx.Status(500).JSON(fiber.Map{"error": "web search could not read its configuration"})
+	}
+	apiKey, ok, err := creds.DecryptedScrapingBeeKey()
+	if err != nil {
+		log.Printf("web search: read ScrapingBee key for org %s: %v", orgId, err)
+		return ctx.Status(500).JSON(fiber.Map{"error": "web search could not read its configuration"})
+	}
+	if !ok {
+		return ctx.Status(503).JSON(fiber.Map{"error": webSearchNotConfigured})
+	}
 
 	body := webSearchBody{}
 	if err := json.Unmarshal(ctx.Body(), &body); err != nil {
@@ -58,7 +75,7 @@ func HandleWebSearch(ctx fiber.Ctx) error {
 		body.Page = 1
 	}
 
-	res, err := scrapingbee.GoogleSearch(ctx.RequestCtx(), orgId, agentId,
+	res, err := scrapingbee.GoogleSearch(ctx.RequestCtx(), orgId, agentId, apiKey,
 		body.Query, body.SearchType, body.NumResults, body.Page)
 	if err != nil {
 		return ctx.Status(500).JSON(fiber.Map{"error": err.Error()})

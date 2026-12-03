@@ -94,11 +94,13 @@ func (f *fakeSandboxFS) file(path string) (string, bool) {
 	return v, ok
 }
 
-// seedEnvAgent stores a BYOK agent with a Tiga API key, which is all that
-// prepareSandboxEnv needs from the database.
+// seedEnvAgent stores a BYOK agent with a Tiga API key in a new org that has
+// no provider keys, which is all that prepareSandboxEnv needs from the database.
 func seedEnvAgent(t *testing.T) *model.AgentConfig {
 	t.Helper()
-	orgID, userID := uuid.New(), uuid.New()
+	org := model.Org{Name: "env-" + uuid.NewString()[:6]}
+	require.NoError(t, database.DB.Create(&org).Error)
+	orgID, userID := org.ID, uuid.New()
 	key := model.ApiKey{OrgId: orgID, UserId: userID}
 	require.NoError(t, database.DB.Create(&key).Error)
 	cfg := model.AgentConfig{
@@ -109,8 +111,19 @@ func seedEnvAgent(t *testing.T) *model.AgentConfig {
 	return &cfg
 }
 
+// giveOrgScrapingBeeKey saves a ScrapingBee key for the agent's org, which is
+// what gives its runs the web search tool.
+func giveOrgScrapingBeeKey(t *testing.T, cfg *model.AgentConfig) {
+	t.Helper()
+	t.Setenv("AES_SECRET", "test-aes-secret")
+	var creds model.OrgProviderCredentials
+	require.NoError(t, creds.SetScrapingBee("sb-test-key-abcdefgh"))
+	require.NoError(t, model.SaveOrgProviderCredentials(database.DB, cfg.OrgId, creds))
+}
+
 func TestPrepareSandboxEnv_NoScrapingBeeKey_OmitsWebSearchTool(t *testing.T) {
-	t.Setenv("SCRAPING_BEE_KEY", "")
+	// The server env must not turn web search on: only the org's key does.
+	t.Setenv("SCRAPING_BEE_KEY", "sb-env-key")
 	bx, fs := newFakeSandbox(t)
 	cfg := seedEnvAgent(t)
 
@@ -118,15 +131,15 @@ func TestPrepareSandboxEnv_NoScrapingBeeKey_OmitsWebSearchTool(t *testing.T) {
 	require.NoError(t, err)
 
 	_, written := fs.file(piWebSearchToolPath)
-	assert.False(t, written, "tiga_websearch tool must not be written without SCRAPING_BEE_KEY")
+	assert.False(t, written, "tiga_websearch tool must not be written for an org with no ScrapingBee key")
 	md, _ := fs.file(piAgentsPath)
 	assert.NotContains(t, md, "tiga_websearch", "the instructions must not name a tool the agent lacks")
 }
 
 func TestPrepareSandboxEnv_WithScrapingBeeKey_WritesWebSearchTool(t *testing.T) {
-	t.Setenv("SCRAPING_BEE_KEY", "sb-test-key")
 	bx, fs := newFakeSandbox(t)
 	cfg := seedEnvAgent(t)
+	giveOrgScrapingBeeKey(t, cfg)
 
 	_, err := prepareSandboxEnv(context.Background(), bx, cfg)
 	require.NoError(t, err)

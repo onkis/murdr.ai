@@ -98,11 +98,11 @@ func TestBoardSectionFlattensBodies(t *testing.T) {
 }
 
 func TestBuildAgentsDotMDIncludesBoard(t *testing.T) {
-	without := buildAgentsDotMD(model.AgentConfig{}, nil, nil)
+	without := buildAgentsDotMD(model.AgentConfig{}, nil, nil, false)
 	if strings.Contains(without, "## Working group:") {
 		t.Error("no digest, no board section")
 	}
-	with := buildAgentsDotMD(model.AgentConfig{}, []string{"core instructions tail"}, sampleDigest())
+	with := buildAgentsDotMD(model.AgentConfig{}, []string{"core instructions tail"}, sampleDigest(), false)
 	i := strings.Index(with, "## Working group: Research Squad")
 	j := strings.Index(with, "core instructions tail")
 	if i < 0 || j < 0 || i > j {

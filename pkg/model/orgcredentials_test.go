@@ -18,6 +18,8 @@ const (
 	testAWSKeyID  = "AKIAIOSFODNN7EXAMPLE"
 	testAWSSecret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 	testOpenAIKey = "sk-proj-abcdefghijklmnop1234"
+
+	testScrapingBeeKey = "SBKEYABCDEFGHIJKLMNOP5678"
 )
 
 func TestOrgProviderCredentialsSetAWS(t *testing.T) {
@@ -112,10 +114,14 @@ func TestOrgProviderCredentialsViewHasNoSecrets(t *testing.T) {
 	empty := c.View()
 	assert.False(t, empty.AWS.Configured)
 	assert.False(t, empty.OpenAI.Configured)
+	assert.False(t, empty.ScrapingBee.Configured)
 
 	require.NoError(t, c.SetAWS(testAWSKeyID, testAWSSecret))
 	require.NoError(t, c.SetOpenAI(testOpenAIKey))
+	require.NoError(t, c.SetScrapingBee(testScrapingBeeKey))
 	v := c.View()
+	assert.True(t, v.ScrapingBee.Configured)
+	assert.Equal(t, "5678", v.ScrapingBee.Last4)
 	assert.True(t, v.AWS.Configured)
 	assert.Equal(t, "MPLE", v.AWS.AccessKeyIDLast4)
 	assert.Equal(t, "EKEY", v.AWS.SecretLast4)
@@ -126,7 +132,7 @@ func TestOrgProviderCredentialsViewHasNoSecrets(t *testing.T) {
 
 	raw, err := json.Marshal(v)
 	require.NoError(t, err)
-	for _, secret := range []string{testAWSKeyID, testAWSSecret, testOpenAIKey, "enc:"} {
+	for _, secret := range []string{testAWSKeyID, testAWSSecret, testOpenAIKey, testScrapingBeeKey, "enc:"} {
 		assert.NotContains(t, string(raw), secret)
 	}
 }
@@ -143,6 +149,7 @@ func TestOrgProviderCredentialsRoundTripThroughDB(t *testing.T) {
 
 	var c model.OrgProviderCredentials
 	require.NoError(t, c.SetAWS(testAWSKeyID, testAWSSecret))
+	require.NoError(t, c.SetScrapingBee(testScrapingBeeKey))
 	require.NoError(t, model.SaveOrgProviderCredentials(database.DB, setup.Org.ID, c))
 
 	got, err = model.LoadOrgProviderCredentials(database.DB, setup.Org.ID)
@@ -152,6 +159,10 @@ func TestOrgProviderCredentialsRoundTripThroughDB(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, testAWSKeyID, id)
 	assert.Equal(t, testAWSSecret, secret)
+	sbKey, ok, err := got.DecryptedScrapingBeeKey()
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, testScrapingBeeKey, sbKey)
 
 	// The org JSON the API returns never carries them.
 	org := model.Org{}
@@ -199,4 +210,40 @@ func TestOrgProviderCredentialsSetOpenRouter(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, ok)
 	assert.True(t, c.View().OpenAI.Configured, "clearing the OpenRouter key must leave the OpenAI key")
+}
+
+func TestOrgProviderCredentialsSetScrapingBee(t *testing.T) {
+	t.Setenv("AES_SECRET", "test-aes-secret")
+	const key = "SBKEYABCDEFGHIJKLMNOP9876"
+
+	var c model.OrgProviderCredentials
+	_, ok, err := c.DecryptedScrapingBeeKey()
+	require.NoError(t, err)
+	assert.False(t, ok)
+	assert.False(t, c.View().ScrapingBee.Configured)
+
+	assert.Error(t, c.SetScrapingBee(""))
+	assert.Error(t, c.SetScrapingBee("sb or space"))
+	require.NoError(t, c.SetOpenAI(testOpenAIKey))
+	require.NoError(t, c.SetScrapingBee(key))
+	assert.True(t, strings.HasPrefix(c.ScrapingBeeAPIKeyEnc, "enc:"))
+
+	got, ok, err := c.DecryptedScrapingBeeKey()
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, key, got)
+
+	v := c.View()
+	assert.True(t, v.ScrapingBee.Configured)
+	assert.Equal(t, "9876", v.ScrapingBee.Last4)
+	assert.NotNil(t, v.ScrapingBee.UpdatedAt)
+	raw, err := json.Marshal(v)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), key)
+
+	c.ClearScrapingBee()
+	_, ok, err = c.DecryptedScrapingBeeKey()
+	require.NoError(t, err)
+	assert.False(t, ok)
+	assert.True(t, c.View().OpenAI.Configured, "clearing the ScrapingBee key must leave the OpenAI key")
 }

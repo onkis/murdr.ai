@@ -45,17 +45,18 @@
 				) {{ savingBudget ? "Saving…" : "Save" }}
 			.text-sm.text-red-600(v-if="budgetError") {{ budgetError }}
 
-		//- Model provider keys
+		//- Provider keys: model providers and web search
 		section#ProviderSettings.bg-white.rounded-xl.border.border-gray-200.p-6.flex.flex-col.gap-y-4
 			div
-				.text-base.font-semibold.text-gray-800 Model providers
+				.text-base.font-semibold.text-gray-800 Provider keys
 				.text-sm.text-gray-500.mt-1
-					| The keys your team's agents use to call models. They are stored encrypted and never shown again. Agents cannot use a provider until its key is set.
+					| The keys your team's agents use to call models and search the web. They are stored encrypted and never shown again. Agents cannot use a provider until its key is set.
 
 			.text-sm.text-red-600(v-if="providersError") {{ providersError }}
 
 			.flex.flex-col.divide-y.divide-gray-100(v-else-if="providers")
-				//- One row per provider, in the order the model pickers list them.
+				//- One row per provider: the model providers in the order the model
+				//- pickers list them, then web search.
 				.flex.flex-col.gap-y-3.py-4(
 					v-for="p in providerRows"
 					:key="p.name"
@@ -159,10 +160,12 @@ const MAINTENANCE_JOBS = [
 	}
 ]
 
-// PROVIDER_ROWS are the model providers a team can set keys for, in the order
-// the model pickers list them (KEY_PROVIDERS in models.js). name is the API
-// path segment and the key in the server's view; id and noun build the
-// element ids (#OpenaiProvider, #saveOpenaiKey, #saveAwsKeys).
+// PROVIDER_ROWS are the providers a team can set keys for: the model providers
+// in the order the model pickers list them (KEY_PROVIDERS in models.js), then
+// ScrapingBee for web search. name is the API path segment and the key in the
+// server's view; id and noun build the element ids (#OpenaiProvider,
+// #saveOpenaiKey, #saveAwsKeys). removeMessage says what agents lose when the
+// key is removed.
 const PROVIDER_ROWS = [
 	{
 		name: "openai",
@@ -171,7 +174,7 @@ const PROVIDER_ROWS = [
 		title: "OpenAI",
 		description: "API key for GPT models and scheduled-run summaries.",
 		label: "OpenAI key",
-		models: "OpenAI"
+		removeMessage: "Your team's agents will not be able to use OpenAI models until a new key is saved."
 	},
 	{
 		name: "aws",
@@ -180,7 +183,7 @@ const PROVIDER_ROWS = [
 		title: "AWS Bedrock",
 		description: "AWS keys for Claude and Grok models.",
 		label: "AWS keys",
-		models: "Claude and Grok"
+		removeMessage: "Your team's agents will not be able to use Claude and Grok models until a new key is saved."
 	},
 	{
 		name: "openrouter",
@@ -189,7 +192,16 @@ const PROVIDER_ROWS = [
 		title: "OpenRouter",
 		description: "API key for the models listed under OpenRouter.",
 		label: "OpenRouter key",
-		models: "OpenRouter"
+		removeMessage: "Your team's agents will not be able to use OpenRouter models until a new key is saved."
+	},
+	{
+		name: "scrapingbee",
+		id: "Scrapingbee",
+		noun: "Key",
+		title: "ScrapingBee",
+		description: "API key for the agents' web search tool.",
+		label: "ScrapingBee key",
+		removeMessage: "Your team's agents will not be able to search the web until a new key is saved."
 	}
 ]
 const PROVIDERS = Object.fromEntries(PROVIDER_ROWS.map(p => [p.name, p]))
@@ -216,12 +228,12 @@ export default {
 			providers: null,
 			providersError: "",
 			providerRows: PROVIDER_ROWS,
-			providerErrors: { aws: "", openai: "", openrouter: "" },
-			editing: { aws: false, openai: false, openrouter: false },
+			providerErrors: { aws: "", openai: "", openrouter: "", scrapingbee: "" },
+			editing: { aws: false, openai: false, openrouter: false, scrapingbee: false },
 			savingProvider: null,
 			awsForm: { accessKeyId: "", secretAccessKey: "" },
 			// apiKeyForms holds the typed key of each single-key provider.
-			apiKeyForms: { openai: "", openrouter: "" },
+			apiKeyForms: { openai: "", openrouter: "", scrapingbee: "" },
 			maintenanceJobs: MAINTENANCE_JOBS,
 			runningJob: null
 		}
@@ -363,7 +375,7 @@ export default {
 			const provider = PROVIDERS[name]
 			const ok = await window.$confirm({
 				title: `Remove ${provider.label}`,
-				message: `Your team's agents will not be able to use ${provider.models} models until a new key is saved.`,
+				message: provider.removeMessage,
 				confirmButtonText: "Remove",
 				style: "danger"
 			})

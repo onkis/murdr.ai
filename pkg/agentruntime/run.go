@@ -612,7 +612,7 @@ func sandboxProxyRoot() string {
 type toolFlags struct {
 	Board     bool // active working-group member
 	Delegate  bool // active working-group lead
-	WebSearch bool // webSearchEnabled: the server has a search provider key
+	WebSearch bool // webSearchEnabled: the org has a web search key
 }
 
 // runProcessEnv builds the env of the harness process.
@@ -652,13 +652,14 @@ func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentC
 		log.Printf("load board digest for agent %s: %v", cfg.ID, berr)
 		board = nil
 	}
+	webSearch := webSearchEnabled(cfg.OrgId)
 	in := sandboxInputs{
 		Model:    cfg.Settings.Model,
 		Provider: cfg.Settings.ProviderFromModel(),
 		Tools: toolFlags{
 			Board:     board != nil,
 			Delegate:  board != nil && board.MemberRole == model.WorkingGroupRoleLead,
-			WebSearch: webSearchEnabled(),
+			WebSearch: webSearch,
 		},
 	}
 	if cfg.Settings.APIKey != "" {
@@ -690,7 +691,7 @@ func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentC
 		log.Printf("load additional core instructions for agent %s: %v", cfg.ID, err)
 		coreInstructions = nil
 	}
-	in.AgentsMD = buildAgentsDotMD(*cfg, coreInstructions, board)
+	in.AgentsMD = buildAgentsDotMD(*cfg, coreInstructions, board, webSearch)
 
 	if err := writePiFiles(ctx, bx, cfg.Settings.SandboxName, in); err != nil {
 		return "", err
