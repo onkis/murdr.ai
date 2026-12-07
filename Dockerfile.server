@@ -17,6 +17,7 @@ RUN mkdir -p pkg/static/files/dist \
 
 # --- Go binary ---
 FROM golang:1.27.4-bookworm AS build
+ARG VERSION=dev
 WORKDIR /build
 COPY go.mod go.sum ./
 RUN go mod download
@@ -24,7 +25,7 @@ COPY cmd ./cmd
 COPY pkg ./pkg
 # .dockerignore keeps any local dist out of the context; embed the fresh one.
 COPY --from=assets /build/pkg/static/files/dist ./pkg/static/files/dist
-RUN CGO_ENABLED=0 go build -o /out/tiga-bot-server ./cmd/server
+RUN CGO_ENABLED=0 go build -ldflags "-X main.version=${VERSION}" -o /out/tiga-bot-server ./cmd/server
 
 FROM debian:bookworm-slim
 RUN apt-get update \

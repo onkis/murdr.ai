@@ -1,0 +1,62 @@
+# Builds the amd64 agent sandbox image (infra/agent-base.Dockerfile) and pushes
+# it to Forgejo's container registry on app-server.
+#
+# Required repository secret:
+#   REGISTRY_TOKEN — Forgejo access token with package:write.
+name: Agent Image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/agent-base.Dockerfile"
+      - "infra/agent-base.entrypoint.sh"
+      - "infra/playwright-cli.config.json"
+      - "cmd/sandboxd/**"
+      - "pkg/sandboxd/**"
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Extra tag to push (e.g. v1)"
+        required: false
+        default: ""
+
+jobs:
+  image:
+    runs-on: docker
+    container:
+      image: docker:29.9.0-cli
+    steps:
+      - name: Install git and nodejs for actions/checkout
+        run: apk add --no-cache git nodejs
+      - uses: actions/checkout@v4
+
+      - name: Build and push agent image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          owner="$(echo "$GITHUB_REPOSITORY_OWNER" | tr 'A-Z' 'a-z')"
+          image="forgejo.home.arpa:3000/${owner}/tiga-bot-agent"
+          sha7="$(echo "$GITHUB_SHA" | cut -c1-7)"
+          sha12="$(echo "$GITHUB_SHA" | cut -c1-12)"
+
+          tags="-t ${image}:${sha12} -t ${image}:latest"
+          if [ -n "$INPUT_TAG" ]; then
+            tags="${tags} -t ${image}:${INPUT_TAG}"
+          elif [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            tags="${tags} -t ${image}:${GITHUB_REF_NAME}"
+          fi
+
+          printf '%s' "$REGISTRY_TOKEN" | docker login forgejo.home.arpa:3000 -u "$GITHUB_REPOSITORY_OWNER" --password-stdin
+          # shellcheck disable=SC2086
+          docker build \
+            --platform linux/amd64 \
+            -f infra/agent-base.Dockerfile \
+            --build-arg "SANDBOXD_VERSION=${sha7}" \
+            $tags \
+            .
+          docker push --all-tags "$image"

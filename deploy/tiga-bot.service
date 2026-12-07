@@ -1,0 +1,28 @@
+# Installed by deploy/install.sh (from a tiga-bot release tarball).
+[Unit]
+Description=tiga-bot server (web UI, API, LLM proxy, agent workers)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=tiga-bot
+Group=tiga-bot
+SupplementaryGroups=docker
+WorkingDirectory=/var/lib/tiga-bot
+EnvironmentFile=/etc/tiga-bot/env
+ExecStart=/usr/local/bin/tiga-bot-server
+Restart=on-failure
+RestartSec=5
+# Matches cmd/server/server.go shutdownTimeout (30s) + SQLite WAL close.
+TimeoutStopSec=40
+LimitNOFILE=65536
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

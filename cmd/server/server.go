@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -31,13 +32,22 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+// version is stamped at build time via -ldflags "-X main.version=...".
+var version = "dev"
+
 // shutdownTimeout bounds how long open requests get to finish. Event streams
 // and terminals never finish on their own, so they are cut off after it.
 const shutdownTimeout = 30 * time.Second
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "admin" {
-		os.Exit(runAdmin(os.Args[2:]))
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "admin":
+			os.Exit(runAdmin(os.Args[2:]))
+		case "version", "--version", "-v":
+			fmt.Println(version)
+			return
+		}
 	}
 
 	util.LoadENV()
@@ -162,7 +172,7 @@ func main() {
 
 	listenErr := make(chan error, 1)
 	go func() {
-		log.Println("starting up...")
+		log.Printf("tiga-bot-server %s starting up...", version)
 		listenErr <- app.Listen(os.Getenv("PORT"))
 	}()
 

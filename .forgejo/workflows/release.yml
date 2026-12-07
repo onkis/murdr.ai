@@ -1,0 +1,147 @@
+# Tests, builds the standalone Linux amd64 server binary, and publishes a
+# self-contained release tarball + SHA256SUMS to Forgejo Releases.
+#
+# Triggered on v* tags (e.g. `git tag v0.1.0 && git push forgejo v0.1.0`) or
+# manually from the Actions tab.
+#
+# Optional repository secret:
+#   RELEASE_TOKEN — Forgejo token with repository:write (falls back to GITHUB_TOKEN).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0); defaults to v0.0.0-<sha12>"
+        required: false
+        default: ""
+
+jobs:
+  test-go:
+    runs-on: docker
+    container:
+      image: golang:1.27.4-bookworm
+    steps:
+      - name: Install Node.js for actions/checkout
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*
+      - uses: actions/checkout@v4
+      - name: Run Go tests
+        run: make test
+
+  test-js:
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install frontend dependencies
+        run: cd frontend && npm ci --no-audit --no-fund
+      - name: Run frontend tests
+        run: make test-js
+
+  release:
+    needs: [test-go, test-js]
+    runs-on: docker
+    container:
+      image: docker:29.9.0-cli
+    steps:
+      - name: Install tools
+        run: apk add --no-cache git nodejs curl jq
+      - uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [ -n "${{ inputs.tag }}" ]; then
+            tag="${{ inputs.tag }}"
+          elif [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            tag="v0.0.0-$(echo "$GITHUB_SHA" | cut -c1-12)"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build server binary and package release tarball
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          img="tiga-bot-release-build:${TAG}"
+          docker build \
+            -f Dockerfile.server \
+            --target build \
+            --platform linux/amd64 \
+            --build-arg "VERSION=${TAG}" \
+            -t "$img" \
+            .
+
+          stage="$(mktemp -d)"
+          trap 'rm -rf "$stage"' EXIT
+
+          mkdir -p "$stage/deploy" "$stage/infra/gvisor"
+          cid="$(docker create "$img")"
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true; docker rmi -f "$img" >/dev/null 2>&1 || true; rm -rf "$stage"' EXIT
+          docker cp "$cid:/out/tiga-bot-server" "$stage/tiga-bot-server"
+          chmod 0755 "$stage/tiga-bot-server"
+
+          cp deploy/install.sh "$stage/deploy/install.sh"
+          cp deploy/tiga-bot-admin "$stage/deploy/tiga-bot-admin"
+          cp deploy/tiga-bot-backup.sh "$stage/deploy/tiga-bot-backup.sh"
+          cp deploy/tiga-bot.service "$stage/deploy/tiga-bot.service"
+          cp deploy/tiga-bot-backup.service "$stage/deploy/tiga-bot-backup.service"
+          cp deploy/tiga-bot-backup.timer "$stage/deploy/tiga-bot-backup.timer"
+          cp deploy/env.example "$stage/deploy/env.example"
+          cp infra/gvisor/install.sh "$stage/infra/gvisor/install.sh"
+          chmod 0755 \
+            "$stage/deploy/install.sh" \
+            "$stage/deploy/tiga-bot-admin" \
+            "$stage/deploy/tiga-bot-backup.sh" \
+            "$stage/infra/gvisor/install.sh"
+
+          mkdir -p dist
+          tarball="tiga-bot_${TAG}_linux_amd64.tar.gz"
+          tar -C "$stage" -czf "dist/$tarball" .
+          (cd dist && sha256sum "$tarball" > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Publish Forgejo Release
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          token="${RELEASE_TOKEN:-$GITHUB_TOKEN}"
+          api="${GITHUB_SERVER_URL%/}/api/v1/repos/${GITHUB_REPOSITORY}"
+          auth="Authorization: token ${token}"
+
+          release_id="$(curl -fsS -H "$auth" "$api/releases/tags/$TAG" 2>/dev/null | jq -r '.id // empty' || true)"
+          if [ -z "$release_id" ]; then
+            payload="$(jq -n \
+              --arg tag "$TAG" \
+              --arg sha "$GITHUB_SHA" \
+              '{tag_name: $tag, target_commitish: $sha, name: $tag, draft: false, prerelease: false}')"
+            release_id="$(curl -fsS -X POST \
+              -H "$auth" \
+              -H "Content-Type: application/json" \
+              -d "$payload" \
+              "$api/releases" | jq -r '.id')"
+          fi
+          if [ -z "$release_id" ] || [ "$release_id" = "null" ]; then
+            echo "failed to resolve or create release for tag $TAG" >&2
+            exit 1
+          fi
+
+          existing="$(curl -fsS -H "$auth" "$api/releases/$release_id/assets")"
+          for file in "dist/tiga-bot_${TAG}_linux_amd64.tar.gz" "dist/SHA256SUMS"; do
+            name="$(basename "$file")"
+            old_id="$(printf '%s' "$existing" | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')"
+            if [ -n "$old_id" ]; then
+              curl -fsS -X DELETE -H "$auth" "$api/releases/$release_id/assets/$old_id" >/dev/null
+            fi
+            curl -fsS -X POST -H "$auth" \
+              -F "attachment=@$file" \
+              "$api/releases/$release_id/assets?name=$name" >/dev/null
+            echo "uploaded $name"
+          done

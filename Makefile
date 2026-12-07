@@ -133,6 +133,17 @@ GIT_SHA := $(shell git rev-parse --short=7 HEAD)
 build:
 	docker build -f Dockerfile.server -t tiga-bot-server:$(GIT_SHA) .
 
+# Cross-compiles the standalone Linux amd64 server binary with freshly embedded
+# minified front-end assets (matching Dockerfile.server), useful for local build
+# verification. Release binaries are built in CI (.forgejo/workflows/release.yml).
+.PHONY: build-linux-amd64
+build-linux-amd64: partial-clean
+	@mkdir -p pkg/static/files/dist build
+	node ./frontend/node_modules/.bin/tailwindcss -c ./frontend/tailwind/tailwind.config.js -i ./frontend/tailwind/core.css -o ./pkg/static/files/dist/app.css --minify
+	node frontend/agent/esbuild.js
+	node -e "process.stdout.write(require('crypto').randomUUID())" > ./pkg/static/files/dist/agent/build_id
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-X main.version=$(GIT_SHA)" -o build/tiga-bot-server-linux-amd64 ./cmd/server
+
 ##############
 # Front End Commands
 ##############
