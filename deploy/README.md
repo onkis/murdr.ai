@@ -45,33 +45,19 @@ In Cloudflare Zero Trust → **Networks → Tunnels → `homelab` → Public Hos
 
 `agent-dev`'s Proxmox firewall (`proxmox/firewall/103.fw.tmpl`) already allows TCP `1024-65535` from the LAN, so `cloudflared` on `app-server` can reach port `3000` with no firewall changes.
 
-### 4. Bootstrap `agent-dev`
+### 4. Install on `agent-dev`
 
-Create a read-only Forgejo access token (`repository:read`, `package:read`) for `agent-dev` — separate from `tiga-bot`'s own runtime config so `tiga-bot` and its sandboxes cannot read it.
-
-From your laptop, copy `deploy/install.sh` once:
+On `agent-dev` (with Docker already installed per `homelab/agent-dev/README.md`), run the one-liner:
 
 ```bash
-scp deploy/install.sh mike@dev.home.arpa:
-ssh mike@dev.home.arpa
+# Latest release:
+curl -fsSL http://forgejo.home.arpa:3000/mike/tiga-bot/raw/branch/master/deploy/install.sh | sudo sh
+
+# Or pin a specific release:
+curl -fsSL http://forgejo.home.arpa:3000/mike/tiga-bot/raw/branch/master/deploy/install.sh | sudo sh -s -- v0.1.0
 ```
 
-On `agent-dev`:
-
-```bash
-sudo install -d -m 0750 /etc/tiga-bot
-sudo tee /etc/tiga-bot/forgejo.env >/dev/null <<'EOF'
-FORGEJO_URL="http://forgejo.home.arpa:3000"
-FORGEJO_REPO="mike/tiga-bot"
-FORGEJO_TOKEN="<read-only-forgejo-token>"
-EOF
-sudo chmod 0600 /etc/tiga-bot/forgejo.env
-
-# Downloads & verifies release, installs gVisor (runsc), creates tiga-bot user,
-# installs binary, systemd units, and /usr/local/bin/tiga-bot-update:
-sudo ./install.sh v0.1.0
-rm -f ~/install.sh
-```
+*(Requires the `tiga-bot` repo to be public and `FORGEJO__service__REQUIRE_SIGNIN_VIEW: "false"` in `homelab/stacks/forgejo/compose.yaml`. For a private repo, create `/etc/tiga-bot/forgejo.env` mode `0600` with `FORGEJO_TOKEN=...` first.)*
 
 Create `/etc/tiga-bot/env` from `/etc/tiga-bot/env.example` and fill in `HOST`, `LLM_PROXY_PUBLIC_URL`, `AGENT_IMAGE`, and the three generated secrets (never rotate `AES_SECRET` after storing provider/agent keys):
 

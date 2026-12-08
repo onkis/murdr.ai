@@ -1,20 +1,23 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Installs or upgrades tiga-bot on Linux amd64 from a Forgejo Release tarball.
-# Installed to /usr/local/bin/tiga-bot-update so future upgrades/rollbacks are:
+#
+# One-liner install (latest release):
+#   curl -fsSL http://forgejo.home.arpa:3000/mike/tiga-bot/raw/branch/master/deploy/install.sh | sudo sh
+# Pin a version:
+#   curl -fsSL http://forgejo.home.arpa:3000/mike/tiga-bot/raw/branch/master/deploy/install.sh | sudo sh -s -- v0.1.0
+#
+# Also installed to /usr/local/bin/tiga-bot-update so future upgrades/rollbacks are:
+#   sudo tiga-bot-update
 #   sudo tiga-bot-update v0.2.0
-#   sudo tiga-bot-update latest
 #
-# Reads Forgejo connection settings from /etc/tiga-bot/forgejo.env (mode 0600,
-# root-only) with environment-variable overrides:
+# Optional overrides (env vars or /etc/tiga-bot/forgejo.env):
 #   FORGEJO_URL   (default: http://forgejo.home.arpa:3000)
-#   FORGEJO_REPO  (required, e.g. mike/tiga-bot)
-#   FORGEJO_TOKEN (required when Forgejo has REQUIRE_SIGNIN_VIEW=true)
-#   FORGEJO_USER  (optional, defaults to repo owner; used for Forgejo registry login)
-#
-# Optional flags via env:
+#   FORGEJO_REPO  (default: mike/tiga-bot)
+#   FORGEJO_TOKEN (optional; only needed for private repos or REQUIRE_SIGNIN_VIEW=true)
+#   FORGEJO_USER  (optional; defaults to repo owner for Forgejo registry login)
 #   SKIP_GVISOR=1      skip running infra/gvisor/install.sh
 #   SKIP_IMAGE_PULL=1  skip pulling AGENT_IMAGE from /etc/tiga-bot/env
-set -euo pipefail
+set -eu
 
 EXPECTED_SANDBOXD_API=1
 FORGEJO_ENV_FILE=/etc/tiga-bot/forgejo.env
@@ -25,7 +28,7 @@ APP_ENV_FILE=/etc/tiga-bot/env
 [ "$(uname -m)" = x86_64 ] || { echo "expected x86_64 (amd64), got $(uname -m)" >&2; exit 1; }
 
 for cmd in curl tar sha256sum python3 docker systemctl; do
-    command -v "$cmd" >/dev/null || { echo "missing required command: $cmd" >&2; exit 1; }
+    command -v "$cmd" >/dev/null 2>&1 || { echo "missing required command: $cmd" >&2; exit 1; }
 done
 
 # Preserve caller-provided overrides over /etc/tiga-bot/forgejo.env.
@@ -35,26 +38,24 @@ _token_override="${FORGEJO_TOKEN:-}"
 _user_override="${FORGEJO_USER:-}"
 if [ -f "$FORGEJO_ENV_FILE" ]; then
     # shellcheck source=/dev/null
-    source "$FORGEJO_ENV_FILE"
+    . "$FORGEJO_ENV_FILE"
 fi
 FORGEJO_URL="${_url_override:-${FORGEJO_URL:-http://forgejo.home.arpa:3000}}"
-FORGEJO_REPO="${_repo_override:-${FORGEJO_REPO:-}}"
+FORGEJO_REPO="${_repo_override:-${FORGEJO_REPO:-mike/tiga-bot}}"
 FORGEJO_TOKEN="${_token_override:-${FORGEJO_TOKEN:-}}"
 FORGEJO_USER="${_user_override:-${FORGEJO_USER:-${FORGEJO_REPO%%/*}}}"
-
-if [ -z "$FORGEJO_REPO" ]; then
-    echo "FORGEJO_REPO is not set. Create $FORGEJO_ENV_FILE (chmod 600) with FORGEJO_URL, FORGEJO_REPO, and FORGEJO_TOKEN." >&2
-    exit 1
-fi
 
 VERSION="${1:-latest}"
 FORGEJO_URL="${FORGEJO_URL%/}"
 API="${FORGEJO_URL}/api/v1/repos/${FORGEJO_REPO}"
 
-curl_auth=()
-if [ -n "$FORGEJO_TOKEN" ]; then
-    curl_auth=(-H "Authorization: token ${FORGEJO_TOKEN}")
-fi
+fetch() {
+    if [ -n "$FORGEJO_TOKEN" ]; then
+        curl -fsSL -H "Authorization: token ${FORGEJO_TOKEN}" "$@"
+    else
+        curl -fsSL "$@"
+    fi
+}
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -66,10 +67,9 @@ else
     release_url="${API}/releases/tags/${VERSION}"
 fi
 echo "fetching release metadata from ${release_url}"
-curl -fsSL "${curl_auth[@]}" -o "$tmp/release.json" "$release_url"
+fetch -o "$tmp/release.json" "$release_url"
 
-read -r TAG TARBALL_NAME TARBALL_URL SUMS_URL < <(
-    python3 - "$tmp/release.json" <<'PY'
+python3 - "$tmp/release.json" > "$tmp/release.meta" <<'PY'
 import json, sys
 
 with open(sys.argv[1]) as f:
@@ -86,11 +86,11 @@ if missing:
 
 print(tag, want_tar, assets[want_tar], assets["SHA256SUMS"])
 PY
-)
+read -r TAG TARBALL_NAME TARBALL_URL SUMS_URL < "$tmp/release.meta"
 
 echo "downloading ${TARBALL_NAME} (${TAG})"
-curl -fsSL "${curl_auth[@]}" -o "$tmp/${TARBALL_NAME}" "$TARBALL_URL"
-curl -fsSL "${curl_auth[@]}" -o "$tmp/SHA256SUMS" "$SUMS_URL"
+fetch -o "$tmp/${TARBALL_NAME}" "$TARBALL_URL"
+fetch -o "$tmp/SHA256SUMS" "$SUMS_URL"
 
 (cd "$tmp" && grep -E "[[:space:]]+${TARBALL_NAME}\$" SHA256SUMS | sha256sum -c -)
 
@@ -145,8 +145,7 @@ if [ ! -f "$APP_ENV_FILE" ]; then
 fi
 
 # 5. Pull and verify AGENT_IMAGE before restarting the service.
-read -r AGENT_IMAGE LISTEN_PORT < <(
-    python3 - "$APP_ENV_FILE" <<'PY'
+python3 - "$APP_ENV_FILE" > "$tmp/env.meta" <<'PY'
 import re, sys
 
 vals = {}
@@ -166,19 +165,22 @@ m = re.search(r"(\d+)$", port_raw)
 port = m.group(1) if m else "3000"
 print(vals.get("AGENT_IMAGE", "-"), port)
 PY
-)
+read -r AGENT_IMAGE LISTEN_PORT < "$tmp/env.meta"
 
 if [ "${SKIP_IMAGE_PULL:-0}" != 1 ] && [ -n "$AGENT_IMAGE" ] && [ "$AGENT_IMAGE" != "-" ]; then
     forgejo_host="${FORGEJO_URL#http://}"
     forgejo_host="${forgejo_host#https://}"
-    if [ -n "$FORGEJO_TOKEN" ] && [ -n "$FORGEJO_USER" ] && [[ "$AGENT_IMAGE" == "${forgejo_host}/"* ]]; then
-        printf '%s' "$FORGEJO_TOKEN" | docker login "$forgejo_host" --username "$FORGEJO_USER" --password-stdin >/dev/null
-    fi
+    case "$AGENT_IMAGE" in
+        "${forgejo_host}/"*)
+            if [ -n "$FORGEJO_TOKEN" ] && [ -n "$FORGEJO_USER" ]; then
+                printf '%s' "$FORGEJO_TOKEN" | docker login "$forgejo_host" --username "$FORGEJO_USER" --password-stdin >/dev/null
+            fi
+            ;;
+    esac
     echo "pulling agent image ${AGENT_IMAGE}"
     docker pull "$AGENT_IMAGE"
-    read -r img_arch img_api < <(
-        docker image inspect --format '{{.Architecture}} {{index .Config.Labels "tiga.sandboxd.api"}}' "$AGENT_IMAGE"
-    )
+    docker image inspect --format '{{.Architecture}} {{index .Config.Labels "tiga.sandboxd.api"}}' "$AGENT_IMAGE" > "$tmp/img.meta"
+    read -r img_arch img_api < "$tmp/img.meta"
     if [ "$img_arch" != "amd64" ] || [ "$img_api" != "$EXPECTED_SANDBOXD_API" ]; then
         echo "agent image ${AGENT_IMAGE} inspected as '${img_arch} ${img_api}'; expected 'amd64 ${EXPECTED_SANDBOXD_API}'" >&2
         exit 1
@@ -191,11 +193,13 @@ systemctl restart tiga-bot.service
 systemctl start tiga-bot-backup.timer
 
 echo "waiting for http://127.0.0.1:${LISTEN_PORT}/healthcheck"
-for _ in $(seq 1 15); do
+i=0
+while [ "$i" -lt 15 ]; do
     if curl -fsS "http://127.0.0.1:${LISTEN_PORT}/healthcheck" >/dev/null 2>&1; then
         echo "ok: tiga-bot-server $(/usr/local/bin/tiga-bot-server version) is healthy"
         exit 0
     fi
+    i=$((i + 1))
     sleep 2
 done
 
