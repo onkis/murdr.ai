@@ -16,14 +16,13 @@ Because `tiga-bot-server` runs as a host binary (outside Docker Compose), sandbo
 
 ## One-time setup
 
-### 1. Configure Forgejo Actions secrets
+### 1. Configure Forgejo Actions secrets (optional)
 
 In Forgejo (`tiga-bot` repo) → **Settings → Actions → Secrets**:
 
-- `REGISTRY_TOKEN`: access token with `package:write` (used by `.forgejo/workflows/agent-image.yml` to push `forgejo.home.arpa:3000/<owner>/tiga-bot-agent`)
-- `RELEASE_TOKEN` *(optional)*: access token with `repository:write` if your Forgejo `GITHUB_TOKEN` cannot publish releases
+- `RELEASE_TOKEN` *(optional)*: access token with `repository:write`, only needed if Forgejo's built-in `GITHUB_TOKEN` cannot publish releases.
 
-### 2. Publish the first release & agent image
+### 2. Publish a release (and ensure the agent image is on Docker Hub)
 
 Push a release tag to Forgejo:
 
@@ -32,9 +31,9 @@ git tag v0.1.0
 git push forgejo v0.1.0
 ```
 
-Both workflows run on `v*` tags:
-- **Release** runs `make test` + `make test-js`, builds `tiga-bot-server` (`linux/amd64`), and publishes `tiga-bot_v0.1.0_linux_amd64.tar.gz` + `SHA256SUMS` to Forgejo Releases.
-- **Agent Image** builds `infra/agent-base.Dockerfile` and pushes `forgejo.home.arpa:3000/<owner>/tiga-bot-agent:v0.1.0` (and `:latest`).
+`.forgejo/workflows/release.yml` runs `make test` + `make test-js`, builds `tiga-bot-server` (`linux/amd64`), and publishes `tiga-bot_v0.1.0_linux_amd64.tar.gz` + `SHA256SUMS` to Forgejo Releases.
+
+The agent sandbox image is pulled from Docker Hub (`docker.io/onkisdocker/open-agent-base:<tag>`, published via `make push-agent-image-multiarch TAG=<tag>`).
 
 ### 3. Add the Cloudflare Tunnel public hostname
 
