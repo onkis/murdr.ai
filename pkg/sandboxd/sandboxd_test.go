@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -203,7 +205,47 @@ func TestNameReuse(t *testing.T) {
 	}
 }
 
-func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
+func alive(pid int) bool {
+	if syscall.Kill(pid, 0) != nil {
+		return false
+	}
+	// In a container without an init reaper (PID 1), a killed grandchild stays
+	// in the process table as a zombie ('Z') and kill(pid, 0) still succeeds.
+	if runtime.GOOS == "linux" {
+		stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+		if err != nil {
+			return !errors.Is(err, os.ErrNotExist)
+		}
+		if statDead(stat) {
+			return false
+		}
+	}
+	return true
+}
+
+func statDead(stat []byte) bool {
+	end := bytes.LastIndexByte(stat, ')')
+	if end < 0 {
+		return false
+	}
+	fields := bytes.Fields(stat[end+1:])
+	return len(fields) > 0 && (string(fields[0]) == "Z" || string(fields[0]) == "X")
+}
+
+func TestStatDead(t *testing.T) {
+	for stat, want := range map[string]bool{
+		"1234 (sleep) S 1 1234 1234":       false,
+		"1234 (sleep) Z 1 1234 1234":       true,
+		"1234 (odd) name (x)) Z 1 1234":    true,
+		"1234 (sleep) X 1 1234 1234":       true,
+		"1234 (sleep)":                     false,
+		"":                                 false,
+	} {
+		if got := statDead([]byte(stat)); got != want {
+			t.Errorf("statDead(%q) = %t; want %t", stat, got, want)
+		}
+	}
+}
 
 func TestKillReachesTheWholeGroup(t *testing.T) {
 	d := newDaemon(t)
