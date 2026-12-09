@@ -12,7 +12,7 @@ export default [
 			"../pkg/static/files/dist/**"
 		]
 	},
-	...neostandard({}),
+	...neostandard({ files: ["**/*.vue"] }),
 	...vue.configs["flat/essential"],
 	{
 		languageOptions: {

@@ -264,7 +264,7 @@ describe("SettingsPage", () => {
 	it("says when the provider keys could not be loaded", async () => {
 		const http = makeHttp()
 		http.get = vi.fn((url) => url.endsWith("/provider-credentials")
-			? Promise.reject({ response: { status: 500, data: "" } })
+			? Promise.reject(Object.assign(new Error("server error"), { response: { status: 500, data: "" } }))
 			: Promise.resolve({ data: { spent: 0, max_credit_budget: 0, budget_reached: false } }))
 		const wrapper = await mountPage(http)
 		expect(wrapper.get("#ProviderSettings").text()).toContain("Could not load provider keys.")
