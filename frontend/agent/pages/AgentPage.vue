@@ -51,6 +51,16 @@
 				//- 	@click="handleStop"
 				//- )
 				//- 	span {{ stopping ? 'Stopping…' : 'Stop' }}
+				//- Typing here swaps the conversation for the threads that match.
+				.agent-thread-search.w-64(@keydown.esc="clearThreadSearch")
+					TigaLabsSearchInput(
+						ref="threadSearchInput"
+						v-model="threadSearch"
+						input-id="agent-thread-search"
+						placeholder="Search conversations"
+						:debounce-delay="300"
+						:should-justify-right="false"
+					)
 				TgButton(
 					type="standard"
 					:disabled="isDraft"
@@ -135,8 +145,20 @@
 		.flex-auto.min-h-0.flex.bg-slate-50(
 			:class="{ hidden: activeTab !== 'messages' }"
 		)
+			//- Search results stand in for the conversation while the header's
+			//- search box holds text. The conversation stays mounted beneath, so
+			//- its stream and scroll position carry on.
+			AgentThreadSearchResults(
+				v-if="isSearching"
+				:query="threadSearchQuery"
+				:results="threadSearchResults"
+				:loading="threadSearchLoading"
+				:error="threadSearchError"
+				@select="handleSearchResultSelection"
+				@close="clearThreadSearch"
+			)
 			//- Conversation pane
-			.flex-auto.min-h-0.flex.flex-col
+			.flex-auto.min-h-0.flex.flex-col(v-show="!isSearching")
 				AgentSetupBanner(:agent="agent")
 				.messages-scroll.flex-auto.min-h-0.overflow-y-auto.p-4.flex.flex-col.gap-y-3(
 					ref="messagesScroll"
@@ -590,6 +612,8 @@ import {
 } from "@heroicons/vue/24/outline"
 import AttachmentTextarea from "./AttachmentTextarea.vue"
 import AgentThreadSidebar from "./AgentThreadSidebar.vue"
+import AgentThreadSearchResults from "./AgentThreadSearchResults.vue"
+import TigaLabsSearchInput from "../components/TigaLabsSearchInput.vue"
 import EditAgentModal from "./EditAgentModal.vue"
 import { formatSize } from "./fileSize.js"
 import NewAgentModal from "./NewAgentModal.vue"
@@ -1046,6 +1070,8 @@ export default {
 		AgentMemoryTab,
 		AgentTerminalTab,
 		AgentThreadSidebar,
+		AgentThreadSearchResults,
+		TigaLabsSearchInput,
 		UsageMetrics,
 		ScheduledTasksPanel,
 
@@ -1069,6 +1095,13 @@ export default {
 		return {
 			agent: null,
 			agents: [],
+			// threadSearch is the header search box (already debounced by the
+			// input). threadSearchQuery is the text threadSearchResults answer.
+			threadSearch: "",
+			threadSearchQuery: "",
+			threadSearchResults: null,
+			threadSearchLoading: false,
+			threadSearchError: "",
 			loadingAgent: false,
 			loadingAgents: true,
 			agentLoadToken: 0,
@@ -1205,6 +1238,9 @@ export default {
 		isDraft () {
 			return !this.selectedThreadId
 		},
+		isSearching () {
+			return !!this.threadSearch.trim()
+		},
 		conversationItems () {
 			const liveText = {}
 			for (const id in this.liveTurnText) { liveText[id] = this.liveTurnText[id].text }
@@ -1266,6 +1302,14 @@ export default {
 				this.terminalTabOpened = true
 			}
 			this._syncActiveTabQuery(newVal)
+		},
+		threadSearch () {
+			if (this.isSearching) { this.activeTab = "messages" }
+			this._searchThreads()
+		},
+		// Results belong to one agent.
+		"agent.id" () {
+			this.clearThreadSearch()
 		},
 		"$route.query.tab" (newVal) {
 			const tab = normalizeAgentTab(newVal)
@@ -1526,6 +1570,39 @@ export default {
 				params: { id: sidebarAgent.id },
 				query: { tab: "messages", thread: thread.id }
 			})
+		},
+		// --- conversation search ---
+		async _searchThreads () {
+			const query = this.threadSearch.trim()
+			const agentId = this.agent?.id
+			if (!query || !agentId) {
+				this.threadSearchQuery = ""
+				this.threadSearchResults = null
+				this.threadSearchLoading = false
+				this.threadSearchError = ""
+				return
+			}
+			this.threadSearchLoading = true
+			const [err, res] = await aw(this.$http.get(
+				`/api/openhands/agents/${agentId}/threads/search`,
+				{ params: { q: query } }
+			))
+			// An answer for an earlier query or another agent is out of date.
+			if (agentId !== this.agent?.id || query !== this.threadSearch.trim()) { return }
+			this.threadSearchLoading = false
+			this.threadSearchQuery = query
+			this.threadSearchError = err ? "Search failed. Try again." : ""
+			this.threadSearchResults = err ? null : res.data
+		},
+		clearThreadSearch () {
+			this.threadSearch = ""
+			// Also drops text typed so recently that the input has not sent it.
+			this.$refs.threadSearchInput?._setInputDomValue("")
+		},
+		async handleSearchResultSelection (result) {
+			const agent = this.agent
+			this.clearThreadSearch()
+			await this.handleSidebarThreadSelection({ agent, thread: { id: result.thread_id } })
 		},
 		async handleSidebarThreadDelete ({ agent: sidebarAgent, thread }) {
 			if (sidebarAgent.id === this.agent?.id) {

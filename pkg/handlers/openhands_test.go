@@ -53,6 +53,7 @@ func newOpenHandsTestApp(userID, orgID uuid.UUID) *fiber.App {
 	app.Post("/agents/:id/messages", inject(handlers.SubmitOpenHandsMessage))
 	app.Get("/agents/:id/usage-metrics", inject(handlers.GetOpenHandsAgentUsageMetrics))
 	app.Get("/thread/:id/messages/history", inject(handlers.ListOpenHandsMessageHistory))
+	app.Get("/agents/:id/threads/search", inject(handlers.SearchOpenHandsThreads))
 	return app
 }
 
@@ -76,6 +77,7 @@ func newOpenHandsScopedTestApp(userID, orgID uuid.UUID, isAgentAdmin bool) *fibe
 	app.Put("/agents/bulk-set-credit-limits", inject(handlers.BulkSetAgentsCreditLimits))
 	app.Get("/agents/:id", inject(handlers.GetOpenHandsAgent))
 	app.Put("/agents/:id", inject(handlers.UpdateOpenHandsAgent))
+	app.Get("/agents/:id/threads/search", inject(handlers.SearchOpenHandsThreads))
 	return app
 }
 

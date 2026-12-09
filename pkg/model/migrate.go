@@ -76,6 +76,12 @@ func AutoMigrate(db *gorm.DB) error {
 		return scheduledTaskRequestUniq
 	}
 
+	if searchErr := MigrateAgentMessageSearch(db); searchErr != nil {
+		log.Println("problem creating the conversation search index")
+		log.Println(searchErr)
+		return searchErr
+	}
+
 	return nil
 }
 

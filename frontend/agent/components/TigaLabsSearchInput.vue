@@ -4,7 +4,8 @@
 		shouldJustifyRight && "ml-auto"
 	]`
 )
-	input#search.block.w-full.rounded-lg.border-0.pl-4.pr-10.text-gray-900.ring-1.ring-inset.ring-gray-300.py-2(
+	input.block.w-full.rounded-lg.border-0.pl-4.pr-10.text-gray-900.ring-1.ring-inset.ring-gray-300.py-2(
+		:id="inputId"
 		v-model="searchTerm"
 		:placeholder='placeholder'
 
@@ -38,6 +39,11 @@ export default {
 		shouldJustifyRight: {
 			type: Boolean,
 			default: true
+		},
+		// inputId is the input's DOM id; give each instance on a page its own.
+		inputId: {
+			type: String,
+			default: "search"
 		}
 	},
 	data () {

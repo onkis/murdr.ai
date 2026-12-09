@@ -1993,3 +1993,117 @@ describe("applyLiveDelta", () => {
 		expect(applyLiveDelta(settled, { seq: 13, text: "Next" })).toEqual({ text: "Next", seq: 13 })
 	})
 })
+
+describe("conversation search", () => {
+	const agent = { id: "agent-1", name: "A", status: STATUS.RUNNING, settings: {} }
+	const SEARCH_URL = "/api/openhands/agents/agent-1/threads/search"
+	const found = {
+		results: [{
+			thread_id: "t-2",
+			title: "Launch plan",
+			updated_at: new Date().toISOString(),
+			match_count: 1,
+			matches: [{ message_id: "m-1", role: "user", created_at: new Date().toISOString(), snippet: "the pelican plan" }]
+		}],
+		truncated: false
+	}
+
+	afterEach(async () => {
+		for (const w of activeWrappers) {
+			if (w.vm && !w.vm._isUnmounted) { w.unmount() }
+		}
+		activeWrappers = []
+		await flushPromises()
+	})
+
+	// Mounts the page on thread t-1, with the search endpoint answering
+	// through answer(query).
+	async function mountWithSearch (answer = () => Promise.resolve({ data: found })) {
+		const http = makeHttp()
+		seedLoad(http, agent, { threads: [makeThread("t-1", "First"), makeThread("t-2", "Launch plan")] })
+		const load = http.get.getMockImplementation()
+		http.get.mockImplementation((url, config) => (url === SEARCH_URL ? answer(config.params.q) : load(url, config)))
+		const wrapper = await mountPage(http, "agent-1", { thread: "t-1" })
+		return { http, wrapper }
+	}
+
+	const searchCalls = http => http.get.mock.calls.filter(([url]) => url === SEARCH_URL)
+	const conversationShown = wrapper => wrapper.find(".messages-scroll").element.parentElement.style.display !== "none"
+
+	it("swaps the conversation for the results of the search", async () => {
+		const { http, wrapper } = await mountWithSearch()
+		expect(wrapper.find("#agent-thread-search").exists()).toBe(true)
+		expect(wrapper.find("#AgentThreadSearchResults").exists()).toBe(false)
+
+		wrapper.vm.activeTab = "usage"
+		wrapper.vm.threadSearch = "  pelican "
+		await flushPromises()
+
+		expect(searchCalls(http)).toEqual([[SEARCH_URL, { params: { q: "pelican" } }]])
+		expect(wrapper.vm.activeTab).toBe("messages")
+		expect(conversationShown(wrapper)).toBe(false)
+		const results = wrapper.find("#AgentThreadSearchResults")
+		expect(results.find(".thread-search-title").text()).toBe("Launch plan")
+		expect(results.find("mark").text()).toBe("pelican")
+		expect(wrapper.vm.selectedThreadId).toBe("t-1")
+	})
+
+	it("opens the chosen thread and leaves the search", async () => {
+		const { wrapper } = await mountWithSearch()
+		wrapper.vm.threadSearch = "pelican"
+		await flushPromises()
+
+		await wrapper.find(".thread-search-result").trigger("click")
+		await flushPromises()
+
+		expect(wrapper.vm.selectedThreadId).toBe("t-2")
+		expect(wrapper.vm.$router.replace).toHaveBeenCalledWith({ query: { thread: "t-2", tab: "messages" } })
+		expect(wrapper.vm.threadSearch).toBe("")
+		expect(wrapper.find("#AgentThreadSearchResults").exists()).toBe(false)
+		expect(conversationShown(wrapper)).toBe(true)
+	})
+
+	it("returns to the conversation when the search is closed or cleared with Escape", async () => {
+		const { wrapper } = await mountWithSearch()
+		wrapper.vm.threadSearch = "pelican"
+		await flushPromises()
+		await wrapper.find(".thread-search-close").trigger("click")
+		expect(wrapper.vm.threadSearch).toBe("")
+		expect(conversationShown(wrapper)).toBe(true)
+		expect(wrapper.vm.threadSearchResults).toBe(null)
+
+		wrapper.vm.threadSearch = "pelican"
+		await flushPromises()
+		await wrapper.find(".agent-thread-search").trigger("keydown", { key: "Escape" })
+		expect(wrapper.vm.threadSearch).toBe("")
+		expect(wrapper.vm.selectedThreadId).toBe("t-1")
+	})
+
+	it("ignores the answer to a query that has since changed", async () => {
+		const pending = {}
+		const { http, wrapper } = await mountWithSearch(query => new Promise(resolve => { pending[query] = resolve }))
+
+		wrapper.vm.threadSearch = "pel"
+		await flushPromises()
+		wrapper.vm.threadSearch = "pelican"
+		await flushPromises()
+		expect(searchCalls(http)).toHaveLength(2)
+
+		pending.pelican({ data: found })
+		await flushPromises()
+		pending.pel({ data: { results: [], truncated: false } })
+		await flushPromises()
+
+		expect(wrapper.vm.threadSearchQuery).toBe("pelican")
+		expect(wrapper.vm.threadSearchResults).toEqual(found)
+		expect(wrapper.vm.threadSearchLoading).toBe(false)
+	})
+
+	it("reports a failed search", async () => {
+		const { wrapper } = await mountWithSearch(() => Promise.reject(new Error("boom")))
+		wrapper.vm.threadSearch = "pelican"
+		await flushPromises()
+		expect(wrapper.find(".thread-search-error").text()).toBe("Search failed. Try again.")
+		expect(wrapper.find(".thread-search-result").exists()).toBe(false)
+	})
+})

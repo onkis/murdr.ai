@@ -71,6 +71,7 @@ Also: sandbox processes run with `Timeout=0`; `waitHealthy` is a fast retry, not
 - **JSON columns** are `type:text`. Read with `col ->> 'key'`, write with `json_set` / `json_patch` / `json_remove`. A JSON boolean reads as 1 or 0; write one with `json(?)` and `"true"`/`"false"`, never a bound Go bool. Postgres operators (`::`, `||` on JSON, `- 'key'`, `ILIKE`, `DISTINCT ON`) do not exist; `-` on a JSON column silently does arithmetic.
 - **Column types**: use `type:text` for strings and UUIDs. An unknown type name such as `string` gets numeric affinity and turns `"007"` into `7`. An auto-increment key must have no `type:` tag.
 - **Duplicates**: detect with `database.IsUniqueViolation(err, "column", ...)`, not by matching error text.
+- **Conversation search** (`pkg/model/agentmessagesearch.go`) is an FTS5 trigram index over prompts and finished assistant text, kept current by triggers on `agent_message_logs` and created by raw SQL in `MigrateAgentMessageSearch`. Its rows are keyed by `agent_message_search_docs.id`, never by the rowid of `agent_message_logs`, which a backup (`VACUUM INTO`) may renumber. Flag as high severity a change that indexes tool rows (their titles can hold secrets, and the page hides them), or a search that skips `loadOwnedAgent` or drops the agent or org filter.
 - `pkg/database/sqlite_test.go` pins the driver behaviour all of this relies on; run it after a driver upgrade.
 
 ## Tests

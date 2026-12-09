@@ -54,6 +54,7 @@ func Initialize(app *fiber.App) {
 	app.Get("/api/openhands/agents/:id/scheduled-tasks/:task_id/runs", middleware.RequiresUser, handlers.ListOpenHandsScheduledTaskRuns)
 	app.Post("/api/openhands/agents/:id/messages", middleware.RequiresUser, handlers.SubmitOpenHandsMessage)
 	app.Get("/api/openhands/agents/:id/threads", middleware.RequiresUser, handlers.ListOpenHandsThreads)
+	app.Get("/api/openhands/agents/:id/threads/search", middleware.RequiresUser, handlers.SearchOpenHandsThreads)
 	app.Post("/api/openhands/agents/:id/threads", middleware.RequiresUser, handlers.CreateOpenHandsThread)
 	app.Get("/api/openhands/thread/:id/messages", middleware.RequiresUser, handlers.ListOpenHandsMessages)
 	app.Get("/api/openhands/thread/:id/messages/history", middleware.RequiresUser, handlers.ListOpenHandsMessageHistory)

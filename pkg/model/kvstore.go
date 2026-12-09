@@ -58,9 +58,10 @@ func KVDel(db *gorm.DB, key string) error {
 	return db.Where("key = ?", key).Delete(&KVStore{}).Error
 }
 
-// kvEscapeLike escapes LIKE metacharacters so a prefix matches literally
-// (kv keys routinely contain underscores, which LIKE treats as wildcards).
-func kvEscapeLike(s string) string {
+// escapeLike escapes LIKE metacharacters so the text matches literally (kv
+// keys routinely contain underscores, which LIKE treats as wildcards). Use
+// it with ESCAPE '\'.
+func escapeLike(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 	return r.Replace(s)
 }
@@ -68,7 +69,7 @@ func kvEscapeLike(s string) string {
 // kvByPrefix scopes a query to unexpired keys starting with prefix.
 func kvByPrefix(db *gorm.DB, prefix string) *gorm.DB {
 	return db.Model(&KVStore{}).
-		Where(`key LIKE ? ESCAPE '\'`, kvEscapeLike(prefix)+"%").
+		Where(`key LIKE ? ESCAPE '\'`, escapeLike(prefix)+"%").
 		Where("expire_at > ? OR expire_at IS NULL", time.Now().UTC())
 }
 
