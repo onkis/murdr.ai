@@ -53,11 +53,6 @@
 				//- 	span {{ stopping ? 'Stopping…' : 'Stop' }}
 				TgButton(
 					type="standard"
-					@click="shellSheetOpen = !shellSheetOpen"
-				)
-					span Run Command
-				TgButton(
-					type="standard"
 					:disabled="isDraft"
 					@click="handleClearHistory"
 				)
@@ -580,12 +575,6 @@
 					:agent-id="agent.id"
 					:active="activeTab === 'terminal'"
 				)
-	AgentShellSheet(
-		v-if="agent"
-		:agent-id="agent.id"
-		:open="shellSheetOpen"
-		@close="shellSheetOpen = false"
-	)
 </template>
 
 <script>
@@ -600,7 +589,6 @@ import {
 
 } from "@heroicons/vue/24/outline"
 import AttachmentTextarea from "./AttachmentTextarea.vue"
-import AgentShellSheet from "./AgentShellSheet.vue"
 import AgentThreadSidebar from "./AgentThreadSidebar.vue"
 import EditAgentModal from "./EditAgentModal.vue"
 import { formatSize } from "./fileSize.js"
@@ -1057,7 +1045,6 @@ export default {
 		DelegationPromptCard,
 		AgentMemoryTab,
 		AgentTerminalTab,
-		AgentShellSheet,
 		AgentThreadSidebar,
 		UsageMetrics,
 		ScheduledTasksPanel,
@@ -1082,9 +1069,6 @@ export default {
 		return {
 			agent: null,
 			agents: [],
-			// shellSheetOpen shows the bottom sheet for running a shell command
-			// in the agent's container.
-			shellSheetOpen: false,
 			loadingAgent: false,
 			loadingAgents: true,
 			agentLoadToken: 0,

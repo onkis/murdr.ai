@@ -143,7 +143,6 @@ There is no automated end-to-end test of a real install. After setting one up, c
 - [ ] **Delegate**: in **Working Groups**, create a group with a lead and a specialist (give the specialist a role). Ask the lead to hand a task to the specialist; the specialist gets a "Task from …" thread and the lead's thread receives the result.
 - [ ] **Board post**: in the group's board, post an update by hand, and ask an agent in the group to post one; both show on the board.
 - [ ] **Scheduled task, run now**: on an agent's **Scheduled Tasks** tab, create a task and click its **Run now** (play) button; a run starts and finishes in a new thread.
-- [ ] **Shell**: on an agent's page, use **Run Command** and run `ls /home/workspace`; the output shows.
 
 ## How sandboxes are isolated
 

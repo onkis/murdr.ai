@@ -38,7 +38,6 @@ func Initialize(app *fiber.App) {
 	app.Delete("/api/openhands/agents/:id", middleware.RequiresUser, handlers.DeleteOpenHandsAgent)
 	app.Put("/api/openhands/agents/:id/role", middleware.RequiresUser, handlers.SetOpenHandsAgentRole)
 	app.Get("/api/openhands/agents/:id/usage-metrics", middleware.RequiresUser, handlers.GetOpenHandsAgentUsageMetrics)
-	app.Post("/api/openhands/agents/:id/shell", middleware.RequiresUser, handlers.RunOpenHandsAgentShellCommand)
 	app.Get("/api/openhands/agents/:id/terminal", middleware.RequiresUser, handlers.OpenHandsAgentTerminal)
 	app.Get("/api/openhands/agents/:id/secrets", middleware.RequiresUser, handlers.ListOpenHandsAgentSecrets)
 	app.Put("/api/openhands/agents/:id/secrets/:name", middleware.RequiresUser, handlers.SetOpenHandsAgentSecret)
