@@ -75,33 +75,38 @@
 							)
 								.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
 									| Remaining Budget
-								.flex.items-center.gap-x-2(v-if="spendCounts.budget > 0")
-									.text-xl.font-semibold.text-gray-800
-										AnimatedIncrementingNumber(:value="spendCounts.remaining" :format="formatAbbreviated")
-									.text-xs.text-gray-400
-										| of {{ formatAbbreviated(spendCounts.budget) }}
+								template(v-if="spendCounts.budget > 0")
+									.flex.items-baseline.gap-x-2
+										.text-xl.font-semibold.text-gray-800
+											AnimatedIncrementingNumber(:value="spendCounts.remaining" :format="formatDollarsAbbreviated")
+										.text-xs.text-gray-400
+											| of {{ formatDollarsAbbreviated(spendCounts.budget) }}
+									.text-gray-400.tabular-nums(class="text-[11px]")
+										| {{ formatCreditsCount(spendCounts.remaining) }} of {{ formatCreditsCount(spendCounts.budget) }} credits
 								.flex.items-center.gap-x-2(v-else)
 									.text-xl.font-semibold.text-gray-800 No cap
 
 						transition(appear name="stat-pop")
 							.bg-white.border.border-gray-200.rounded-xl.flex.flex-col(
-								class="flex-[1.2] px-3.5 py-2.5 gap-y-1.5"
+								class="flex-[1.2] px-3.5 py-2.5 gap-y-1"
 								style="transition-delay: 90ms"
 							)
 								.flex.items-baseline.gap-x-2
 									.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
-										| Credit Spend Today
+										| Spend Today
 									.flex-1
 									.text-xs.text-gray-500
-										| {{ todaySpendPct }}% of {{ spendCounts.todayCap.toLocaleString() }}
+										| {{ todaySpendPct }}% of {{ formatDollarsCompact(spendCounts.todayCap) }}
 								.flex.items-center(class="gap-x-2.5")
 									.text-xl.font-semibold.text-gray-800
-										AnimatedIncrementingNumber(:value="spendCounts.todaySpend" :format="n => n.toLocaleString()")
+										AnimatedIncrementingNumber(:value="spendCounts.todaySpend" :format="formatDollars")
 									AnimatedProgressBar.flex-1(
 										:pct="Math.min(todaySpendPct, 100)"
 										bar-class="bg-blue-700"
 										class="h-2"
 									)
+								.text-gray-400.tabular-nums(class="text-[11px]")
+									| {{ formatCreditsCount(spendCounts.todaySpend) }} / {{ formatCreditsCount(spendCounts.todayCap) }} credits
 
 						transition(appear name="stat-pop")
 							.flex-1.bg-white.border.border-gray-200.rounded-xl.flex.flex-col.gap-y-1(
@@ -110,11 +115,13 @@
 							)
 								.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
 									| Total Agent Spend
-								.flex.items-center.gap-x-2
+								.flex.items-baseline.gap-x-2
 									.text-xl.font-semibold.text-gray-800
-										AnimatedIncrementingNumber(:value="spendCounts.lifetime" :format="formatAbbreviated")
+										AnimatedIncrementingNumber(:value="spendCounts.lifetime" :format="formatDollarsAbbreviated")
 									.text-xs.text-gray-400
 										| all time
+								.text-gray-400.tabular-nums(class="text-[11px]")
+									| {{ formatCreditsCount(spendCounts.lifetime) }} credits
 
 			.flex.items-center.justify-center(class="gap-x-1.5 mt-2")
 				button.rounded-full(
@@ -201,7 +208,7 @@
 					v-if="totalSelectedDisplay"
 					type="standard"
 					@click="openCreditLimitsModal()"
-				) Credit Limits
+				) Spending Limits
 
 				TgButton(
 					v-if="totalSelectedDisplay"
@@ -307,8 +314,8 @@
 					.flex.flex-col.gap-y-1
 						.flex.items-baseline.gap-x-1.text-xs
 							span.font-semibold(:class="usedTextClass(row)")
-								AnimatedIncrementingNumber(:value="row.used" :format="n => n.toLocaleString()")
-							span.text-gray-400 / {{ row.cap.toLocaleString() }}
+								AnimatedIncrementingNumber(:value="row.used" :format="formatDollars")
+							span.text-gray-400 / {{ formatDollarsCompact(row.cap) }}
 							.flex-1
 							LockClosedIcon.w-3.h-3.flex-none.cursor-pointer.text-gray-500(
 								v-if="row.lockedByAdmin"
@@ -319,7 +326,7 @@
 							LockOpenIcon.w-3.h-3.flex-none.cursor-pointer.text-gray-300(
 								v-else
 								class="hover:text-gray-500 transition-colors"
-								title="Click to lock credit limits"
+								title="Click to lock spending limits"
 								@click.stop="toggleCreditLimitsLock(row)"
 							)
 						AnimatedProgressBar(
@@ -327,6 +334,8 @@
 							:bar-class="barColorClass(row)"
 							class="h-1.5"
 						)
+						.text-gray-400.tabular-nums(class="text-[11px]")
+							| {{ formatCreditsCount(row.used) }} / {{ formatCreditsCount(row.cap) }} cr
 
 				template(#compliance="{ row }")
 					span(v-if="complianceFlag(row).key === ''" class="text-xs text-gray-400")
@@ -373,7 +382,7 @@
 								)
 									.flex.items-center.gap-x-2
 										BanknotesIcon.w-4.h-4.flex-none
-										span.select-none Credit Limits
+										span.select-none Spending Limits
 								button.w-full.text-left.text-sm.text-gray-700(
 									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
 									@click="openAssignOwnerModal(row)"
@@ -428,6 +437,12 @@ import SetModelModal from "./SetModelModal.vue"
 import BulkSetModelModal from "./BulkSetModelModal.vue"
 import SetCreditLimitsModal from "./SetCreditLimitsModal.vue"
 import AssignOwnerModal from "../components/AssignOwnerModal.vue"
+import {
+	formatCreditsCount,
+	formatDollars,
+	formatDollarsAbbreviated,
+	formatDollarsCompact
+} from "./credits.js"
 
 const { $confirm } = window
 
@@ -543,7 +558,7 @@ export default {
 				{ key: "owner", label: "Owner", width: "11rem", sortable: true },
 				{ key: "status", label: "Status", width: "8rem", sortable: true },
 				{ key: "model", label: "Model", width: "10rem", sortable: true },
-				{ key: "credits", label: "Credits used", width: "10rem" },
+				{ key: "credits", label: "Spend today", width: "12rem" },
 				{ key: "created_at", label: "Created", width: "8rem", sortable: true },
 				{ key: "actions", label: "", width: "2rem", fixedRight: true }
 			]
@@ -758,20 +773,10 @@ export default {
 			}
 			this.spendSummary = res?.data || null
 		},
-		formatAbbreviated (n) {
-			const num = Number(n) || 0
-			const abs = Math.abs(num)
-			if (abs >= 1e9) {
-				return (num / 1e9).toFixed(2) + "B"
-			}
-			if (abs >= 1e6) {
-				return (num / 1e6).toFixed(2) + "M"
-			}
-			if (abs >= 1e3) {
-				return (num / 1e3).toFixed(2) + "K"
-			}
-			return String(num)
-		},
+		formatDollars,
+		formatDollarsCompact,
+		formatDollarsAbbreviated,
+		formatCreditsCount,
 		_setStatGroup (g) {
 			this.statGroup = g
 			// Manual selection restarts the timer so it doesn't flip right back.
@@ -828,7 +833,7 @@ export default {
 		// priority first, mirroring the design's one-flag-per-row layout.
 		complianceFlag (row) {
 			if (row.used > row.cap) {
-				return { key: "over-cap", text: "Over credit cap", class: "bg-red-100 text-red-800" }
+				return { key: "over-cap", text: "Over spend cap", class: "bg-red-100 text-red-800" }
 			}
 			if (this.barPct(row) >= 85) {
 				return { key: "near-cap", text: `${this.barPct(row)}% of cap`, class: "bg-amber-100 text-amber-800" }
@@ -988,10 +993,10 @@ export default {
 			const nextValue = !row.lockedByAdmin
 
 			if (!await $confirm({
-				title: nextValue ? "Lock Credit Limits?" : "Unlock Credit Limits?",
+				title: nextValue ? "Lock Spending Limits?" : "Unlock Spending Limits?",
 				message: nextValue
-					? `"${row.name}"'s owner will no longer be able to change its credit limits — only agent admins can.`
-					: `"${row.name}"'s owner will be able to change its credit limits again.`,
+					? `"${row.name}"'s owner will no longer be able to change its spending limits — only agent admins can.`
+					: `"${row.name}"'s owner will be able to change its spending limits again.`,
 				confirmButtonText: nextValue ? "Lock" : "Unlock",
 				style: nextValue ? "danger" : "info"
 			})) {
@@ -1006,15 +1011,15 @@ export default {
 			}))
 			if (err) {
 				console.error("failed to toggle credit limits lock | agentsManagementPage#toggleCreditLimitsLock", row.id, err)
-				AlertManager.error(`Couldn't ${nextValue ? "lock" : "unlock"} credit limits for "${row.name}" — try again`)
+				AlertManager.error(`Couldn't ${nextValue ? "lock" : "unlock"} spending limits for "${row.name}" — try again`)
 				return
 			}
 
 			row.creditLimits = { ...row.creditLimits, is_credit_limit_locked_by_admin: nextValue }
 			row.lockedByAdmin = nextValue
 			AlertManager.success(nextValue
-				? `Credit limits locked for "${row.name}" — only agent admins can change them now`
-				: `Credit limits unlocked for "${row.name}" — its owner can change them again`)
+				? `Spending limits locked for "${row.name}" — only agent admins can change them now`
+				: `Spending limits unlocked for "${row.name}" — its owner can change them again`)
 		},
 		async deleteSingle (row) {
 			this.openRowMenuId = null
@@ -1216,11 +1221,11 @@ export default {
 			if (err) {
 				console.error("failed to update agent credit limits | agentsManagementPage#_saveSingleCreditLimits", row.id, err)
 				const msg = err?.response?.data
-				AlertManager.error(typeof msg === "string" && msg ? msg : "Failed to update credit limits")
+				AlertManager.error(typeof msg === "string" && msg ? msg : "Failed to update spending limits")
 				return
 			}
 
-			AlertManager.success("Credit limits updated")
+			AlertManager.success("Spending limits updated")
 			await this._getAgents()
 		},
 		async _saveBulkCreditLimits (fieldPayload) {
@@ -1244,7 +1249,7 @@ export default {
 			if (err) {
 				console.error("failed to bulk set agent credit limits | agentsManagementPage#_saveBulkCreditLimits", err)
 				const msg = err?.response?.data
-				AlertManager.error(typeof msg === "string" && msg ? msg : "Failed to set credit limits")
+				AlertManager.error(typeof msg === "string" && msg ? msg : "Failed to set spending limits")
 				return
 			}
 
@@ -1254,10 +1259,10 @@ export default {
 			this.unselectedAgentIds = []
 
 			if (updatedCount) {
-				AlertManager.success(`Credit limits updated on ${updatedCount} agent${updatedCount > 1 ? "s" : ""}`)
+				AlertManager.success(`Spending limits updated on ${updatedCount} agent${updatedCount > 1 ? "s" : ""}`)
 			}
 			if (updatedCount < count) {
-				AlertManager.error(`Failed to set credit limits on ${count - updatedCount} agent${count - updatedCount > 1 ? "s" : ""}`)
+				AlertManager.error(`Failed to set spending limits on ${count - updatedCount} agent${count - updatedCount > 1 ? "s" : ""}`)
 			}
 
 			await this._getAgents()

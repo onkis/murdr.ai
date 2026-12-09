@@ -8,7 +8,7 @@ ModalWrapper(
 		.flex.items-start.justify-between.gap-x-2
 			div
 				.text-lg.font-semibold.text-gray-900
-					| Credit Limits
+					| Spending Limits
 				.text-xs.font-light.text-gray-500(
 					class="mt-0.5"
 				)
@@ -28,7 +28,7 @@ ModalWrapper(
 					| Locked by Admin
 				.text-xs.font-light.text-gray-500
 					template(v-if="isBulk")
-						| Toggle to lock or unlock credit limits for all selected agents
+						| Toggle to lock or unlock spending limits for all selected agents
 					template(v-else)
 						| Only agent admins can change these limits while locked
 			TgToggle(
@@ -53,13 +53,16 @@ ModalWrapper(
 						@changed="toggleField(row.field, $event)"
 					)
 
-				.flex.items-baseline.gap-x-2.border-b-2(
+				.flex.items-baseline.gap-x-1.border-b-2(
 					class="pb-1"
 					:style="{ borderColor: row.underline }"
 				)
+					span.credit-limit-input.flex-none.select-none(
+						:style="{ color: row.valueColor }"
+					) $
 					input.credit-limit-input.flex-1.min-w-0.border-0.outline-none.bg-transparent(
 						type="text"
-						inputmode="numeric"
+						inputmode="decimal"
 						class="focus:ring-0 focus:outline-0"
 						:readonly="!row.enabled"
 						:value="row.displayValue"
@@ -67,7 +70,7 @@ ModalWrapper(
 						@keydown="onFieldKeydown"
 						@input="onFieldInput(row.field, $event)"
 					)
-					span.flex-none.text-xs(:style="{ color: row.unitColor }")
+					span.flex-none.text-xs.whitespace-nowrap(:style="{ color: row.unitColor }")
 						| {{ row.unit }}
 				.text-xs.font-light(
 					v-if="row.enabled"
@@ -106,6 +109,15 @@ import ModalWrapper from "../components/ModalWrapper.vue"
 import TgButton from "../components/tg_base/TgButton.vue"
 import TgToggle from "../components/tg_base/TgToggle.vue"
 import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import {
+	formatCreditsCount,
+	formatDollarInput,
+	formatDollars,
+	formatDollarsCompact,
+	onDollarKeydown,
+	parseDollarInput,
+	sanitizeDollarInput
+} from "./credits.js"
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -130,10 +142,11 @@ const DEFAULT_DAILY_CREDIT_LIMIT = 35000
 // bulk-editing a limit is opt-in per field, not a default.
 function initField (stored, enabledStored, fallbackWhenOff, isBulk) {
 	if (isBulk) {
-		return { touched: false, enabled: false, value: fallbackWhenOff }
+		return { touched: false, enabled: false, input: formatDollarInput(fallbackWhenOff), value: fallbackWhenOff }
 	}
 	const n = Number(stored) || 0
-	return { touched: true, enabled: !!enabledStored, value: n > 0 ? n : fallbackWhenOff }
+	const credits = n > 0 ? n : fallbackWhenOff
+	return { touched: true, enabled: !!enabledStored, input: formatDollarInput(credits), value: credits }
 }
 
 export default {
@@ -228,7 +241,7 @@ export default {
 					field: "dailyLimit",
 					label: "Daily Limit",
 					window: `Resets ${this.dailyResetLabel}`,
-					offNote: `Falls back to the ${this._fmt(DEFAULT_DAILY_CREDIT_LIMIT)}/day org default`,
+					offNote: `Falls back to the ${formatDollarsCompact(DEFAULT_DAILY_CREDIT_LIMIT)}/day (${formatCreditsCount(DEFAULT_DAILY_CREDIT_LIMIT)} credits) org default`,
 					used: this.usage.dailySpent
 				}),
 				this._buildRow({
@@ -268,27 +281,24 @@ export default {
 			return {
 				field,
 				label,
-				unit: "credits",
+				unit: `${formatCreditsCount(capValue)} credits`,
 				touched: f.touched,
 				enabled: f.enabled,
-				displayValue: (Number(f.value) || 0).toLocaleString("en-US"),
-				statusLine: this.isBulk ? window : `${this._fmt(used)} used · ${window}`,
+				displayValue: f.input,
+				statusLine: this.isBulk
+					? window
+					: `${formatDollars(used)} (${formatCreditsCount(used)} credits) used · ${window}`,
 				offNote,
 				over,
-				belowText: over ? `Already ${this._fmt(used)} used against a ${this._fmt(capValue)} cap` : "",
+				belowText: over
+					? `Already ${formatDollars(used)} (${formatCreditsCount(used)} credits) used against a ${formatDollarsCompact(capValue)} cap`
+					: "",
 				underline: over ? "#dc2626" : (f.enabled ? "#d1d5db" : "#e5e7eb"),
 				valueColor: over ? "#dc2626" : (f.enabled ? "#111827" : "#9ca3af"),
 				labelColor: !f.touched ? "#9ca3af" : (f.enabled ? "#6b7280" : "#9ca3af"),
 				unitColor: f.enabled ? "#9ca3af" : "#d1d5db",
 				metaColor: over ? "#dc2626" : "#6b7280"
 			}
-		},
-		_fmt (n) {
-			const num = Number(n) || 0
-			if (num >= 1000) {
-				return `${(num / 1000).toFixed(num % 1000 === 0 ? 0 : 1)}k`
-			}
-			return String(num)
 		},
 		// In bulk mode, the mere act of flipping a toggle is what marks that
 		// field for the request (see canSave/handleSave) — there's no
@@ -303,27 +313,20 @@ export default {
 			this.lockedTouched = true
 			this.locked = next
 		},
-		// Blocks a non-digit keystroke before it ever reaches the input, so
+		// Blocks a non-numeric keystroke before it ever reaches the input, so
 		// typing a letter doesn't even flash on screen — onFieldInput below is
 		// still the real guard (it also has to handle paste).
 		onFieldKeydown (event) {
-			if (event.key.length > 1 || event.metaKey || event.ctrlKey) {
-				return
-			}
-			if (!/[0-9]/.test(event.key)) {
-				event.preventDefault()
-			}
+			onDollarKeydown(event)
 		},
 		onFieldInput (field, event) {
-			const digits = event.target.value.replace(/\D/g, "")
-			const value = digits === "" ? 0 : parseInt(digits, 10)
-			this.fields[field].value = value
-			// Force the DOM back in sync even when the parsed value doesn't
-			// change (e.g. typing a letter while the field is still 0) — Vue's
-			// :value binding only touches the DOM when the bound string
-			// actually differs, so a no-op value change would otherwise leave
-			// whatever non-numeric character the user typed sitting on screen.
-			event.target.value = value.toLocaleString("en-US")
+			const sanitized = sanitizeDollarInput(event.target.value)
+			this.fields[field].input = sanitized
+			this.fields[field].value = parseDollarInput(sanitized)
+			// Force the DOM back in sync even when the sanitized string doesn't
+			// change — Vue's :value binding only touches the DOM when the bound
+			// string actually differs.
+			event.target.value = sanitized
 		},
 		async _fetchUsage () {
 			const [err, res] = await aw(this.$http.get(`/api/openhands/agents/${this.agent.id}/usage-metrics`))

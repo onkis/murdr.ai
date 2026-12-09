@@ -44,7 +44,7 @@
 						th.py-2.pr-2 Name
 						th.py-2.px-2 Team admin
 						th.py-2.px-2 Agent admin
-						th.py-2.px-2 Credit limit
+						th.py-2.px-2 Spend limit
 						th.py-2.pl-2
 				tbody
 					tr.border-t.border-gray-100(
@@ -70,12 +70,15 @@
 								@change="toggleAgentAdmin(user)"
 							)
 						td.py-2.px-2
-							button.text-blue-700(
+							button.text-blue-700.text-left(
 								v-if="!user.role_deleted_at"
 								type="button"
 								class="hover:underline"
 								@click="creditLimitsUser = user"
-							) {{ creditLimitLabel(user) }}
+							)
+								span {{ creditLimitLabel(user) }}
+								span.text-xs.text-gray-400.ml-1(v-if="creditLimitCreditsLabel(user)")
+									| ({{ creditLimitCreditsLabel(user) }})
 							span.text-gray-400(v-else) —
 						td.py-2.pl-2.text-right
 							TgButton(
@@ -99,6 +102,7 @@
 
 <script>
 import UserCreditLimitsModal from "./UserCreditLimitsModal.vue"
+import { formatCreditsCount, formatDollarsCompact } from "./credits.js"
 
 // inviteErrorMessage turns a failed POST /api/user into text for the admin.
 // The handler answers 409 (already a member) and 502 (invite email not sent,
@@ -127,14 +131,6 @@ export function inviteErrorMessage (err) {
 function errorText (err, fallback) {
 	const body = err?.response?.data
 	return typeof body === "string" && body.trim() ? body : fallback
-}
-
-function fmtCredits (n) {
-	const num = Number(n) || 0
-	if (num >= 1000) {
-		return `${(num / 1000).toFixed(num % 1000 === 0 ? 0 : 1)}k`
-	}
-	return String(num)
 }
 
 export default {
@@ -192,9 +188,18 @@ export default {
 			const daily = cl.daily_limit_enabled && cl.daily_limit > 0
 			const weekly = cl.weekly_limit_enabled && cl.weekly_limit > 0
 			const parts = []
-			if (daily) { parts.push(`${fmtCredits(cl.daily_limit)}/day`) }
-			if (weekly) { parts.push(`${fmtCredits(cl.weekly_limit)}/wk`) }
+			if (daily) { parts.push(`${formatDollarsCompact(cl.daily_limit)}/day`) }
+			if (weekly) { parts.push(`${formatDollarsCompact(cl.weekly_limit)}/wk`) }
 			return parts.length ? parts.join(" · ") : "Unlimited"
+		},
+		creditLimitCreditsLabel (user) {
+			const cl = user?.credit_limits || {}
+			const daily = cl.daily_limit_enabled && cl.daily_limit > 0
+			const weekly = cl.weekly_limit_enabled && cl.weekly_limit > 0
+			const parts = []
+			if (daily) { parts.push(formatCreditsCount(cl.daily_limit)) }
+			if (weekly) { parts.push(formatCreditsCount(cl.weekly_limit)) }
+			return parts.length ? `${parts.join(" / ")} credits` : ""
 		},
 		onCreditLimitsSaved (limits) {
 			if (this.creditLimitsUser) {

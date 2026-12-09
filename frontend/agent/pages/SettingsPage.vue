@@ -7,19 +7,23 @@
 	) Only team admins can change settings.
 
 	template(v-else)
-		//- Org credit budget
+		//- Org spend budget
 		section#BudgetSettings.bg-white.rounded-xl.border.border-gray-200.p-6.flex.flex-col.gap-y-4
 			div
-				.text-base.font-semibold.text-gray-800 Max credit budget
+				.text-base.font-semibold.text-gray-800 Max spend budget
 				.text-sm.text-gray-500.mt-1
-					| The most credits your team can spend in total. Agents and users stop when it is reached. Set 0 for no cap.
+					| The most your team can spend in total. Agents and users stop when it is reached. Set 0 for no cap.
 
 			.flex.flex-col.gap-y-1(v-if="usage")
-				.flex.items-baseline.gap-x-2
-					span.text-xl.font-semibold.text-gray-800 {{ formatCredits(usage.spent) }}
+				.flex.items-baseline.gap-x-2.flex-wrap
+					span.text-xl.font-semibold.text-gray-800 {{ formatDollars(usage.spent) }}
 					span.text-sm.text-gray-500(v-if="usage.max_credit_budget > 0")
-						| of {{ formatCredits(usage.max_credit_budget) }} credits spent
-					span.text-sm.text-gray-500(v-else) credits spent (no cap)
+						| of {{ formatDollars(usage.max_credit_budget) }} spent
+					span.text-sm.text-gray-500(v-else) spent (no cap)
+					span.text-xs.text-gray-400(v-if="usage.max_credit_budget > 0")
+						| ({{ formatCreditsCount(usage.spent) }} of {{ formatCreditsCount(usage.max_credit_budget) }} credits)
+					span.text-xs.text-gray-400(v-else)
+						| ({{ formatCreditsCount(usage.spent) }} credits)
 				.rounded-full.w-full.bg-gray-100.h-2(v-if="usage.max_credit_budget > 0")
 					.rounded-full.h-2(
 						:class="usage.budget_reached ? 'bg-red-600' : 'bg-blue-700'"
@@ -29,20 +33,25 @@
 					| Budget reached. Raise it to let agents run again.
 			.text-sm.text-red-600(v-else-if="usageError") {{ usageError }}
 
-			.flex.items-end.gap-x-3
+			.flex.items-end.gap-x-3.flex-wrap
 				label.flex.flex-col.gap-y-1.text-sm.font-medium.text-gray-700(for="maxCreditBudget")
-					| Budget (credits)
-					input#maxCreditBudget.form-input.rounded-lg.border-gray-300.w-48(
-						type="text"
-						inputmode="numeric"
-						:value="budgetInput"
-						@input="onBudgetInput"
-					)
+					| Budget (USD)
+					.relative.w-48
+						span.pointer-events-none.absolute.inset-y-0.left-0.flex.items-center.pl-3.text-sm.text-gray-500 $
+						input#maxCreditBudget.form-input.rounded-lg.border-gray-300.w-full.pl-7(
+							type="text"
+							inputmode="decimal"
+							:value="budgetInput"
+							@keydown="onDollarKeydown"
+							@input="onBudgetInput"
+						)
 				TgButton(
 					type="primary"
 					:disabled="savingBudget || !budgetChanged"
 					@click="saveBudget"
 				) {{ savingBudget ? "Saving…" : "Save" }}
+				.text-xs.text-gray-400(class="pb-2.5")
+					| {{ budgetValue > 0 ? `${formatCreditsCount(budgetValue)} credits` : "No cap" }}
 			.text-sm.text-red-600(v-if="budgetError") {{ budgetError }}
 
 		//- Provider keys: model providers and web search
@@ -147,6 +156,15 @@
 </template>
 
 <script>
+import {
+	formatCreditsCount,
+	formatDollarInput,
+	formatDollars,
+	onDollarKeydown,
+	parseDollarInput,
+	sanitizeDollarInput
+} from "./credits.js"
+
 const MAINTENANCE_JOBS = [
 	{
 		path: "/api/admin/update-sandbox-software",
@@ -240,8 +258,7 @@ export default {
 	},
 	computed: {
 		budgetValue () {
-			const digits = String(this.budgetInput).replace(/\D/g, "")
-			return digits === "" ? 0 : parseInt(digits, 10)
+			return parseDollarInput(this.budgetInput)
 		},
 		budgetChanged () {
 			return this.budgetValue !== this.savedBudget
@@ -261,25 +278,25 @@ export default {
 		}
 	},
 	methods: {
-		formatCredits (n) {
-			return new Intl.NumberFormat("en-US").format(Number(n) || 0)
-		},
+		formatDollars,
+		formatCreditsCount,
+		onDollarKeydown,
 		onBudgetInput (event) {
-			const digits = event.target.value.replace(/\D/g, "")
-			this.budgetInput = digits === "" ? "" : this.formatCredits(parseInt(digits, 10))
-			event.target.value = this.budgetInput
+			const sanitized = sanitizeDollarInput(event.target.value)
+			this.budgetInput = sanitized
+			event.target.value = sanitized
 			this.budgetError = ""
 		},
 		async _loadUsage () {
 			const [err, res] = await window.aw(this.$http.get(`/api/org/${this.orgId}/credit-usage`))
 			if (err) {
-				this.usageError = errorText(err, "Could not load credit usage.")
+				this.usageError = errorText(err, "Could not load spend usage.")
 				return
 			}
 			this.usage = res.data
 			this.usageError = ""
 			this.savedBudget = Number(res.data?.max_credit_budget) || 0
-			this.budgetInput = this.formatCredits(this.savedBudget)
+			this.budgetInput = formatDollarInput(this.savedBudget)
 		},
 		async saveBudget () {
 			if (this.savingBudget) { return }

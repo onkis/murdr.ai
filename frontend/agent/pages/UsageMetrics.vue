@@ -19,8 +19,14 @@ template(v-if="metrics")
 					backgroundColor="#cde2fb"
 					:percentage="dailyPercentage"
 				)
-			.flex-none.text-sm.font-light.text-gray-400
-				| {{ (dailyPercentage * 100).toFixed(2) }}% used
+			.flex-none.text-right
+				.text-sm.font-light.text-gray-500
+					template(v-if="hasDailyLimitSummary")
+						| {{ formatDollars(metrics.agent_daily_credits_spent) }} / {{ formatDollarsCompact(metrics.agent_daily_credits_limit) }} &middot; {{ (dailyPercentage * 100).toFixed(2) }}% used
+					template(v-else)
+						| {{ (dailyPercentage * 100).toFixed(2) }}% used
+				.text-xs.font-light.text-gray-400(v-if="hasDailyLimitSummary")
+					| {{ formatCreditsCount(metrics.agent_daily_credits_spent) }} / {{ formatCreditsCount(metrics.agent_daily_credits_limit) }} credits
 
 		.grid.gap-3(
 			class="grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
@@ -31,13 +37,11 @@ template(v-if="metrics")
 			)
 				.text-xs.font-medium
 					| {{ (featureSpendItem?.feature) === "openhands_agent" ? "agent_tokens" : featureSpendItem?.feature }}
-				.flex.items-center.gap-x-1
+				.flex.flex-col
 					.text-xl.font-bold
-						| {{ formatCredits(featureSpendItem?.credits) }}
-					.text-xs.font-light.text-gray-400(
-						class="mt-1"
-					)
-						| Credits
+						| {{ formatDollars(featureSpendItem?.credits) }}
+					.text-xs.font-light.text-gray-400
+						| {{ formatCreditsCount(featureSpendItem?.credits) }} credits
 
 	.flex.flex-col.gap-y-4
 		.flex.flex-none.items-center.w-full(
@@ -55,8 +59,18 @@ template(v-if="metrics")
 					backgroundColor="#cde2fb"
 					:percentage="weeklyPercentage"
 				)
-			.flex-none.text-sm.font-light.text-gray-400
-				| {{ (weeklyPercentage * 100).toFixed(2) }}% used
+			.flex-none.text-right
+				.text-sm.font-light.text-gray-500
+					template(v-if="hasWeeklyLimitSummary")
+						| {{ formatDollars(metrics.agent_weekly_credits_spent) }} / {{ formatDollarsCompact(metrics.agent_weekly_credits_limit) }} &middot; {{ (weeklyPercentage * 100).toFixed(2) }}% used
+					template(v-else-if="hasWeeklySpentSummary")
+						| {{ formatDollars(metrics.agent_weekly_credits_spent) }} spent &middot; no limit
+					template(v-else)
+						| {{ (weeklyPercentage * 100).toFixed(2) }}% used
+				.text-xs.font-light.text-gray-400(v-if="hasWeeklyLimitSummary")
+					| {{ formatCreditsCount(metrics.agent_weekly_credits_spent) }} / {{ formatCreditsCount(metrics.agent_weekly_credits_limit) }} credits
+				.text-xs.font-light.text-gray-400(v-else-if="hasWeeklySpentSummary")
+					| {{ formatCreditsCount(metrics.agent_weekly_credits_spent) }} credits
 
 		//- 📝 Breakdown Weekly
 		.grid.gap-3(
@@ -68,13 +82,11 @@ template(v-if="metrics")
 			)
 				.text-xs.font-medium
 					| {{ (featureSpendItem?.feature) === "openhands_agent" ? "Agent Tokens" : featureSpendItem?.feature }}
-				.flex.items-center.gap-x-1
+				.flex.flex-col
 					.text-xl.font-bold
-						| {{ formatCredits(featureSpendItem?.credits) }}
-					.text-xs.font-light.text-gray-400(
-						class="mt-1"
-					)
-						| Credits
+						| {{ formatDollars(featureSpendItem?.credits) }}
+					.text-xs.font-light.text-gray-400
+						| {{ formatCreditsCount(featureSpendItem?.credits) }} credits
 
 	.flex.flex-col.gap-y-4
 		.flex.flex-none.items-center.w-full(
@@ -83,8 +95,10 @@ template(v-if="metrics")
 			.flex.flex-col
 				.flex-none.text-sm.w-48
 					| Lifetime Usage
-			.flex-auto.text-sm.font-light.text-gray-400
-				| Total: {{ formatCredits(lifetimeTotalCredits) }} Credits
+			.flex-auto.text-sm.font-light.text-gray-500
+				| Total: {{ formatDollars(lifetimeTotalCredits) }}
+				span.text-xs.text-gray-400.ml-1
+					| ({{ formatCreditsCount(lifetimeTotalCredits) }} credits)
 
 		//- 📝 Breakdown Lifetime
 		.grid.gap-3(
@@ -96,13 +110,11 @@ template(v-if="metrics")
 			)
 				.text-xs.font-medium
 					| {{ (featureSpendItem?.feature) === "openhands_agent" ? "Agent Tokens" : featureSpendItem?.feature }}
-				.flex.items-center.gap-x-1
+				.flex.flex-col
 					.text-xl.font-bold
-						| {{ formatCredits(featureSpendItem?.credits) }}
-					.text-xs.font-light.text-gray-400(
-						class="mt-1"
-					)
-						| Credits
+						| {{ formatDollars(featureSpendItem?.credits) }}
+					.text-xs.font-light.text-gray-400
+						| {{ formatCreditsCount(featureSpendItem?.credits) }} credits
 
 //- 📝 Skeleton shown until the first usage-metrics fetch resolves
 template(v-else)
@@ -135,6 +147,7 @@ import dayjs from "dayjs"
 import utc from "dayjs/plugin/utc"
 import timezone from "dayjs/plugin/timezone"
 import ProgressBar from "../components/ProgressBar.vue"
+import { formatCreditsCount, formatDollars, formatDollarsCompact } from "./credits.js"
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -171,6 +184,20 @@ export default {
 		},
 		weeklyPercentage () {
 			return this.metrics?.agent_weekly_credits_used_percentage || 0
+		},
+		hasDailyLimitSummary () {
+			return typeof this.metrics?.agent_daily_credits_spent === "number" &&
+				typeof this.metrics?.agent_daily_credits_limit === "number" &&
+				this.metrics.agent_daily_credits_limit > 0
+		},
+		hasWeeklyLimitSummary () {
+			return typeof this.metrics?.agent_weekly_credits_spent === "number" &&
+				typeof this.metrics?.agent_weekly_credits_limit === "number" &&
+				this.metrics.agent_weekly_credits_limit > 0
+		},
+		hasWeeklySpentSummary () {
+			return typeof this.metrics?.agent_weekly_credits_spent === "number" &&
+				(!this.metrics?.agent_weekly_credits_limit)
 		},
 		lifetimeTotalCredits () {
 			return (this.metrics?.agent_credits_by_feature_absolute || [])
@@ -223,14 +250,9 @@ export default {
 	},
 
 	methods: {
-		// Credits >= 1000 render as e.g. "1.00k" instead of the raw number.
-		formatCredits (credits) {
-			if (typeof credits !== "number") { return credits }
-			if (credits >= 1000) {
-				return `${(credits / 1000).toFixed(2)}k`
-			}
-			return credits
-		},
+		formatDollars,
+		formatDollarsCompact,
+		formatCreditsCount,
 
 		async _fetchUsageMetrics () {
 			if (!this.agentId) { return }

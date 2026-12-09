@@ -816,6 +816,7 @@ import {
 	POLL_INTERVAL_MS,
 	MESSAGE_POLL_INTERVAL_MS
 } from "./models.js"
+import { formatCreditsCount, formatDollars } from "./credits.js"
 
 const { $confirm } = window
 
@@ -1244,18 +1245,12 @@ export default {
 		},
 		// creditsSpentTodayLabel formats displayedCreditsSpent (the animated
 		// value, see the dailyCreditsSpent watcher) for the footer line —
-		// "…" before the first fetch resolves, "0" for a real zero (since
-		// $formatNumber(0) returns "" via its falsy short-circuit), compact
-		// "1k"/"1.1k"/"15k" at 1000+ (see formatCompactCredits), otherwise
-		// $formatNumber's comma-separated digits.
+		// null before the first fetch resolves, otherwise "$X.XX (N credits)".
 		creditsSpentTodayLabel () {
 			if (this.displayedCreditsSpent == null) {
 				return null
 			}
-			if (this.displayedCreditsSpent === 0) {
-				return "0"
-			}
-			return formatCompactCredits(this.displayedCreditsSpent) || this.$formatNumber(this.displayedCreditsSpent)
+			return `${formatDollars(this.displayedCreditsSpent)} (${formatCreditsCount(this.displayedCreditsSpent)} credits)`
 		}
 	},
 	watch: {

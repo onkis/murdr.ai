@@ -16,42 +16,64 @@ ModalWrapper(
 
 		.flex.flex-col.gap-y-2
 			.flex.items-center.justify-between.gap-x-2
-				.text-sm.font-medium.text-gray-700 Credit Limits
+				.text-sm.font-medium.text-gray-700 Spending Limits (USD)
 				.text-xs.text-gray-400(v-if="isLocked")
 					| Locked by your agent admin
 			.grid.grid-cols-3.gap-x-3
 				div
 					label.block.text-xs.text-gray-500.mb-1 Daily
-					input.w-full.rounded-md.border.border-gray-300.px-2.text-sm(
-						class="py-1.5"
-						:class="{ 'bg-gray-50 text-gray-400': isLocked }"
-						type="number"
-						min="0"
-						:readonly="isLocked"
-						v-model.number="creditLimits.daily_limit"
-					)
+					.relative
+						span.pointer-events-none.absolute.inset-y-0.left-0.flex.items-center.pl-2.text-sm(
+							:class="isLocked ? 'text-gray-400' : 'text-gray-500'"
+						) $
+						input.w-full.rounded-md.border.border-gray-300.pl-5.pr-2.text-sm(
+							class="py-1.5"
+							:class="{ 'bg-gray-50 text-gray-400': isLocked }"
+							type="text"
+							inputmode="decimal"
+							:readonly="isLocked"
+							:value="creditLimitInputs.daily_limit"
+							@keydown="onDollarKeydown"
+							@input="onLimitInput('daily_limit', $event)"
+						)
+					.text-xs.text-gray-400.mt-1
+						| {{ limitCredits.daily_limit > 0 ? `${formatCreditsCount(limitCredits.daily_limit)} credits` : "0 = $35 default" }}
 				div
 					label.block.text-xs.text-gray-500.mb-1 Weekly
-					input.w-full.rounded-md.border.border-gray-300.px-2.text-sm(
-						class="py-1.5"
-						:class="{ 'bg-gray-50 text-gray-400': isLocked }"
-						type="number"
-						min="0"
-						:readonly="isLocked"
-						v-model.number="creditLimits.weekly_limit"
-					)
-					.text-xs.text-gray-300.mt-1 0 = no limit
+					.relative
+						span.pointer-events-none.absolute.inset-y-0.left-0.flex.items-center.pl-2.text-sm(
+							:class="isLocked ? 'text-gray-400' : 'text-gray-500'"
+						) $
+						input.w-full.rounded-md.border.border-gray-300.pl-5.pr-2.text-sm(
+							class="py-1.5"
+							:class="{ 'bg-gray-50 text-gray-400': isLocked }"
+							type="text"
+							inputmode="decimal"
+							:readonly="isLocked"
+							:value="creditLimitInputs.weekly_limit"
+							@keydown="onDollarKeydown"
+							@input="onLimitInput('weekly_limit', $event)"
+						)
+					.text-xs.text-gray-400.mt-1
+						| {{ limitCredits.weekly_limit > 0 ? `${formatCreditsCount(limitCredits.weekly_limit)} credits` : "0 = no limit" }}
 				div
-					label.block.text-xs.text-gray-500.mb-1 Absolute
-					input.w-full.rounded-md.border.border-gray-300.px-2.text-sm(
-						class="py-1.5"
-						:class="{ 'bg-gray-50 text-gray-400': isLocked }"
-						type="number"
-						min="0"
-						:readonly="isLocked"
-						v-model.number="creditLimits.absolute_limit"
-					)
-					.text-xs.text-gray-300.mt-1 0 = no limit
+					label.block.text-xs.text-gray-500.mb-1 Lifetime
+					.relative
+						span.pointer-events-none.absolute.inset-y-0.left-0.flex.items-center.pl-2.text-sm(
+							:class="isLocked ? 'text-gray-400' : 'text-gray-500'"
+						) $
+						input.w-full.rounded-md.border.border-gray-300.pl-5.pr-2.text-sm(
+							class="py-1.5"
+							:class="{ 'bg-gray-50 text-gray-400': isLocked }"
+							type="text"
+							inputmode="decimal"
+							:readonly="isLocked"
+							:value="creditLimitInputs.absolute_limit"
+							@keydown="onDollarKeydown"
+							@input="onLimitInput('absolute_limit', $event)"
+						)
+					.text-xs.text-gray-400.mt-1
+						| {{ limitCredits.absolute_limit > 0 ? `${formatCreditsCount(limitCredits.absolute_limit)} credits` : "0 = no limit" }}
 
 		.mt-1.flex.justify-end.gap-x-2
 			TgButton(
@@ -70,6 +92,13 @@ ModalWrapper(
 <script>
 import ModalWrapper from "../components/ModalWrapper.vue"
 import AgentForm from "./AgentForm.vue"
+import {
+	formatCreditsCount,
+	formatDollarInput,
+	onDollarKeydown,
+	parseDollarInput,
+	sanitizeDollarInput
+} from "./credits.js"
 
 const aw = window.aw
 
@@ -93,6 +122,9 @@ export default {
 		// touching the field preserves the stored value on the backend.
 		const modelProvider = s.api_key ? "api_key" : "tiga"
 		const cl = this.agent.agent_credit_limits || {}
+		const dailyCredits = cl.daily_limit_enabled ? (Number(cl.daily_limit) || 0) : 0
+		const weeklyCredits = cl.weekly_limit_enabled ? (Number(cl.weekly_limit) || 0) : 0
+		const absoluteCredits = cl.absolute_limit_enabled ? (Number(cl.absolute_limit) || 0) : 0
 		return {
 			open: true,
 			submitting: false,
@@ -104,10 +136,15 @@ export default {
 				baseUrl: s.base_url || ""
 			},
 			previousProvider: modelProvider,
-			creditLimits: {
-				daily_limit: cl.daily_limit || 0,
-				weekly_limit: cl.weekly_limit || 0,
-				absolute_limit: cl.absolute_limit || 0
+			creditLimitInputs: {
+				daily_limit: formatDollarInput(dailyCredits),
+				weekly_limit: formatDollarInput(weeklyCredits),
+				absolute_limit: formatDollarInput(absoluteCredits)
+			},
+			touchedLimits: {
+				daily_limit: false,
+				weekly_limit: false,
+				absolute_limit: false
 			},
 			isAgentAdmin: !!window.CurrentUser?.role?.permissions?.is_agent_admin,
 			lockedByAdmin: !!cl.is_credit_limit_locked_by_admin
@@ -118,9 +155,42 @@ export default {
 		// the one who locked it); only a non-admin owner is blocked.
 		isLocked () {
 			return this.lockedByAdmin && !this.isAgentAdmin
+		},
+		limitCredits () {
+			return {
+				daily_limit: parseDollarInput(this.creditLimitInputs.daily_limit),
+				weekly_limit: parseDollarInput(this.creditLimitInputs.weekly_limit),
+				absolute_limit: parseDollarInput(this.creditLimitInputs.absolute_limit)
+			}
 		}
 	},
 	methods: {
+		formatCreditsCount,
+		onDollarKeydown,
+		onLimitInput (field, event) {
+			if (this.isLocked) { return }
+			const sanitized = sanitizeDollarInput(event.target.value)
+			this.creditLimitInputs[field] = sanitized
+			this.touchedLimits[field] = true
+			event.target.value = sanitized
+		},
+		_buildCreditLimitsPayload () {
+			const prev = this.agent.agent_credit_limits || {}
+			const next = { ...prev }
+			const pairs = [
+				["daily_limit", "daily_limit_enabled"],
+				["weekly_limit", "weekly_limit_enabled"],
+				["absolute_limit", "absolute_limit_enabled"]
+			]
+			for (const [key, enabledKey] of pairs) {
+				if (this.touchedLimits[key]) {
+					const credits = this.limitCredits[key]
+					next[key] = credits
+					next[enabledKey] = credits > 0
+				}
+			}
+			return next
+		},
 		async handleSave () {
 			const form = this.$refs.form
 			if (!form.isValid() || this.submitting) {
@@ -152,7 +222,7 @@ export default {
 				// Locked agents keep their existing limits — the backend
 				// would reject a non-admin's agent_credit_limits anyway, but
 				// omitting it here skips the round trip to the 403 path.
-				...(this.isLocked ? {} : { agent_credit_limits: this.creditLimits })
+				...(this.isLocked ? {} : { agent_credit_limits: this._buildCreditLimitsPayload() })
 			}, { loading: 250 }))
 			this.submitting = false
 

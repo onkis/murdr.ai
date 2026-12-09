@@ -127,7 +127,7 @@ describe("UsageMetrics", () => {
 		expect(wrapper.text()).toContain("Daily Limit")
 	})
 
-	it("lifetimeTotalCredits sums agent_credits_by_feature_absolute", async () => {
+	it("lifetimeTotalCredits sums agent_credits_by_feature_absolute and renders dollars with credits", async () => {
 		const http = makeHttp()
 		http.get.mockResolvedValueOnce({
 			data: makeMetrics({
@@ -140,7 +140,8 @@ describe("UsageMetrics", () => {
 		const wrapper = await mountPage(http, "agent-1")
 
 		expect(wrapper.vm.lifetimeTotalCredits).toBe(350)
-		expect(wrapper.text()).toContain("Total: 350 Credits")
+		expect(wrapper.text()).toContain("Total: $0.35")
+		expect(wrapper.text()).toContain("(350 credits)")
 	})
 
 	it("lifetimeTotalCredits is 0 when the absolute array is empty or missing", async () => {
@@ -148,17 +149,19 @@ describe("UsageMetrics", () => {
 		http.get.mockResolvedValueOnce({ data: makeMetrics({ agent_credits_by_feature_absolute: [] }) })
 		const wrapperEmpty = await mountPage(http, "agent-1")
 		expect(wrapperEmpty.vm.lifetimeTotalCredits).toBe(0)
-		expect(wrapperEmpty.text()).toContain("Total: 0 Credits")
+		expect(wrapperEmpty.text()).toContain("Total: $0.00")
+		expect(wrapperEmpty.text()).toContain("(0 credits)")
 
 		const metricsWithoutAbsolute = makeMetrics()
 		delete metricsWithoutAbsolute.agent_credits_by_feature_absolute
 		http.get.mockResolvedValueOnce({ data: metricsWithoutAbsolute })
 		const wrapperMissing = await mountPage(http, "agent-2")
 		expect(wrapperMissing.vm.lifetimeTotalCredits).toBe(0)
-		expect(wrapperMissing.text()).toContain("Total: 0 Credits")
+		expect(wrapperMissing.text()).toContain("Total: $0.00")
+		expect(wrapperMissing.text()).toContain("(0 credits)")
 	})
 
-	it("renders the daily feature breakdown with formatCredits applied and openhands_agent relabeled to lowercase agent_tokens", async () => {
+	it("renders the daily feature breakdown in dollars with exact credits and openhands_agent relabeled to lowercase agent_tokens", async () => {
 		const http = makeHttp()
 		http.get.mockResolvedValueOnce({
 			data: makeMetrics({
@@ -174,11 +177,13 @@ describe("UsageMetrics", () => {
 
 		expect(wrapper.text()).toContain("agent_tokens")
 		expect(wrapper.text()).not.toContain("Agent Tokens")
-		expect(wrapper.text()).toContain("1.50k")
-		expect(wrapper.text()).toContain("42")
+		expect(wrapper.text()).toContain("$1.50")
+		expect(wrapper.text()).toContain("1,500 credits")
+		expect(wrapper.text()).toContain("$0.04")
+		expect(wrapper.text()).toContain("42 credits")
 	})
 
-	it("renders the weekly feature breakdown with formatCredits applied and openhands_agent relabeled to Agent Tokens", async () => {
+	it("renders the weekly feature breakdown in dollars with exact credits and openhands_agent relabeled to Agent Tokens", async () => {
 		const http = makeHttp()
 		http.get.mockResolvedValueOnce({
 			data: makeMetrics({
@@ -192,10 +197,11 @@ describe("UsageMetrics", () => {
 		const wrapper = await mountPage(http, "agent-1")
 
 		expect(wrapper.text()).toContain("Agent Tokens")
-		expect(wrapper.text()).toContain("3.20k")
+		expect(wrapper.text()).toContain("$3.20")
+		expect(wrapper.text()).toContain("3,200 credits")
 	})
 
-	it("renders the lifetime feature breakdown with formatCredits applied and openhands_agent relabeled to Agent Tokens", async () => {
+	it("renders the lifetime feature breakdown in dollars with exact credits and openhands_agent relabeled to Agent Tokens", async () => {
 		const http = makeHttp()
 		http.get.mockResolvedValueOnce({
 			data: makeMetrics({
@@ -209,20 +215,28 @@ describe("UsageMetrics", () => {
 		const wrapper = await mountPage(http, "agent-1")
 
 		expect(wrapper.text()).toContain("Agent Tokens")
-		expect(wrapper.text()).toContain("999")
-		expect(wrapper.text()).not.toContain("999k")
+		expect(wrapper.text()).toContain("$1.00")
+		expect(wrapper.text()).toContain("999 credits")
 	})
 
-	it("formatCredits handles the >=1000 boundary and non-number passthrough", async () => {
+	it("renders spent vs limit in dollars and credits when daily/weekly spent and limits are present", async () => {
 		const http = makeHttp()
-		http.get.mockResolvedValueOnce({ data: makeMetrics() })
+		http.get.mockResolvedValueOnce({
+			data: makeMetrics({
+				agent_daily_credits_spent: 1284,
+				agent_daily_credits_limit: 35000,
+				agent_daily_credits_used_percentage: 1284 / 35000,
+				agent_weekly_credits_spent: 2700,
+				agent_weekly_credits_limit: 100000,
+				agent_weekly_credits_used_percentage: 0.027
+			})
+		})
 		const wrapper = await mountPage(http, "agent-1")
 
-		expect(wrapper.vm.formatCredits(999)).toBe(999)
-		expect(wrapper.vm.formatCredits(1000)).toBe("1.00k")
-		expect(wrapper.vm.formatCredits(1500)).toBe("1.50k")
-		expect(wrapper.vm.formatCredits(undefined)).toBeUndefined()
-		expect(wrapper.vm.formatCredits(null)).toBeNull()
+		expect(wrapper.text()).toContain("$1.28 / $35")
+		expect(wrapper.text()).toContain("1,284 / 35,000 credits")
+		expect(wrapper.text()).toContain("$2.70 / $100")
+		expect(wrapper.text()).toContain("2,700 / 100,000 credits")
 	})
 
 	it("renders openhands_agent with the section-specific label in all three grids simultaneously", async () => {

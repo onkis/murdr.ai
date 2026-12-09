@@ -74,7 +74,7 @@
 		.text-xs.font-light.text-gray-400(
 			v-if="showCreditsUsed && creditsLabel"
 		)
-			| {{ creditsLabel }} Credits Used Today
+			| {{ creditsLabel }} spent today
 
 		.flex.items-center.gap-x-2
 			.relative.group

@@ -39,7 +39,7 @@ describe("UsersPage", () => {
 	})
 	afterEach(() => { delete window.CurrentUser })
 
-	it("lists members with their limits", async () => {
+	it("lists members with their dollar and credit limits", async () => {
 		const http = makeHttp()
 		const wrapper = await mountPage(http)
 		expect(http.get).toHaveBeenCalledWith("/api/users-roles")
@@ -47,7 +47,8 @@ describe("UsersPage", () => {
 		expect(text).toContain("Ada")
 		expect(text).toContain("Bo")
 		expect(text).toContain("Unlimited")
-		expect(text).toContain("2k/day")
+		expect(text).toContain("$2/day")
+		expect(text).toContain("(2,000 credits)")
 	})
 
 	it("sends an invite to POST /api/user and reloads", async () => {

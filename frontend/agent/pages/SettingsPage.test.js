@@ -43,26 +43,30 @@ describe("SettingsPage", () => {
 	})
 	afterEach(() => { delete window.CurrentUser })
 
-	it("shows spent vs budget from credit-usage", async () => {
+	it("shows spent vs budget in dollars with exact credits alongside", async () => {
 		const http = makeHttp()
 		const wrapper = await mountPage(http)
 		expect(http.get).toHaveBeenCalledWith("/api/org/org-1/credit-usage")
-		expect(wrapper.text()).toContain("1,200")
-		expect(wrapper.text()).toContain("of 5,000 credits spent")
-		expect(wrapper.get("#maxCreditBudget").element.value).toBe("5,000")
+		expect(wrapper.text()).toContain("$1.20")
+		expect(wrapper.text()).toContain("of $5.00 spent")
+		expect(wrapper.text()).toContain("(1,200 of 5,000 credits)")
+		expect(wrapper.get("#maxCreditBudget").element.value).toBe("5")
 	})
 
 	it("says when there is no cap and when the budget is reached", async () => {
 		let wrapper = await mountPage(makeHttp({ spent: 10, max_credit_budget: 0, budget_reached: false }))
-		expect(wrapper.text()).toContain("credits spent (no cap)")
+		expect(wrapper.text()).toContain("$0.01")
+		expect(wrapper.text()).toContain("spent (no cap)")
+		expect(wrapper.text()).toContain("(10 credits)")
 		wrapper = await mountPage(makeHttp({ spent: 50, max_credit_budget: 50, budget_reached: true }))
 		expect(wrapper.text()).toContain("Budget reached")
 	})
 
-	it("saves the budget with PUT /api/org/:id", async () => {
+	it("converts a dollar budget input into credits on PUT /api/org/:id", async () => {
 		const http = makeHttp()
 		const wrapper = await mountPage(http)
-		await wrapper.get("#maxCreditBudget").setValue("12,500")
+		await wrapper.get("#maxCreditBudget").setValue("12.50")
+		expect(wrapper.text()).toContain("12,500 credits")
 		await wrapper.vm.saveBudget()
 		await flushPromises()
 

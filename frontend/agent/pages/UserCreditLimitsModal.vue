@@ -8,7 +8,7 @@ ModalWrapper(
 		.flex.items-start.justify-between.gap-x-2
 			div
 				.text-lg.font-semibold.text-gray-900
-					| Credit Limits
+					| Spending Limits
 				.text-xs.font-light.text-gray-500(
 					class="mt-0.5"
 				)
@@ -21,7 +21,7 @@ ModalWrapper(
 			)
 
 		.text-xs.font-light.text-gray-500
-			| Covers credits {{ isBulk ? "each user" : "this user" }} spends directly and through every agent they own.
+			| Covers what {{ isBulk ? "each user" : "this user" }} spends directly and through every agent they own.
 
 		.text-xs.font-medium.rounded(
 			v-if="isBulk && mixed"
@@ -47,13 +47,16 @@ ModalWrapper(
 						@changed="toggleField(row.field, $event)"
 					)
 
-				.flex.items-baseline.gap-x-2.border-b-2(
+				.flex.items-baseline.gap-x-1.border-b-2(
 					class="pb-1"
 					:style="{ borderColor: row.over ? '#dc2626' : (row.enabled ? '#d1d5db' : '#e5e7eb') }"
 				)
+					span.credit-limit-input.flex-none.select-none(
+						:style="{ color: row.over ? '#dc2626' : (row.enabled ? '#111827' : '#9ca3af') }"
+					) $
 					input.credit-limit-input.flex-1.min-w-0.border-0.outline-none.bg-transparent(
 						type="text"
-						inputmode="numeric"
+						inputmode="decimal"
 						class="focus:ring-0 focus:outline-0"
 						:readonly="!row.enabled"
 						:value="row.displayValue"
@@ -61,7 +64,7 @@ ModalWrapper(
 						@keydown="onFieldKeydown"
 						@input="onFieldInput(row.field, $event)"
 					)
-					span.flex-none.text-xs(:class="row.enabled ? 'text-gray-400' : 'text-gray-300'")
+					span.flex-none.text-xs.whitespace-nowrap(:class="row.enabled ? 'text-gray-400' : 'text-gray-300'")
 						| {{ row.unit }}
 				.text-xs.font-light(
 					v-if="row.enabled"
@@ -94,6 +97,14 @@ import ModalWrapper from "../components/ModalWrapper.vue"
 import TgButton from "../components/tg_base/TgButton.vue"
 import TgToggle from "../components/tg_base/TgToggle.vue"
 import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import {
+	formatCreditsCount,
+	formatDollarInput,
+	formatDollars,
+	onDollarKeydown,
+	parseDollarInput,
+	sanitizeDollarInput
+} from "./credits.js"
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -135,14 +146,16 @@ export default {
 	emits: ["close", "saved", "confirmed"],
 	data () {
 		const cl = this.user?.credit_limits || this.initialLimits || {}
+		const dailyCredits = Number(cl.daily_limit) || 0
+		const weeklyCredits = Number(cl.weekly_limit) || 0
 		return {
 			open: true,
 			submitting: false,
 			// Each field keeps its number while toggled off, so turning a limit
 			// back on restores the last cap (UserCreditLimitSettings stores both).
 			fields: {
-				dailyLimit: { enabled: !!cl.daily_limit_enabled, value: Number(cl.daily_limit) || 0 },
-				weeklyLimit: { enabled: !!cl.weekly_limit_enabled, value: Number(cl.weekly_limit) || 0 }
+				dailyLimit: { enabled: !!cl.daily_limit_enabled, input: formatDollarInput(dailyCredits), value: dailyCredits },
+				weeklyLimit: { enabled: !!cl.weekly_limit_enabled, input: formatDollarInput(weeklyCredits), value: weeklyCredits }
 			},
 			nowTick: Date.now()
 		}
@@ -194,37 +207,27 @@ export default {
 			return {
 				field,
 				label,
-				unit: "credits",
+				unit: `${formatCreditsCount(cap)} credits`,
 				enabled: f.enabled,
-				displayValue: cap.toLocaleString("en-US"),
-				statusLine: hasUsage ? `${this._fmt(used)} used · ${window}` : window,
+				displayValue: f.input,
+				statusLine: hasUsage
+					? `${formatDollars(used)} (${formatCreditsCount(used)} credits) used · ${window}`
+					: window,
 				over: hasUsage && f.enabled && cap > 0 && used >= cap
 			}
-		},
-		_fmt (n) {
-			const num = Number(n) || 0
-			if (num >= 1000) {
-				return `${(num / 1000).toFixed(num % 1000 === 0 ? 0 : 1)}k`
-			}
-			return String(num)
 		},
 		toggleField (field, next) {
 			this.fields[field].enabled = next
 		},
 		onFieldKeydown (event) {
-			if (event.key.length > 1 || event.metaKey || event.ctrlKey) {
-				return
-			}
-			if (!/[0-9]/.test(event.key)) {
-				event.preventDefault()
-			}
+			onDollarKeydown(event)
 		},
 		onFieldInput (field, event) {
-			const digits = event.target.value.replace(/\D/g, "")
-			const value = digits === "" ? 0 : parseInt(digits, 10)
-			this.fields[field].value = value
-			// Keep the DOM in sync even when the parsed value doesn't change.
-			event.target.value = value.toLocaleString("en-US")
+			const sanitized = sanitizeDollarInput(event.target.value)
+			this.fields[field].input = sanitized
+			this.fields[field].value = parseDollarInput(sanitized)
+			// Keep the DOM in sync even when the sanitized string doesn't change.
+			event.target.value = sanitized
 		},
 		async handleSave () {
 			if (this.submitting) {
@@ -251,11 +254,11 @@ export default {
 			const [err, res] = await aw(this.$http.put(`/api/role/${this.user.role_id}/credit-limits`, payload))
 			this.submitting = false
 			if (err) {
-				AlertManager.error("Failed to save credit limits")
+				AlertManager.error("Failed to save spending limits")
 				return console.error("failed to save credit limits | UserCreditLimitsModal#handleSave", err)
 			}
 
-			AlertManager.success(`${this.user.user_name} credit limits updated`)
+			AlertManager.success(`${this.user.user_name} spending limits updated`)
 			this.$emit("saved", res?.data || payload)
 			this.close()
 		},
