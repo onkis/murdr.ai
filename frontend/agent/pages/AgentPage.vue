@@ -382,6 +382,9 @@
 					v-if="messages.length"
 				)
 					.w-full.max-w-3xl.mx-auto
+						//- An imported thread: say so, and what the next message does.
+						.imported-thread-note.text-xs.text-gray-500.mb-2.px-1(v-if="importedThreadNote")
+							| {{ importedThreadNote }}
 						AttachmentTextarea(
 							v-model="input"
 							:disabled="agent.status !== STATUS.RUNNING || submitting || isRunning"
@@ -551,6 +554,10 @@
 							@click="resetSecretForm"
 						)
 							span Cancel
+			AgentImportCard(
+				:agent-id="agent.id"
+				@imported="_fetchThreads"
+			)
 			//- //- MCP section
 			//- div
 			//- 	.text-base.font-semibold.text-gray-800.mb-1 MCP
@@ -613,6 +620,7 @@ import {
 import AttachmentTextarea from "./AttachmentTextarea.vue"
 import AgentThreadSidebar from "./AgentThreadSidebar.vue"
 import AgentThreadSearchResults from "./AgentThreadSearchResults.vue"
+import AgentImportCard from "./AgentImportCard.vue"
 import TigaLabsSearchInput from "../components/TigaLabsSearchInput.vue"
 import EditAgentModal from "./EditAgentModal.vue"
 import { formatSize } from "./fileSize.js"
@@ -629,6 +637,11 @@ export const AGENT_NAME_SAVE_DEBOUNCE_MS = 600
 export const CREDIT_LIMITS_SAVE_DEBOUNCE_MS = 600
 export const ACTIVITY_DELAY_MS = 700
 export const PROMPT_TYPE_INTERVAL_MS = 40
+// What an imported thread's import_source is called, and the
+// source_metadata.source of the messages that came with it.
+const IMPORT_SOURCE_LABELS = { claude: "Claude" }
+const IMPORTED_MESSAGE_SOURCE = "thread_import"
+
 export const AGENT_TABS = ["messages", "customize", "memory", "scheduled", "usage", "terminal"]
 export const SUGGESTED_PROMPTS = [
 	"Schedule a weekly summary of release notes for the tools we use, every Monday at 9am, and flag anything that needs action",
@@ -1071,6 +1084,7 @@ export default {
 		AgentTerminalTab,
 		AgentThreadSidebar,
 		AgentThreadSearchResults,
+		AgentImportCard,
 		TigaLabsSearchInput,
 		UsageMetrics,
 		ScheduledTasksPanel,
@@ -1240,6 +1254,20 @@ export default {
 		},
 		isSearching () {
 			return !!this.threadSearch.trim()
+		},
+		// importedThreadNote is shown above the message box of a thread that
+		// was imported from another product. The agent is given the imported
+		// messages with the first message sent here; a prompt that was not
+		// imported means that has been sent.
+		importedThreadNote () {
+			const thread = this.threads.find(t => t.id === this.selectedThreadId)
+			const source = IMPORT_SOURCE_LABELS[thread?.import_source]
+			if (!source) { return "" }
+			const continued = this.messages.some(m =>
+				isUserPrompt(m) && m.source_metadata?.source !== IMPORTED_MESSAGE_SOURCE)
+			return thread.import_context_pending && !continued
+				? `Imported from ${source}. Your next message sends this conversation to the agent as context.`
+				: `Imported from ${source}.`
 		},
 		conversationItems () {
 			const liveText = {}

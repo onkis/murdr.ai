@@ -143,6 +143,7 @@ There is no automated end-to-end test of a real install. After setting one up, c
 - [ ] **Delegate**: in **Working Groups**, create a group with a lead and a specialist (give the specialist a role). Ask the lead to hand a task to the specialist; the specialist gets a "Task from …" thread and the lead's thread receives the result.
 - [ ] **Board post**: in the group's board, post an update by hand, and ask an agent in the group to post one; both show on the board.
 - [ ] **Scheduled task, run now**: on an agent's **Scheduled Tasks** tab, create a task and click its **Run now** (play) button; a run starts and finishes in a new thread.
+- [ ] **Import conversations**: on an agent's **Customize** tab, choose the `conversations-000.zip` of a claude.ai export and click **Import**; the conversations appear as threads, and choosing the file again imports nothing new. Send a message in one and check the agent knows what was said before.
 
 ## How sandboxes are isolated
 

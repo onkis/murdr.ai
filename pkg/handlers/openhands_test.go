@@ -54,6 +54,7 @@ func newOpenHandsTestApp(userID, orgID uuid.UUID) *fiber.App {
 	app.Get("/agents/:id/usage-metrics", inject(handlers.GetOpenHandsAgentUsageMetrics))
 	app.Get("/thread/:id/messages/history", inject(handlers.ListOpenHandsMessageHistory))
 	app.Get("/agents/:id/threads/search", inject(handlers.SearchOpenHandsThreads))
+	app.Post("/agents/:id/threads/import", inject(handlers.ImportOpenHandsThreads))
 	return app
 }
 
@@ -78,6 +79,7 @@ func newOpenHandsScopedTestApp(userID, orgID uuid.UUID, isAgentAdmin bool) *fibe
 	app.Get("/agents/:id", inject(handlers.GetOpenHandsAgent))
 	app.Put("/agents/:id", inject(handlers.UpdateOpenHandsAgent))
 	app.Get("/agents/:id/threads/search", inject(handlers.SearchOpenHandsThreads))
+	app.Post("/agents/:id/threads/import", inject(handlers.ImportOpenHandsThreads))
 	return app
 }
 

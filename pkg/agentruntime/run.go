@@ -127,6 +127,9 @@ func RunAgentMessage(ctx context.Context, db *gorm.DB, agentID, threadID, parent
 	// SubmitOpenHandsMessage already stored and published the user-prompt row.
 	// This function adds assistant rows under that row.
 	parentID := parentUserMsgID
+	// An imported thread's first run carries the imported messages: pi has
+	// no session for them. The stored prompt row is left as the user wrote it.
+	prompt, carriesImport := importedTranscriptPrompt(db, threadID, parentID, prompt)
 	log.Printf("run pi for agent %s (parent %s) in sandbox %q", cfg.ID, parentID, cfg.Settings.SandboxName)
 
 	// 2. Get the shared sandbox client and check that the sandbox exists.
@@ -208,6 +211,11 @@ func RunAgentMessage(ctx context.Context, db *gorm.DB, agentID, threadID, parent
 		}
 	}
 	runOK = run.finalizeExit(ctx, client, streamErr)
+	if runOK && carriesImport {
+		// pi's session now holds the imported messages. A failed run leaves
+		// the mark, so the next one carries them again.
+		clearImportContextPending(db, threadID)
+	}
 	// The agent may have installed a skill for itself during the run; the
 	// worker adds it to the Contexts library (ReconcileAgentSkills).
 	if err := PushAgentSkillScanJob(cfg.ID); err != nil {

@@ -2107,3 +2107,70 @@ describe("conversation search", () => {
 		expect(wrapper.find(".thread-search-result").exists()).toBe(false)
 	})
 })
+
+describe("imported threads", () => {
+	const agent = { id: "agent-1", name: "A", status: STATUS.RUNNING, settings: {} }
+	const imported = (id, kind, extra = {}) => ({
+		id,
+		agent_convo_thread_id: "t-1",
+		role: kind === "user_prompt" ? "user" : "assistant",
+		kind,
+		status: "completed",
+		content: id,
+		created_at: new Date(Date.UTC(2026, 2, 1, 12, 0, Number(id.slice(2)))).toISOString(),
+		source_metadata: { source: "thread_import" },
+		...extra
+	})
+	const history = [imported("m-1", "user_prompt"), imported("m-2", "assistant_text", { parent_user_message_id: "m-1" })]
+
+	afterEach(async () => {
+		for (const w of activeWrappers) {
+			if (w.vm && !w.vm._isUnmounted) { w.unmount() }
+		}
+		activeWrappers = []
+		await flushPromises()
+	})
+
+	async function mountThread (threadFields, messages = history) {
+		const http = makeHttp()
+		seedLoad(http, agent, {
+			threads: [{ ...makeThread("t-1", "Imported"), ...threadFields }],
+			messagesByThread: { "t-1": messages }
+		})
+		const wrapper = await mountPage(http, "agent-1", { thread: "t-1" })
+		return { http, wrapper }
+	}
+
+	it("says where an imported thread came from and what the next message does", async () => {
+		const { wrapper } = await mountThread({ import_source: "claude", import_context_pending: true })
+		expect(wrapper.find(".imported-thread-note").text())
+			.toBe("Imported from Claude. Your next message sends this conversation to the agent as context.")
+	})
+
+	it("drops the promise once a message has been sent here or the agent has the context", async () => {
+		const sent = { ...imported("m-3", "user_prompt"), source_metadata: {} }
+		let page = await mountThread({ import_source: "claude", import_context_pending: true }, [...history, sent])
+		expect(page.wrapper.find(".imported-thread-note").text()).toBe("Imported from Claude.")
+
+		page = await mountThread({ import_source: "claude", import_context_pending: false })
+		expect(page.wrapper.find(".imported-thread-note").text()).toBe("Imported from Claude.")
+	})
+
+	it("shows no note on a thread that was not imported", async () => {
+		const { wrapper } = await mountThread({ import_source: "", import_context_pending: false })
+		expect(wrapper.find(".imported-thread-note").exists()).toBe(false)
+	})
+
+	it("offers the import in the Customize tab and reloads the threads after one", async () => {
+		const { http, wrapper } = await mountThread({})
+		const card = wrapper.findComponent({ name: "AgentImportCard" })
+		expect(wrapper.find("#CustomizeTab #ImportConversationsCard").exists()).toBe(true)
+		expect(card.props("agentId")).toBe("agent-1")
+
+		const threadCalls = () => http.get.mock.calls.filter(([url]) => url === "/api/openhands/agents/agent-1/threads").length
+		const before = threadCalls()
+		card.vm.$emit("imported")
+		await flushPromises()
+		expect(threadCalls()).toBe(before + 1)
+	})
+})

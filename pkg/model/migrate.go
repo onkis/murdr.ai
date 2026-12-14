@@ -76,6 +76,16 @@ func AutoMigrate(db *gorm.DB) error {
 		return scheduledTaskRequestUniq
 	}
 
+	// One thread per imported conversation in an agent; the race-safe backstop
+	// behind ImportAgentThreads' check for conversations already imported.
+	threadImportUniq := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS agent_convo_threads_import_uniq
+												ON "agent_convo_threads" (agent_config_id, import_source, import_key)
+												WHERE import_key <> '';`).Error
+	if threadImportUniq != nil {
+		log.Println(threadImportUniq)
+		return threadImportUniq
+	}
+
 	if searchErr := MigrateAgentMessageSearch(db); searchErr != nil {
 		log.Println("problem creating the conversation search index")
 		log.Println(searchErr)
