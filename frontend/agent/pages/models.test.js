@@ -84,15 +84,15 @@ describe("isTransitioning", () => {
 })
 
 describe("AGENT_MODELS", () => {
-	it("has thirty-two { value, label } options: 10 anthropic, 10 openai, 2 xai, 10 openrouter", () => {
+	it("has thirty-three { value, label } options: 10 anthropic, 10 openai, 2 xai, 11 openrouter", () => {
 		expect(Array.isArray(AGENT_MODELS)).toBe(true)
-		expect(AGENT_MODELS).toHaveLength(32)
+		expect(AGENT_MODELS).toHaveLength(33)
 		const count = prefix => AGENT_MODELS.filter(m => m.value.startsWith(prefix)).length
 		expect(count("anthropic/")).toBe(10)
 		expect(count("openai/")).toBe(10)
 		expect(count("xai/")).toBe(2)
-		expect(count("openrouter/")).toBe(10)
-		expect(new Set(AGENT_MODELS.map(m => m.value)).size).toBe(32)
+		expect(count("openrouter/")).toBe(11)
+		expect(new Set(AGENT_MODELS.map(m => m.value)).size).toBe(33)
 		for (const opt of AGENT_MODELS) {
 			expect(typeof opt.value).toBe("string")
 			expect(opt.value.length).toBeGreaterThan(0)

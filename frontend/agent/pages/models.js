@@ -40,6 +40,7 @@ export const AGENT_MODELS = [
 	{ value: "openrouter/google/gemini-3.8-flash", label: "Gemini 3.8 Flash" },
 	{ value: "openrouter/deepseek/deepseek-v4-pro", label: "DeepSeek V4 Pro" },
 	{ value: "openrouter/deepseek/deepseek-v4.1-flash", label: "DeepSeek V4.1 Flash" },
+	{ value: "openrouter/deepseek/deepseek-v4.1-flash-1214", label: "DeepSeek V4.1 Flash 1214" },
 	{ value: "openrouter/qwen/qwen4-max", label: "Qwen4 Max" },
 	{ value: "openrouter/moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro" },
 	{ value: "openrouter/z-ai/glm-5.3", label: "GLM 5.3" },
