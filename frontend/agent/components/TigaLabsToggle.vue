@@ -3,17 +3,17 @@ Switch(
     v-model="enabled"
     :class=`[
 				isEnabled ? 'cursor-pointer' : 'pointer-events-none cursor-not-allowed opacity-50',
-        enabled ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-200 hover:bg-gray-300',
+        enabled ? 'bg-murdr-violet hover:bg-murdr-violet-bright' : 'bg-murdr-border hover:bg-murdr-border-strong',
 				deleteHovered ? 'bg-red-600' : '',
         containerSizeClasses,
-        'relative inline-flex flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-toggle-active focus:ring-offset-2'
+        'relative inline-flex flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-murdr-violet focus:ring-offset-2 focus:ring-offset-murdr-feather'
     ]`
 )
 	span( class="sr-only ") Use setting
 	span(
 		aria-hidden="true"
 		:class=`[
-			enabled ? toggleTranslateClass + ' bg-white' : 'translate-x-0 bg-blue-600',
+			enabled ? toggleTranslateClass + ' bg-white' : 'translate-x-0 bg-murdr-muted',
 			toggleSizeClasses,
 			'pointer-events-none inline-block transform rounded-full shadow ring-0 transition duration-200 ease-in-out'
 		]`

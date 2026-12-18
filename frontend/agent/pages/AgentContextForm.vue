@@ -7,15 +7,15 @@
 		placeholder="outreach-skill"
 		:err-message="displayNameError"
 	)
-	.text-xs.text-gray-400(
+	.text-xs.text-murdr-subtle(
 		v-if="mode === 'create' && slugPreview"
 		class="-mt-2"
 	)
 		span.font-mono {{ slugPreview }}
 
 	.flex.flex-col.gap-y-1
-		label.text-sm.font-medium.text-gray-700(for="agentContextType") Type
-		select.w-full.rounded-lg.border.border-gray-300.py-2.px-4.text-gray-800(
+		label.text-sm.font-medium.text-murdr-muted(for="agentContextType") Type
+		select.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.py-2.px-4.text-murdr-bone(
 			id="agentContextType"
 			v-model="form.type"
 		)
@@ -23,9 +23,9 @@
 			option(value="system_prompt") Core Instructions
 
 	.flex.flex-col.gap-y-1
-		label.text-sm.font-medium.text-gray-700(for="agentContextContent") Content
-		TextAreaAutoGrow.w-full.rounded-lg.border.border-gray-300.text-gray-800(
-			class="py-2 px-4 placeholder:text-gray-400 focus:ring-0"
+		label.text-sm.font-medium.text-murdr-muted(for="agentContextContent") Content
+		TextAreaAutoGrow.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.font-mono.text-sm(
+			class="py-2 px-4 placeholder:text-murdr-subtle focus:ring-0"
 			:style="{ minHeight: contentMinHeight + 'px' }"
 			name="agentContextContent"
 			v-model="form.content"

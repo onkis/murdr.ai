@@ -5,7 +5,7 @@ ModalWrapper(
 	panel-size-classes="my-8 w-full max-w-md"
 )
 	.flex.flex-col.gap-y-4
-		.text-lg.font-semibold.text-gray-900
+		.font-display.text-lg.font-semibold.text-murdr-bone
 			| Edit Agent
 
 		AgentForm(
@@ -16,19 +16,19 @@ ModalWrapper(
 
 		.flex.flex-col.gap-y-2
 			.flex.items-center.justify-between.gap-x-2
-				.text-sm.font-medium.text-gray-700 Spending Limits (USD)
-				.text-xs.text-gray-400(v-if="isLocked")
+				.text-sm.font-medium.text-murdr-bone Spending Limits (USD)
+				.text-xs.text-murdr-muted(v-if="isLocked")
 					| Locked by your agent admin
 			.grid.grid-cols-3.gap-x-3
 				div
-					label.block.text-xs.text-gray-500.mb-1 Daily
+					label.block.text-xs.text-murdr-muted.mb-1 Daily
 					.relative
 						span.pointer-events-none.absolute.inset-y-0.left-0.flex.items-center.pl-2.text-sm(
-							:class="isLocked ? 'text-gray-400' : 'text-gray-500'"
+							:class="isLocked ? 'text-murdr-subtle' : 'text-murdr-muted'"
 						) $
-						input.w-full.rounded-md.border.border-gray-300.pl-5.pr-2.text-sm(
+						input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.pl-5.pr-2.text-sm(
 							class="py-1.5"
-							:class="{ 'bg-gray-50 text-gray-400': isLocked }"
+							:class="{ 'opacity-60 text-murdr-subtle': isLocked }"
 							type="text"
 							inputmode="decimal"
 							:readonly="isLocked"
@@ -36,17 +36,17 @@ ModalWrapper(
 							@keydown="onDollarKeydown"
 							@input="onLimitInput('daily_limit', $event)"
 						)
-					.text-xs.text-gray-400.mt-1
+					.text-xs.text-murdr-subtle.mt-1.font-mono
 						| {{ limitCredits.daily_limit > 0 ? `${formatCreditsCount(limitCredits.daily_limit)} credits` : "0 = $35 default" }}
 				div
-					label.block.text-xs.text-gray-500.mb-1 Weekly
+					label.block.text-xs.text-murdr-muted.mb-1 Weekly
 					.relative
 						span.pointer-events-none.absolute.inset-y-0.left-0.flex.items-center.pl-2.text-sm(
-							:class="isLocked ? 'text-gray-400' : 'text-gray-500'"
+							:class="isLocked ? 'text-murdr-subtle' : 'text-murdr-muted'"
 						) $
-						input.w-full.rounded-md.border.border-gray-300.pl-5.pr-2.text-sm(
+						input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.pl-5.pr-2.text-sm(
 							class="py-1.5"
-							:class="{ 'bg-gray-50 text-gray-400': isLocked }"
+							:class="{ 'opacity-60 text-murdr-subtle': isLocked }"
 							type="text"
 							inputmode="decimal"
 							:readonly="isLocked"
@@ -54,17 +54,17 @@ ModalWrapper(
 							@keydown="onDollarKeydown"
 							@input="onLimitInput('weekly_limit', $event)"
 						)
-					.text-xs.text-gray-400.mt-1
+					.text-xs.text-murdr-subtle.mt-1.font-mono
 						| {{ limitCredits.weekly_limit > 0 ? `${formatCreditsCount(limitCredits.weekly_limit)} credits` : "0 = no limit" }}
 				div
-					label.block.text-xs.text-gray-500.mb-1 Lifetime
+					label.block.text-xs.text-murdr-muted.mb-1 Lifetime
 					.relative
 						span.pointer-events-none.absolute.inset-y-0.left-0.flex.items-center.pl-2.text-sm(
-							:class="isLocked ? 'text-gray-400' : 'text-gray-500'"
+							:class="isLocked ? 'text-murdr-subtle' : 'text-murdr-muted'"
 						) $
-						input.w-full.rounded-md.border.border-gray-300.pl-5.pr-2.text-sm(
+						input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.pl-5.pr-2.text-sm(
 							class="py-1.5"
-							:class="{ 'bg-gray-50 text-gray-400': isLocked }"
+							:class="{ 'opacity-60 text-murdr-subtle': isLocked }"
 							type="text"
 							inputmode="decimal"
 							:readonly="isLocked"
@@ -72,7 +72,7 @@ ModalWrapper(
 							@keydown="onDollarKeydown"
 							@input="onLimitInput('absolute_limit', $event)"
 						)
-					.text-xs.text-gray-400.mt-1
+					.text-xs.text-murdr-subtle.mt-1.font-mono
 						| {{ limitCredits.absolute_limit > 0 ? `${formatCreditsCount(limitCredits.absolute_limit)} credits` : "0 = no limit" }}
 
 		.mt-1.flex.justify-end.gap-x-2

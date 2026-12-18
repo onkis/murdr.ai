@@ -1,16 +1,21 @@
-html
+html(lang="en")
 	head
-		title tiga-bot
+		title murdr.ai
 		meta(charset="utf-8")
 		meta(name='viewport' content='width=device-width, initial-scale=1, user-scalable=no')
+		meta(name='theme-color' content='#0E0F13')
+		//- Pick the light/dark theme before first paint (see frontend/agent/theme.js).
+		script.
+			(function(){try{var p=localStorage.getItem("murdr-theme");if(p==="light"||(p!=="dark"&&window.matchMedia("(prefers-color-scheme: light)").matches)){document.documentElement.setAttribute("data-theme","light");}}catch(e){}})();
 
-		//- Favicon
+		//- Favicons
+		link(rel="icon" type="image/svg+xml" href="/static/favicon.svg")
 		link(rel="icon" type="image/png" href="/static/favicon.png")
 
-		//- Font
-		link(href="https://fonts.googleapis.com/css2?family=Genos:wght@500..700" rel="stylesheet")
+		//- Self-hosted fonts (Sora, Inter, JetBrains Mono)
+		link(rel="stylesheet" href="/static/fonts/fonts.css" type="text/css")
 
-		//- Tailwind CSS
+		//- Tailwind CSS + Vue bundle styles
 		link(rel="stylesheet" href="/static/dist/agent/main.css" type="text/css")
 		link(rel="stylesheet" href="/static/dist/app.css" type="text/css")
 		script(type='text/javascript').
@@ -21,47 +26,33 @@ html
 				}
 				parsecu();
 			})(window)
-	body.overflow-hidden
+	body.overflow-hidden.bg-murdr-canvas.text-murdr-bone
 		#app
 			style.
-					@keyframes scaleUp {
-							0% {
-									transform: scale(1);
-							}
-							70% {
-									transform: scale(1.5);
-							}
-							100% {
-									transform: scale(1);
-							}
-					}
+				@keyframes murdrPulse {
+					0%, 100% { opacity: 0.85; transform: scale(1); }
+					50% { opacity: 1; transform: scale(1.04); }
+				}
+				.murdr-splash {
+					animation: murdrPulse 2.4s ease-in-out infinite;
+				}
+			.w-full.h-screen.flex.flex-col.justify-center.relative.bg-murdr-night
+				.w-full.text-center
+					.murdr-splash.inline-flex.items-center.justify-center(class="gap-x-3.5")
+						svg.w-14.h-14(viewBox="0 0 64 64" role="img" aria-label="murdr.ai")
+							path(d="M8 57 H56" stroke="#7C6CF2" stroke-width="2.5" stroke-linecap="round")
+							path(d="M14 40 C14 28 24 20 34 20 C40 20 44 23 46 27 L56 29 L47 32 C47 40 42 46 34 48 L24 50 L9 56 L16 46 C14 44 14 42 14 40 Z" style="fill: rgb(var(--murdr-logo-body));")
+							path(d="M30 48 L29 56 M36 47 L36 56" style="stroke: rgb(var(--murdr-logo-body));" stroke-width="2.4" stroke-linecap="round")
+							path(d="M21 37 C27 32 35 32 42 36" stroke="#7C6CF2" stroke-width="2.4" stroke-linecap="round" fill="none")
+							path(d="M19 43 C25 39 31 39 37 41" stroke="#3FB8AF" stroke-width="1.8" stroke-linecap="round" fill="none")
+							circle(cx="40" cy="25.5" r="2.4" fill="#3FB8AF")
+						span.font-display.font-bold.tracking-tight(
+							style="font-size: 44px; color: rgb(var(--murdr-logo-body)); letter-spacing: -0.01em;"
+						)
+							| murdr
+							span(style="color: rgb(var(--murdr-logo-ai));") .ai
 
-					.zoom-in {
-							animation: scaleUp 3.5s ease infinite;
-					}
-
-					.tgg-text {
-							line-height: 100px;
-							background: #6E3DF8;
-							background: linear-gradient(to right, #6E3DF8 0%, #19C4FF 75%, #E336FF 105%);
-							-webkit-background-clip: text;
-							-webkit-text-fill-color: transparent;
-
-							font-family: "Genos", sans-serif;
-							font-weight: 700;
-					}
-			.w-full.h-screen.flex.flex-col.justify-center.relative.bg-gray-50
-					.w-full.text-center
-							.zoom-in.flex.items-center.justify-center.gap-x-4
-									img(
-											src="/static/new_logo.png"
-											alt="tiga-bot"
-											class="w-20 h-auto"
-									)
-									span.text-8xl.font-bold.tgg-text
-											| tiga-bot
-
-				.absolute.bottom-0.right-0.left-0.bg-blue-500.flex.items-center.text-xs.text-white.px-4(
+				.absolute.bottom-0.right-0.left-0.bg-murdr-feather.border-t.border-murdr-border.flex.items-center.text-xs.text-murdr-muted.font-mono.px-4(
 					class="h-8"
 				) {{.buildId}}
 

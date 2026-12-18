@@ -4,16 +4,16 @@
 		shouldJustifyRight && "ml-auto"
 	]`
 )
-	input.block.w-full.rounded-lg.border-0.pl-4.pr-10.text-gray-900.ring-1.ring-inset.ring-gray-300.py-2(
+	input.block.w-full.rounded-lg.border-0.bg-murdr-feather.pl-4.pr-10.text-murdr-bone.ring-1.ring-inset.ring-murdr-border.py-2(
 		:id="inputId"
 		v-model="searchTerm"
 		:placeholder='placeholder'
 
-		class='placeholder:text-gray-400 focus:ring-1 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6 md:text-base'
+		class='placeholder:text-murdr-subtle focus:ring-1 focus:ring-inset focus:ring-murdr-violet sm:text-sm sm:leading-6'
 		ref="SearchInput"
 	)
 	.pointer-events-none.absolute.inset-y-0.right-0.flex.items-center.pr-3
-		MagnifyingGlassIcon.h-5.w-5.text-gray-400(aria-hidden='true')
+		MagnifyingGlassIcon.h-5.w-5.text-murdr-muted(aria-hidden='true')
 </template>
 
 <script>

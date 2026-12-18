@@ -14,17 +14,17 @@ export default {
 		backgroundColor: {
 			type: String,
 			required: false,
-			default: "#E5E7EB"
+			default: "rgb(var(--murdr-border))"
 		},
 		fillColor: {
 			type: String,
 			required: false,
-			default: "#13C296"
+			default: "rgb(var(--murdr-teal))"
 		},
 		borderColor: {
 			type: String,
 			required: false,
-			default: "#D1D5DB"
+			default: "rgb(var(--murdr-border))"
 		},
 		percentage: {
 			type: Number,

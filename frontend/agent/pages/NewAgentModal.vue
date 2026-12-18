@@ -5,7 +5,7 @@ ModalWrapper(
 	panel-size-classes="my-8 w-full max-w-md"
 )
 	.flex.flex-col.gap-y-4
-		.text-lg.font-semibold.text-gray-900
+		.font-display.text-lg.font-semibold.text-murdr-bone
 			| New Agent
 
 		AgentForm(

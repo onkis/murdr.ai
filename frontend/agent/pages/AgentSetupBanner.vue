@@ -2,29 +2,29 @@
 //- Shown at the top of the conversation while a new agent's container is being
 //- set up, and when that setup failed. The server reports the current step in
 //- agent.setup_stage and the failure in agent.setup_error (GET /agents/:id).
-.agent-setup-banner.mx-4.mt-4.rounded-lg.border.px-4.py-3.flex.items-start.gap-x-3(
+.agent-setup-banner.mx-4.mt-4.rounded-xl.border.px-4.py-3.flex.items-start.gap-x-3(
 	v-if="isSettingUp || setupError"
-	:class="setupError ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'"
+	:class="setupError ? 'border-red-500/40 bg-murdr-danger-wash' : 'border-murdr-amber-ink/40 bg-murdr-amber-wash'"
 	role="status"
 	aria-live="polite"
 )
 	template(v-if="setupError")
-		ExclamationTriangleIcon.w-5.h-5.flex-none.text-red-600(class="mt-0.5")
+		ExclamationTriangleIcon.w-5.h-5.flex-none.text-murdr-danger-ink(class="mt-0.5")
 		.min-w-0
-			.text-sm.font-semibold.text-red-900
+			.text-sm.font-semibold.text-murdr-danger-ink
 				| The agent's container could not be set up
-			.setup-error.text-sm.text-red-800.mt-1.break-words
+			.setup-error.text-sm.text-murdr-bone.mt-1.break-words
 				| {{ setupError }}
-			.text-xs.text-red-700.mt-2
+			.text-xs.text-murdr-muted.mt-2
 				| Fix the problem, then delete this agent and create it again.
 	template(v-else)
-		ArrowPathIcon.w-5.h-5.flex-none.text-amber-600.animate-spin(class="mt-0.5")
+		ArrowPathIcon.w-5.h-5.flex-none.text-murdr-amber-ink.animate-spin(class="mt-0.5")
 		.min-w-0
-			.text-sm.font-semibold.text-amber-900
+			.text-sm.font-semibold.text-murdr-amber-ink
 				| Setting up the agent's container
-			.setup-stage.text-sm.text-amber-800.mt-1
+			.setup-stage.text-sm.text-murdr-bone.mt-1
 				| {{ stageLabel }}…
-			.setup-elapsed.text-xs.text-amber-700.mt-1(v-if="elapsedLabel")
+			.setup-elapsed.text-xs.text-murdr-muted.mt-1(v-if="elapsedLabel")
 				| {{ elapsedLabel }} so far. You can send messages as soon as this finishes.
 </template>
 

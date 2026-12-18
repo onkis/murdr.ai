@@ -12,36 +12,36 @@ transition(
 		.w-full(
 			class="sm:px-2 md:px-2 lg:px-4 xl:px-4"
 		)
-			.rounded-md.p-2.w-full.drop-shadow-md(
+			.rounded-xl.px-3.py-2.w-full.shadow-xl.border(
 				:class=`[
-					alertConfig.type === 'error' ? 'bg-red-200' : '',
-					alertConfig.type === 'success' ? 'bg-green-200' : ''
+					alertConfig.type === 'error' ? 'bg-murdr-danger-wash border-red-500/40' : '',
+					alertConfig.type === 'success' ? 'bg-murdr-teal-wash border-murdr-teal/40' : ''
 				]`
 			)
 				.flex.items-center.gap-x-2.w-full
 					.flex-shrink-0
-						CheckCircleIcon.h-5.w-5.text-green-800(
+						CheckCircleIcon.h-5.w-5.text-murdr-teal-ink(
 							v-if="alertConfig?.type === 'success'"
 						)
-						XCircleIcon.h-5.w-5.text-red-800(
+						XCircleIcon.h-5.w-5.text-murdr-danger-ink(
 							v-if="alertConfig?.type === 'error'"
 						)
 					.flex-grow
 						h3.text-sm.font-medium(
 							:class=`[
-								alertConfig?.type === 'error' ? 'text-red-800' : '',
-								alertConfig?.type === 'success' ? 'text-green-800' : ''
+								alertConfig?.type === 'error' ? 'text-murdr-danger-ink' : '',
+								alertConfig?.type === 'success' ? 'text-murdr-teal-ink' : ''
 							]`
 						) {{ alertConfig.message }}
 							.ml-auto.pl-3
 
-					//- Error
+					//- Dismiss
 					button.inline-flex.rounded-md(
 						@click="alertClose()"
 						:class=`[
-							(alertConfig?.type === 'error') && "text-red-800 hover:bg-red-100 focus:ring-red-600focus:ring-offset-red-50",
-							(alertConfig?.type === 'success') && "text-green-800 hover:hover:bg-green-100 focus:ring-green-600 focus:ring-offset-green-50",
-							"p-1.5 focus:outline-none focus:ring-2 focus:ring-offset-2 "
+							(alertConfig?.type === 'error') && "text-murdr-danger-ink hover:bg-red-500/15 focus:ring-red-500",
+							(alertConfig?.type === 'success') && "text-murdr-teal-ink hover:bg-murdr-teal/15 focus:ring-murdr-teal",
+							"p-1.5 focus:outline-none focus:ring-2"
 						]`
 						type='button'
 					)

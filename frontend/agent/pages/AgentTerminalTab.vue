@@ -6,7 +6,7 @@
 //- measures the host to size itself, and a click in a padded edge would miss it.
 //- isolate: xterm stacks its layers with z-index; without it they would paint
 //- over the page's dialog backdrops.
-.flex-auto.min-w-0.min-h-0.flex.flex-col.bg-black.p-2.relative.isolate
+.flex-auto.min-w-0.min-h-0.flex.flex-col.bg-murdr-night.p-2.relative.isolate
 	.flex-auto.min-w-0.min-h-0(
 		ref="host"
 		data-terminal-host
@@ -14,13 +14,13 @@
 	.absolute.inset-0.flex.flex-col.items-center.justify-center.gap-y-3.text-center.px-6(
 		v-if="overlay"
 		data-terminal-overlay
-		class="bg-black/80"
+		class="bg-murdr-night/85"
 	)
-		.text-sm.text-gray-200.max-w-md {{ overlay.text }}
-		button.rounded-lg.border.border-gray-500.px-3.py-1.text-sm.font-medium.text-gray-100(
+		.text-sm.text-murdr-bone.max-w-md {{ overlay.text }}
+		button.rounded-lg.border.border-murdr-border-strong.bg-murdr-feather.px-3.text-sm.font-medium.text-murdr-bone(
 			v-if="overlay.button"
 			type="button"
-			class="hover:bg-white/10"
+			class="py-1.5 hover:bg-murdr-active"
 			@click="handleRestart"
 		) {{ overlay.button }}
 </template>
@@ -114,10 +114,15 @@ export default {
 	mounted () {
 		this.term = markRaw(new Terminal({
 			cursorBlink: true,
-			fontFamily: "Menlo, Monaco, 'Courier New', monospace",
+			fontFamily: "'JetBrains Mono', Menlo, Monaco, 'Courier New', monospace",
 			fontSize: 13,
 			scrollback: 5000,
-			theme: { background: "#000000" }
+			theme: {
+				background: "#0E0F13",
+				foreground: "#EDEBE6",
+				cursor: "#3FB8AF",
+				selectionBackground: "#2A2550"
+			}
 		}))
 		this.fitAddon = markRaw(new FitAddon())
 		this.term.loadAddon(this.fitAddon)

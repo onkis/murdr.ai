@@ -6,7 +6,7 @@ ModalWrapper(
 )
 	.flex.flex-col.gap-y-4
 		.flex.items-center.justify-between
-			.text-lg.font-semibold.text-gray-900
+			.font-display.text-lg.font-semibold.text-murdr-bone
 				| Edit Agent Context
 			XCircleClose(
 				@click="close"

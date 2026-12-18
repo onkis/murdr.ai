@@ -6,25 +6,25 @@
 )
 	.flex.items-center.gap-x-2.text-sm.font-semibold(:class="tone.text")
 		span {{ title }}
-		span.text-xs.font-normal.text-gray-500(v-if="meta.specialist_role_name") {{ meta.specialist_role_name }}
-	.text-sm.text-gray-800.whitespace-pre-wrap.break-words(
+		span.text-xs.font-normal.text-murdr-muted(v-if="meta.specialist_role_name") {{ meta.specialist_role_name }}
+	.text-sm.text-murdr-bone.whitespace-pre-wrap.break-words(
 		:class="expanded ? '' : 'max-h-40 overflow-hidden'"
 	) {{ message.content }}
 	.flex.items-center.gap-x-3.text-xs
-		.font-medium.text-blue-600.cursor-pointer(
+		.font-medium.text-murdr-lavender.cursor-pointer(
 			class="hover:underline"
 			@click="expanded = !expanded"
 		) {{ expanded ? "Show less" : "Show more" }}
-		RouterLink.font-medium.text-blue-600(
+		RouterLink.font-medium.text-murdr-lavender(
 			:to="threadLink"
 			class="hover:underline"
 		) Open specialist thread
 //- Specialist thread: the task the lead handed over.
-.w-full.rounded-xl.border.border-indigo-200.bg-indigo-50.p-3.flex.flex-col.gap-y-2(v-else)
-	.text-sm.font-semibold.text-indigo-800 Task from {{ meta.lead_agent_name || "the lead" }}
-	.text-xs.text-indigo-700
+.w-full.rounded-xl.border.p-3.flex.flex-col.gap-y-2(v-else class="border-murdr-violet/40 bg-murdr-violet-wash/50")
+	.text-sm.font-semibold.text-murdr-lavender Task from {{ meta.lead_agent_name || "the lead" }}
+	.text-xs.text-murdr-muted
 		| Replies typed in this thread won't reach {{ meta.lead_agent_name || "the lead" }}; only this task's final answer is sent back.
-	.text-sm.text-gray-800.whitespace-pre-wrap.break-words {{ message.content }}
+	.text-sm.text-murdr-bone.whitespace-pre-wrap.break-words {{ message.content }}
 </template>
 
 <script>
@@ -37,10 +37,10 @@ const VERBS = {
 	timed_out: "timed out on a task"
 }
 const TONES = {
-	completed: { card: "border-green-200 bg-green-50", text: "text-green-800" },
-	failed: { card: "border-red-200 bg-red-50", text: "text-red-800" },
-	cancelled: { card: "border-gray-200 bg-gray-50", text: "text-gray-700" },
-	timed_out: { card: "border-amber-200 bg-amber-50", text: "text-amber-800" }
+	completed: { card: "border-murdr-teal/40 bg-murdr-teal-wash/60", text: "text-murdr-teal-ink" },
+	failed: { card: "border-red-500/40 bg-murdr-danger-wash/70", text: "text-murdr-danger-ink" },
+	cancelled: { card: "border-murdr-border bg-murdr-feather", text: "text-murdr-muted" },
+	timed_out: { card: "border-murdr-amber-ink/40 bg-murdr-amber-wash/70", text: "text-murdr-amber-ink" }
 }
 
 export default {

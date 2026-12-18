@@ -46,24 +46,24 @@ describe("statusLabel", () => {
 })
 
 describe("badgeClass", () => {
-	it("is green for RUNNING", () => {
-		expect(badgeClass(STATUS.RUNNING)).toBe("bg-green-100 text-green-800")
+	it("is teal for RUNNING", () => {
+		expect(badgeClass(STATUS.RUNNING)).toBe("bg-murdr-teal-wash text-murdr-teal-ink")
 	})
 
 	it("is amber for STARTING and DELETING", () => {
-		expect(badgeClass(STATUS.STARTING)).toBe("bg-amber-100 text-amber-800")
-		expect(badgeClass(STATUS.DELETING)).toBe("bg-amber-100 text-amber-800")
+		expect(badgeClass(STATUS.STARTING)).toBe("bg-murdr-amber-wash text-murdr-amber-ink")
+		expect(badgeClass(STATUS.DELETING)).toBe("bg-murdr-amber-wash text-murdr-amber-ink")
 	})
 
-	it("is red for ERRORED and TERMINATED", () => {
-		expect(badgeClass(STATUS.ERRORED)).toBe("bg-red-100 text-red-800")
-		expect(badgeClass(STATUS.TERMINATED)).toBe("bg-red-100 text-red-800")
+	it("is danger red for ERRORED and TERMINATED", () => {
+		expect(badgeClass(STATUS.ERRORED)).toBe("bg-murdr-danger-wash text-murdr-danger-ink")
+		expect(badgeClass(STATUS.TERMINATED)).toBe("bg-murdr-danger-wash text-murdr-danger-ink")
 	})
 
-	it("falls back to gray for NOTFOUND, DEACTIVATED, and unknowns", () => {
-		expect(badgeClass(STATUS.NOTFOUND)).toBe("bg-gray-100 text-gray-600")
-		expect(badgeClass(STATUS.DEACTIVATED)).toBe("bg-gray-100 text-gray-600")
-		expect(badgeClass(999)).toBe("bg-gray-100 text-gray-600")
+	it("falls back to neutral dark for NOTFOUND, DEACTIVATED, and unknowns", () => {
+		expect(badgeClass(STATUS.NOTFOUND)).toBe("bg-murdr-active text-murdr-muted")
+		expect(badgeClass(STATUS.DEACTIVATED)).toBe("bg-murdr-active text-murdr-muted")
+		expect(badgeClass(999)).toBe("bg-murdr-active text-murdr-muted")
 	})
 })
 

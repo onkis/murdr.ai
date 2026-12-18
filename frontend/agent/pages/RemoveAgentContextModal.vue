@@ -7,60 +7,59 @@ ModalWrapper(
 	.flex.flex-col.gap-y-3
 		.flex.items-start.justify-between.gap-x-3
 			.flex.flex-col(class="gap-y-0.5")
-				.text-lg.font-semibold.text-gray-900
+				.font-display.text-lg.font-semibold.text-murdr-bone
 					| Remove from Agents
-				.text-xs.text-gray-500
+				.text-xs.text-murdr-muted
 					| Detaches the content from the agents you pick. The entry itself is kept.
 			XCircleClose(
 				@click="close"
 			)
 
-		//- Context being removed — same summary card AssignAgentContextModal implicitly targets via context.name.
-		.flex.items-center.border.border-gray-200.bg-gray-50.rounded-md(class="gap-x-2.5 p-2.5")
-			DocumentIcon.w-5.h-5.text-gray-500.flex-none
+		.flex.items-center.border.border-murdr-border.bg-murdr-night.rounded-xl(class="gap-x-2.5 p-2.5")
+			DocumentIcon.w-5.h-5.text-murdr-muted.flex-none
 			.flex-auto.min-w-0.flex.flex-col
-				.text-sm.font-semibold.text-gray-800.truncate
+				.text-sm.font-semibold.text-murdr-bone.truncate
 					| {{ context.name }}
-				.text-xs.text-gray-400.truncate(style="font-family:ui-monospace,Menlo,monospace")
+				.text-xs.font-mono.text-murdr-subtle.truncate
 					| {{ context.slug }}
-			span.inline-flex.items-center.rounded-full.text-xs.font-semibold.flex-none(
+			span.inline-flex.items-center.rounded-full.text-xs.font-bold.flex-none(
 				class="px-2.5 py-0.5"
 				:class="typeBadgeClass"
 			)
 				| {{ typeLabel }}
 
 		.flex.items-center.justify-between.h-5
-			.text-xs.font-bold.tracking-wide.text-gray-400.uppercase
+			.text-xs.font-bold.tracking-wider.text-murdr-muted.uppercase
 				| Assigned to {{ agents.length }} {{ agents.length === 1 ? "agent" : "agents" }}
-			.text-sm.font-medium.text-red-600.rounded-sm.cursor-pointer.select-none(
+			.text-sm.font-medium.text-murdr-danger-ink.rounded.cursor-pointer.select-none(
 				v-if="agents.length > 0 && markedIds.length < agents.length"
 				@click="selectAll"
-				class="px-1 py-0.5 hover:bg-red-100 hover:rounded active:bg-red-100/75 transition-all duration-100"
+				class="px-1.5 py-0.5 hover:bg-murdr-danger-wash transition-colors"
 			) Select all
 
-		.rounded-md.border.border-gray-300.bg-white.overflow-y-auto(style="max-height: 20rem")
-			.flex.items-center.gap-x-2.border-b.border-gray-100.cursor-pointer(
+		.rounded-xl.border.border-murdr-border.bg-murdr-night.overflow-y-auto.thin-scrollbar(style="max-height: 20rem")
+			.flex.items-center.gap-x-2.border-b.border-murdr-border.cursor-pointer(
 				v-for="agent in agents"
 				:key="agent.id"
-				class="p-2 last:border-b-0"
-				:class="isMarked(agent.id) ? 'bg-red-50' : 'bg-white'"
+				class="p-2.5 last:border-b-0 transition-colors"
+				:class="isMarked(agent.id) ? 'bg-murdr-danger-wash/60' : 'hover:bg-murdr-active/50'"
 				@click="toggleAgent(agent.id)"
 			)
 				MinusCircleIcon.w-5.h-5.flex-none(
-					:class="isMarked(agent.id) ? 'text-red-600' : 'text-gray-300'"
+					:class="isMarked(agent.id) ? 'text-murdr-danger-ink' : 'text-murdr-border-strong'"
 				)
 				.flex-auto.min-w-0
-					.text-sm.font-medium.text-gray-800.truncate
+					.text-sm.font-medium.text-murdr-bone.truncate
 						| {{ agent.name || "Unnamed agent" }}
-					.text-xs.text-gray-400.truncate
+					.text-xs.text-murdr-muted.truncate
 						| {{ agentMeta(agent) }}
-				.text-xs.font-semibold.text-red-600.uppercase.tracking-wide.flex-none(
+				.text-xs.font-bold.text-murdr-danger-ink.uppercase.tracking-wide.flex-none(
 					v-if="isMarked(agent.id)"
 				) Removing
 
-		.flex.items-start.gap-x-2.bg-red-50.border.border-red-200.rounded-md(class="px-2.5 py-2")
-			ExclamationTriangleIcon.w-4.h-4.text-red-600.flex-none(class="mt-0.5")
-			.text-xs.text-red-900
+		.flex.items-start.gap-x-2.bg-murdr-danger-wash.border.rounded-xl(class="px-3 py-2.5 border-red-500/40")
+			ExclamationTriangleIcon.w-4.h-4.text-murdr-danger-ink.flex-none(class="mt-0.5")
+			.text-xs.text-murdr-danger-ink
 				| {{ summary }}
 
 		.mt-1.flex.items-center.gap-x-2
@@ -94,8 +93,8 @@ const TYPE_LABEL = {
 }
 
 const TYPE_BADGE_CLASS = {
-	skill: "bg-blue-100 text-blue-800",
-	system_prompt: "bg-purple-100 text-purple-800"
+	skill: "bg-murdr-teal-wash text-murdr-teal-ink",
+	system_prompt: "bg-murdr-violet-wash text-murdr-violet-ink"
 }
 
 // Mirrors STATUS_KEY_BY_CODE in AgentContextDetailPage.vue / agentsManagementPage.vue
@@ -135,7 +134,7 @@ export default {
 			return TYPE_LABEL[this.context.type] || this.context.type
 		},
 		typeBadgeClass () {
-			return TYPE_BADGE_CLASS[this.context.type] || "bg-gray-100 text-gray-600"
+			return TYPE_BADGE_CLASS[this.context.type] || "bg-murdr-active text-murdr-muted"
 		},
 		// Skills are written to an agent's sandbox and only cleaned up on that
 		// agent's next sync (see BulkRemoveAgentContextFromAgentConfigs in

@@ -14,7 +14,7 @@ TransitionRoot( as="template" :show="open" )
 			leave-from="opacity-100"
 			leave-to="opacity-0"
 		)
-			.fixed.inset-0.bg-black.bg-opacity-30.transition-opacity
+			.fixed.inset-0.murdr-scrim.backdrop-blur-xs.transition-opacity
 
 		.fixed.inset-0.z-10.overflow-y-auto
 			.flex.min-h-full.items-start.justify-center.p-2.text-center.h-full(
@@ -29,7 +29,7 @@ TransitionRoot( as="template" :show="open" )
 					leave-from='opacity-100 translate-y-0 lg:scale-100'
 					leave-to='opacity-0 translate-y-6 lg:translate-y-6 lg:scale-95'
 				)
-					DialogPanel.relative.transform.rounded-lg.bg-white.p-4.text-left.shadow-xl.transition-all(
+					DialogPanel.relative.transform.rounded-2xl.bg-murdr-feather.border.border-murdr-border.text-murdr-bone.p-5.text-left.shadow-2xl.transition-all(
 						:class=`[
 							panelSizeClasses,
 							{

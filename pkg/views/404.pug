@@ -1,13 +1,10 @@
 extends layout.pug
 
 block content
-    main.relative.isolate.min-h-full
-        img.absolute.inset-0.-z-10.h-full.w-full.object-cover.object-top(src='/static/404.jpeg' alt='')
-        .mx-auto.max-w-7xl.px-6.py-32.text-center(class='sm:py-40 lg:px-8')
-            p.text-base.font-semibold.leading-8.text-white 404
-            h1.mt-4.text-3xl.font-bold.tracking-tight.text-white(class='sm:text-5xl') Page not found
-            p.mt-4.text-base(class='text-white/70 sm:mt-6') "not all those who wander are lost"
-            .mt-10.flex.justify-center
-            //- a.text-sm.font-semibold.leading-7.text-white(href='#')
-            //-     span(aria-hidden='true') &larr;
-            //-     |  Back to home
+	main.flex.min-h-screen.flex-col.items-center.justify-center.bg-murdr-night.px-6.py-24.text-center
+		img.h-14.w-14.mb-6(src="/static/murdr-crow.svg" alt="murdr.ai")
+		p.font-mono.text-sm.font-bold.text-murdr-teal 404
+		h1.mt-3.font-display.text-3xl.font-bold.tracking-tight.text-murdr-bone(class='sm:text-5xl') Page not found
+		p.mt-4.text-base.text-murdr-muted "Not all those who wander are lost."
+		.mt-8
+			a.inline-flex.items-center.rounded-lg.bg-murdr-violet-bright.px-5.text-sm.font-semibold.text-murdr-night.no-underline.transition(href="/" class="py-2.5 hover:bg-murdr-violet-hover") Back to murdr.ai

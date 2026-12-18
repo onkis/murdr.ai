@@ -111,12 +111,12 @@ export function statusLabel (s) {
 
 export function badgeClass (s) {
 	switch (s) {
-		case STATUS.RUNNING: return "bg-green-100 text-green-800"
-		case STATUS.STARTING: return "bg-amber-100 text-amber-800"
-		case STATUS.DELETING: return "bg-amber-100 text-amber-800"
-		case STATUS.ERRORED: return "bg-red-100 text-red-800"
-		case STATUS.TERMINATED: return "bg-red-100 text-red-800"
-		default: return "bg-gray-100 text-gray-600"
+		case STATUS.RUNNING: return "bg-murdr-teal-wash text-murdr-teal-ink"
+		case STATUS.STARTING: return "bg-murdr-amber-wash text-murdr-amber-ink"
+		case STATUS.DELETING: return "bg-murdr-amber-wash text-murdr-amber-ink"
+		case STATUS.ERRORED: return "bg-murdr-danger-wash text-murdr-danger-ink"
+		case STATUS.TERMINATED: return "bg-murdr-danger-wash text-murdr-danger-ink"
+		default: return "bg-murdr-active text-murdr-muted"
 	}
 }
 

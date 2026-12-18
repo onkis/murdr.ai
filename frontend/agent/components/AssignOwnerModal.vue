@@ -7,7 +7,7 @@ ModalWrapper(
     //- HEADER
     .flex.justify-between.items-center.gap-x-2
       .flex.items-center.gap-x-2
-        .font-semibold.text-gray-800
+        .font-display.font-semibold.text-murdr-bone
           | Assign Owner
       XCircleClose(
         @click="close"
@@ -15,15 +15,16 @@ ModalWrapper(
 
     //- BODY
     .flex.flex-col
-      .overflow-y-auto.rounded-md.border.border-gray-300.bg-white(
+      .overflow-y-auto.rounded-xl.border.border-murdr-border.bg-murdr-night.thin-scrollbar(
         class="max-h-72 lg:max-h-80 xl:max-h-96"
       )
-        ul.divide-y.divide-gray-300( role="list" )
-          li.flex.items-center.p-2.transition-colors.duration-300.select-none.cursor-pointer(
+        ul.divide-y.divide-murdr-border( role="list" )
+          li.flex.items-center.transition-colors.duration-150.select-none.cursor-pointer(
             v-for="user in users"
             @click="toggleUserSelect(user)"
+            class="p-2.5 hover:bg-murdr-active/60"
             :class=`[
-              user.id === selectedUserId && 'bg-blue-50',
+              user.id === selectedUserId && 'bg-murdr-active',
             ]`
             :key="user.id"
           )
@@ -36,11 +37,11 @@ ModalWrapper(
                 leave-from-class=''
                 leave-to-class=''
               )
-                CheckIcon.absolute.top-0.left-0.w-full.h-full.text-primary(
+                CheckIcon.absolute.top-0.left-0.w-full.h-full.text-murdr-teal(
                   v-if="user.id === selectedUserId"
                 )
             .flex-auto
-              span.font-medium.text-sm.text-gray-800
+              span.font-medium.text-sm.text-murdr-bone
                 | {{ user.name }}
 
     .flex.flex-items.gap-x-2

@@ -1,55 +1,53 @@
 extends login_layout.pug
 
 block content
-  main.flex.min-h-screen.w-full.items-center.justify-center.px-4.py-8.font-sans.text-slate-950(class="sm:px-6")
-    .grid.w-full.max-w-5xl.overflow-hidden.rounded-3xl.bg-white.shadow-2xl(
-      class="shadow-slate-900/10 md:min-h-[660px] md:grid-cols-[32%_68%]"
+  main.flex.min-h-screen.w-full.items-center.justify-center.px-4.py-8.font-sans.bg-murdr-night.text-murdr-bone(class="sm:px-6")
+    .grid.w-full.max-w-5xl.overflow-hidden.rounded-3xl.border.border-murdr-border.bg-murdr-feather.shadow-2xl(
+      class="md:min-h-[620px] md:grid-cols-[38%_62%]"
     )
-      section.relative.overflow-hidden.bg-blue-600.px-8.py-10.text-white(
-        class="sm:px-12 md:flex md:flex-col md:justify-between md:px-11 md:py-12"
+      section.relative.overflow-hidden.px-8.py-10(
+        class="bg-[#EDEBE6] text-[#0E0F13] sm:px-10 md:flex md:flex-col md:justify-between md:px-10 md:py-11"
       )
-        .pointer-events-none.absolute.-left-28.-top-24.rounded-full.border(
-          class="h-[340px] w-[340px] border-white/10"
-        )
-        .pointer-events-none.absolute.-bottom-20.-right-16.rounded-full(
-          class="h-[220px] w-[220px] bg-white/[0.04]"
-        )
-        a.relative.text-2xl.font-extrabold.tracking-tight.text-white.no-underline(
+        a.relative.inline-flex.items-center.gap-3.no-underline(
           href="/"
-          aria-label="Tiga AI home"
+          aria-label="murdr.ai home"
         )
-          | Tiga
-          span(class="text-white/70") .ai
+          img.h-11.w-11(src="/static/murdr-wire.svg" alt="" aria-hidden="true")
+          span.font-display.text-3xl.font-bold.tracking-tight(class="text-[#0E0F13]")
+            | murdr
+            span(class="text-[#7C6CF2]") .ai
 
-        h2.relative.mt-12.text-3xl.font-bold.leading-tight.tracking-tight(class="md:mt-0") Check your inbox
+        .relative.mt-12(class="md:mt-0")
+          h2.font-display.text-2xl.font-semibold.leading-snug(class="text-[#0E0F13]") Check your inbox
+          p.mt-3.text-sm.leading-relaxed(style="color: #4A4C57;") Enter the 6-character code we just sent to your work email.
 
-        p.relative.mt-10(class="text-[13px] text-white/70 md:mt-0") Codes expire after 10 minutes.
+        p.relative.mt-10.text-xs.font-medium(style="color: #4A4C57;" class="md:mt-0") Codes expire after 10 minutes.
 
-      section.flex.items-center.justify-center.px-7.py-12(class="sm:px-12 md:px-14")
+      section.flex.items-center.justify-center.bg-murdr-feather.px-7.py-12(class="sm:px-12 md:px-14")
         .w-full(class="max-w-[400px]")
           header
-            h1.font-bold.leading-tight.tracking-tight(class="text-[26px]") Enter your login code
-            p.mt-2.leading-6.text-gray-500(class="text-[14.5px]") Enter the verification code we sent to your inbox.
+            h1.font-display.font-bold.leading-tight.tracking-tight.text-murdr-bone(class="text-[26px]") Enter your login code
+            p.mt-2.leading-6.text-murdr-muted(class="text-[14.5px]") Enter the verification code we sent to your inbox.
 
           form#CodeForm.mt-7(action="/auth/enter-code" autocomplete="off" method="POST")
             fieldset
               legend.sr-only Login code
-              .grid.grid-cols-6.gap-2.px-8
-                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="one-time-code" aria-label="Login code character 1" class="focus:border-blue-600 focus:ring-blue-600")
-                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 2" class="focus:border-blue-600 focus:ring-blue-600")
-                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 3" class="focus:border-blue-600 focus:ring-blue-600")
-                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 4" class="focus:border-blue-600 focus:ring-blue-600")
-                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 5" class="focus:border-blue-600 focus:ring-blue-600")
-                input.code-character.h-12.w-full.min-w-0.rounded-lg.border-gray-300.p-0.text-center.font-mono.text-lg.font-bold.uppercase.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 6" class="focus:border-blue-600 focus:ring-blue-600")
+              .grid.grid-cols-6.gap-2.px-6
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border.border-murdr-border.bg-murdr-night.p-0.text-center.font-mono.text-lg.font-bold.uppercase.text-murdr-bone.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="one-time-code" aria-label="Login code character 1" class="focus:border-murdr-violet focus:ring-murdr-violet")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border.border-murdr-border.bg-murdr-night.p-0.text-center.font-mono.text-lg.font-bold.uppercase.text-murdr-bone.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 2" class="focus:border-murdr-violet focus:ring-murdr-violet")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border.border-murdr-border.bg-murdr-night.p-0.text-center.font-mono.text-lg.font-bold.uppercase.text-murdr-bone.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 3" class="focus:border-murdr-violet focus:ring-murdr-violet")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border.border-murdr-border.bg-murdr-night.p-0.text-center.font-mono.text-lg.font-bold.uppercase.text-murdr-bone.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 4" class="focus:border-murdr-violet focus:ring-murdr-violet")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border.border-murdr-border.bg-murdr-night.p-0.text-center.font-mono.text-lg.font-bold.uppercase.text-murdr-bone.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 5" class="focus:border-murdr-violet focus:ring-murdr-violet")
+                input.code-character.h-12.w-full.min-w-0.rounded-lg.border.border-murdr-border.bg-murdr-night.p-0.text-center.font-mono.text-lg.font-bold.uppercase.text-murdr-bone.shadow-none(type="text" maxlength="1" required="" inputmode="text" autocomplete="off" aria-label="Login code character 6" class="focus:border-murdr-violet focus:ring-murdr-violet")
               input#code(type="hidden" name="code")
 
-            button.mt-5.flex.w-full.items-center.justify-center.bg-blue-600.px-5.font-bold.text-white.transition(
+            button.mt-5.flex.w-full.items-center.justify-center.bg-murdr-violet-bright.px-5.font-semibold.text-murdr-night.transition(
               type="submit"
-              class="h-[52px] rounded-[10px] text-[15.5px] shadow-[0_1px_2px_rgba(0,0,0,0.12),0_8px_20px_rgba(37,99,235,0.22)] hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-600/20"
+              class="h-[52px] rounded-[10px] text-[15.5px] hover:bg-murdr-violet-hover focus:outline-none focus:ring-4 focus:ring-murdr-violet/30"
             ) Log in
 
-          p.mt-7.text-gray-500(class="text-[13.5px]")
-            | Used the wrong email? #[a.font-semibold.text-blue-600(href="/login" class="hover:underline") Start over]
+          p.mt-7.text-murdr-muted(class="text-[13.5px]")
+            | Used the wrong email? #[a.font-semibold.text-murdr-lavender(href="/login" class="hover:underline") Start over]
 
   script.
     const form = document.querySelector("#CodeForm")

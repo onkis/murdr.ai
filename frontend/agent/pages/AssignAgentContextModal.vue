@@ -6,7 +6,7 @@ ModalWrapper(
 )
 	.flex.flex-col.gap-y-3
 		.flex.items-center.justify-between
-			.text-lg.font-semibold.text-gray-900
+			.font-display.text-lg.font-semibold.text-murdr-bone
 				| Manage "{{ context.name }}" Agents
 			XCircleClose(
 				@click="close"
@@ -17,30 +17,30 @@ ModalWrapper(
 			placeholder="Search agents, owners, models"
 		)
 
-		.overflow-y-auto.rounded-md.border.border-gray-300.bg-white(
+		.overflow-y-auto.thin-scrollbar.rounded-xl.border.border-murdr-border.bg-murdr-night(
 			class="max-h-72 lg:max-h-80"
 		)
-			.text-sm.text-gray-400.text-center(
+			.text-sm.text-murdr-subtle.text-center(
 				class="py-6"
 				v-if="!loading && agents.length === 0"
 			)
 				| No agents match these filters.
 
-			ul.divide-y.divide-gray-200(role="list")
-				li.flex.items-center.p-2.gap-x-2.select-none.cursor-pointer.transition-colors.duration-150(
+			ul.divide-y.divide-murdr-border(role="list")
+				li.flex.items-center.gap-x-2.select-none.cursor-pointer.transition-colors.duration-150(
 					v-for="agent in agents"
 					:key="agent.id"
-					:class="isSelected(agent.id) && 'bg-blue-50'"
-					class="hover:bg-gray-50"
+					:class="isSelected(agent.id) && 'bg-murdr-active'"
+					class="p-2.5 hover:bg-murdr-active/60"
 					@click="toggleAgent(agent.id)"
 				)
 					CheckCircleIcon.w-5.h-5.flex-none(
-						:class="isSelected(agent.id) ? 'text-blue-600' : 'text-gray-300'"
+						:class="isSelected(agent.id) ? 'text-murdr-teal' : 'text-murdr-border-strong'"
 					)
 					.flex-auto.min-w-0
-						.text-sm.font-medium.text-gray-800.truncate
+						.text-sm.font-medium.text-murdr-bone.truncate
 							| {{ agent.name || "--" }}
-						.text-xs.text-gray-400.truncate
+						.text-xs.text-murdr-muted.truncate
 							| {{ agent.owner_name || "Unassigned" }}
 
 		.mt-1.flex.items-center.gap-x-2

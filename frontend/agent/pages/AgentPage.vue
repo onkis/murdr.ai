@@ -1,5 +1,5 @@
 <template lang="pug">
-#AgentPage.relative.flex.flex-col.h-full.bg-slate-50
+#AgentPage.relative.flex.flex-col.h-full.bg-murdr-canvas.text-murdr-bone
 	AgentThreadSidebar.absolute.inset-y-0.left-0.z-20(
 		:agents="agents"
 		:active-agent-id="agent?.id || null"
@@ -17,9 +17,9 @@
 		@select-thread="handleSidebarThreadSelection"
 		@delete-thread="handleSidebarThreadDelete"
 	)
-	//- Header follows the lighter AgentCreatePage treatment while retaining
-	//- the controls for an already-created agent.
-	.sticky.top-0.z-10.ml-72.flex.flex-col.gap-y-3.bg-slate-50.shadow.px-6.pt-4
+	//- Header follows the Iridescent dark treatment while retaining the controls
+	//- for an already-created agent.
+	.sticky.top-0.z-10.ml-72.flex.flex-col.gap-y-3.bg-murdr-canvas.border-b.border-murdr-border.px-6.pt-4
 		BackToButton(
 			v-if="isAgentAdmin"
 			default-path="/agents/admin"
@@ -29,10 +29,10 @@
 		.flex.items-center.justify-between.gap-x-4
 			.agent-header-identity.flex.items-center.gap-x-3.min-w-0
 				template(v-if="agent")
-					.text-gray-800.text-xl.font-semibold.tracking-wide.truncate(:title="agent.name")
+					.font-display.text-murdr-bone.text-xl.font-bold.tracking-tight.truncate(:title="agent.name")
 						| {{ agent.name }}
-					.text-xs.px-2.rounded-full.flex.items-center.gap-x-1.flex-none(
-						class="py-0.5"
+					.text-xs.font-bold.rounded-full.flex.items-center.gap-x-1.flex-none(
+						class="px-2.5 py-0.5"
 						:class="badgeClass(agent.status)"
 					)
 						.w-2.h-2.rounded-full.bg-current.animate-pulse(
@@ -43,14 +43,6 @@
 			.flex.items-center.gap-x-3(
 				v-if="agent"
 			)
-				//- Keep Stop reachable from every tab, even when the UI has not yet
-				//- observed the running turn.
-				//- TgButton(
-				//- 	type="dangerOutline"
-				//- 	:disabled="stopping"
-				//- 	@click="handleStop"
-				//- )
-				//- 	span {{ stopping ? 'Stopping…' : 'Stop' }}
 				//- Typing here swaps the conversation for the threads that match.
 				.agent-thread-search.w-64(@keydown.esc="clearThreadSearch")
 					TigaLabsSearchInput(
@@ -75,10 +67,10 @@
 					span Edit Agent
 				TgButton(
 					v-if="_canManage(agent)"
-					type="standard"
+					type="dangerOutline"
 					@click="handleDestroyAgent(agent.id)"
 				)
-					span.text-red-700 Delete
+					span Delete
 
 		.agent-header-tabs.flex.items-end(
 			v-if="agent"
@@ -87,42 +79,42 @@
 				button.pb-2.text-center.text-base.font-medium.leading-normal.cursor-pointer.border-b-4.transition-colors.duration-200(
 					type="button"
 					role="tab"
-					:class="activeTab === 'messages' ? 'text-blue-700 border-blue-700' : 'text-slate-500 border-slate-50 hover:text-blue-700 hover:border-blue-700'"
+					:class="activeTab === 'messages' ? 'text-murdr-lavender border-murdr-violet' : 'text-murdr-muted border-transparent hover:text-murdr-bone hover:border-murdr-border-strong'"
 					:aria-selected="activeTab === 'messages'"
 					@click="activeTab = 'messages'"
 				) Messages
 				button.pb-2.text-center.text-base.font-medium.leading-normal.cursor-pointer.border-b-4.transition-colors.duration-200(
 					type="button"
 					role="tab"
-					:class="activeTab === 'customize' ? 'text-blue-700 border-blue-700' : 'text-slate-500 border-slate-50 hover:text-blue-700 hover:border-blue-700'"
+					:class="activeTab === 'customize' ? 'text-murdr-lavender border-murdr-violet' : 'text-murdr-muted border-transparent hover:text-murdr-bone hover:border-murdr-border-strong'"
 					:aria-selected="activeTab === 'customize'"
 					@click="activeTab = 'customize'"
 				) Customize
 				button.pb-2.text-center.text-base.font-medium.leading-normal.cursor-pointer.border-b-4.transition-colors.duration-200(
 					type="button"
 					role="tab"
-					:class="activeTab === 'memory' ? 'text-blue-700 border-blue-700' : 'text-slate-500 border-slate-50 hover:text-blue-700 hover:border-blue-700'"
+					:class="activeTab === 'memory' ? 'text-murdr-lavender border-murdr-violet' : 'text-murdr-muted border-transparent hover:text-murdr-bone hover:border-murdr-border-strong'"
 					:aria-selected="activeTab === 'memory'"
 					@click="activeTab = 'memory'"
 				) Memory
 				button.pb-2.text-center.text-base.font-medium.leading-normal.cursor-pointer.border-b-4.transition-colors.duration-200(
 					type="button"
 					role="tab"
-					:class="activeTab === 'scheduled' ? 'text-blue-700 border-blue-700' : 'text-slate-500 border-slate-50 hover:text-blue-700 hover:border-blue-700'"
+					:class="activeTab === 'scheduled' ? 'text-murdr-lavender border-murdr-violet' : 'text-murdr-muted border-transparent hover:text-murdr-bone hover:border-murdr-border-strong'"
 					:aria-selected="activeTab === 'scheduled'"
 					@click="activeTab = 'scheduled'"
 				) Scheduled Tasks
 				button.pb-2.text-center.text-base.font-medium.leading-normal.cursor-pointer.border-b-4.transition-colors.duration-200(
 					type="button"
 					role="tab"
-					:class="activeTab === 'usage' ? 'text-blue-700 border-blue-700' : 'text-slate-500 border-slate-50 hover:text-blue-700 hover:border-blue-700'"
+					:class="activeTab === 'usage' ? 'text-murdr-lavender border-murdr-violet' : 'text-murdr-muted border-transparent hover:text-murdr-bone hover:border-murdr-border-strong'"
 					:aria-selected="activeTab === 'usage'"
 					@click="activeTab = 'usage'"
 				) Usage
 				button.pb-2.text-center.text-base.font-medium.leading-normal.cursor-pointer.border-b-4.transition-colors.duration-200(
 					type="button"
 					role="tab"
-					:class="activeTab === 'terminal' ? 'text-blue-700 border-blue-700' : 'text-slate-500 border-slate-50 hover:text-blue-700 hover:border-blue-700'"
+					:class="activeTab === 'terminal' ? 'text-murdr-lavender border-murdr-violet' : 'text-murdr-muted border-transparent hover:text-murdr-bone hover:border-murdr-border-strong'"
 					:aria-selected="activeTab === 'terminal'"
 					@click="activeTab = 'terminal'"
 				) Terminal
@@ -131,8 +123,8 @@
 		v-if="!loadingAgents && !agents.length"
 	)
 		.text-center
-			.text-3xl.font-semibold.text-gray-800 No agents yet
-			.text-sm.text-gray-500.mt-2 Create your first agent to start a conversation.
+			.font-display.text-3xl.font-bold.text-murdr-bone No agents yet
+			.text-sm.text-murdr-muted.mt-2 Create your first agent to start a conversation.
 			TgButton.mt-5(type="primary" @click="openCreateModal")
 				span New Agent
 
@@ -142,7 +134,7 @@
 		//- Messages tab — thread sidebar + conversation pane. Kept mounted
 		//- across tab switches to preserve input state and so that hiding
 		//- doesn't remount / re-run focus logic.
-		.flex-auto.min-h-0.flex.bg-slate-50(
+		.flex-auto.min-h-0.flex.bg-murdr-canvas(
 			:class="{ hidden: activeTab !== 'messages' }"
 		)
 			//- Search results stand in for the conversation while the header's
@@ -160,13 +152,13 @@
 			//- Conversation pane
 			.flex-auto.min-h-0.flex.flex-col(v-show="!isSearching")
 				AgentSetupBanner(:agent="agent")
-				.messages-scroll.flex-auto.min-h-0.overflow-y-auto.p-4.flex.flex-col.gap-y-3(
+				.messages-scroll.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar.p-4.flex.flex-col.gap-y-3(
 					ref="messagesScroll"
 				)
 					//- Older turns load as this nears the top of the scroll area (see
 					//- _observeHistorySentinel). Fixed height so swapping the label
 					//- doesn't move the transcript while the scroll offset is restored.
-					.history-sentinel.h-6.shrink-0.flex.items-center.justify-center.text-xs.text-gray-400(
+					.history-sentinel.h-6.shrink-0.flex.items-center.justify-center.text-xs.text-murdr-subtle(
 						ref="historySentinel"
 						v-show="messages.length && hasOlderMessages"
 					)
@@ -175,7 +167,7 @@
 						v-if="!messages.length"
 					)
 						.w-full.max-w-3xl.px-4(class="-translate-y-8")
-							.text-4xl.font-semibold.text-center.text-gray-800.mb-10
+							.font-display.text-4xl.font-bold.text-center.text-murdr-bone.mb-10
 								| Hi {{ userFirstName }}!
 							AttachmentTextarea(
 								v-model="input"
@@ -191,14 +183,14 @@
 
 								ref="inputBox"
 							)
-							.flex.flex-col.gap-y-3.mt-4
-								button.suggested-prompt-card.w-full.rounded-xl.border.border-gray-300.bg-white.px-4.py-3.text-left.text-sm.text-gray-700.shadow-sm.transition-all.duration-200(
+							.flex.flex-col.mt-4(class="gap-y-2.5")
+								button.suggested-prompt-card.w-full.rounded-xl.border.border-murdr-border.bg-murdr-feather.px-4.py-3.text-left.text-sm.text-murdr-bone.transition-colors.duration-150(
 									v-for="prompt in suggestedPrompts"
 									:key="prompt"
 									type="button"
 									:disabled="agent.status !== STATUS.RUNNING || submitting"
 									@click="applySuggestedPrompt(prompt)"
-									class="hover:border-blue-300 hover:bg-blue-50 hover:shadow disabled:cursor-not-allowed disabled:opacity-50"
+									class="hover:border-murdr-violet hover:bg-murdr-active disabled:cursor-not-allowed disabled:opacity-45"
 								)
 									| {{ prompt }}
 					template(
@@ -216,12 +208,12 @@
 						.flex.flex-col.items-end.w-full.max-w-3xl.mx-auto(
 							v-else-if="m.kind === 'user_prompt' || (!m.kind && m.role === 'user')"
 						)
-							.max-w-3xl.rounded-lg.px-3.py-2.bg-blue-500.text-white.whitespace-pre-wrap.text-sm
+							.user-message-bubble.max-w-3xl.rounded-xl.bg-murdr-violet.text-white.whitespace-pre-wrap.text-sm(class="px-3.5 py-2.5")
 								| {{ m?.content }}
-								.text-xs.opacity-75.mt-1(
+								.text-xs.mt-1(class="text-white/70"
 									v-if="m.status === 'cancelled'"
 								) Stopped
-							time.message-time.text-gray-400.mt-1.px-1(
+							time.message-time.text-murdr-subtle.mt-1.px-1(
 								v-if="m.created_at"
 								class="text-[11px]"
 								:datetime="m.created_at"
@@ -233,29 +225,29 @@
 						.flex.flex-col.items-start.w-full.max-w-3xl.mx-auto(
 							v-else-if="m.kind === 'assistant_text' || (!m.kind && m.role === 'assistant')"
 						)
-							.max-w-3xl.rounded-lg.px-3.py-2.bg-gray-100.text-gray-800.whitespace-pre-wrap.text-sm
+							.max-w-3xl.rounded-xl.bg-murdr-raised.border.border-murdr-border-strong.text-murdr-bone.whitespace-pre-wrap.text-sm(class="px-3.5 py-2.5")
 								template(
 									v-for="(seg, i) in splitContentByPaths(m.content)"
 									:key="i"
 								)
-									a.text-blue-600.underline.inline-flex.items-center.gap-x-1(
+									a.text-murdr-teal-ink.underline.inline-flex.items-center.gap-x-1(
 										v-if="seg.type === 'path'"
-										class="hover:text-blue-800"
+										class="hover:text-murdr-teal"
 										:href="downloadHref(seg.resolved)"
 										:download="basename(seg.resolved)"
 									)
 										ArrowDownTrayIcon.w-3.h-3.flex-none
 										| {{ seg.value }}
-									a.text-blue-600.underline.break-all(
+									a.text-murdr-lavender.underline.break-all(
 										v-else-if="seg.type === 'url'"
-										class="hover:text-blue-800"
+										class="hover:text-murdr-violet-bright"
 										:href="seg.href"
 										target="_blank"
 										rel="noopener noreferrer"
 									) {{ seg.value }}
 									template(v-else)
 										| {{ seg.value }}
-							time.message-time.text-gray-400.mt-1.px-1(
+							time.message-time.text-murdr-subtle.mt-1.px-1(
 								v-if="m.created_at"
 								class="text-[11px]"
 								:datetime="m.created_at"
@@ -269,25 +261,25 @@
 							.flex.justify-start.w-full.max-w-3xl.mx-auto(
 								v-if="m._turn.isRunning && (m._turn.hasLiveActivity || activityVisibleTurnId === m._turn.id)"
 							)
-								.flex.items-center.gap-x-2.text-xs.text-gray-500.italic.px-2.py-1(
+								.flex.items-center.gap-x-2.text-xs.text-murdr-muted.italic.px-2.py-1(
 									role="status"
 									aria-live="polite"
 									aria-atomic="true"
 								)
-									CpuChipIcon.w-3.h-3.flex-none.animate-pulse(class="motion-reduce:animate-none")
+									CpuChipIcon.w-3.h-3.flex-none.text-murdr-teal.animate-pulse(class="motion-reduce:animate-none")
 									span {{ liveActivityLabel(m._turn) }}
 							.w-full.max-w-3xl.mx-auto.px-2(
 								v-else-if="!m._turn.isRunning && m._turn.activityRows.length"
 							)
-								button.text-xs.text-gray-400.flex.items-center.gap-x-1.rounded(
+								button.text-xs.text-murdr-subtle.flex.items-center.gap-x-1.rounded(
 									type="button"
-									class="hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+									class="hover:text-murdr-muted focus:outline-none focus:ring-2 focus:ring-murdr-violet focus:ring-offset-2 focus:ring-offset-murdr-canvas"
 									:aria-expanded="isActivityExpanded(m._turn.id)"
 									:aria-controls="`turn-activity-details-${m._turn.id}`"
 									@click="toggleActivity(m._turn.id)"
 								)
 									span {{ activityDisclosureLabel(m._turn) }}
-								ul.mt-2.ml-1.flex.flex-col.gap-y-1.text-xs.text-gray-500(
+								ul.mt-2.ml-1.flex.flex-col.gap-y-1.text-xs.text-murdr-muted(
 									v-if="isActivityExpanded(m._turn.id)"
 									:id="`turn-activity-details-${m._turn.id}`"
 								)
@@ -295,26 +287,22 @@
 										v-for="action in m._turn.activityRows"
 										:key="action.id"
 									)
-										span.text-green-600(aria-hidden="true") ✓
+										span.text-murdr-teal(aria-hidden="true") ✓
 										span {{ completedActivityLabel(action) }}
 						//- file_upload chip — a file the user dragged into the chat box.
-						//- Payload is {file_name,file_size,path,is_missing} (see
-						//- model.FileUploadPayload). is_missing means the upload
-						//- failed server-side, so there's no path to download from.
 						.flex.flex-col.items-end.w-full.max-w-3xl.mx-auto(
 							v-else-if="m.kind === 'file_upload'"
 						)
-							//- Normal chip: filename + size + download icon.
-							.max-w-3xl.rounded-md.px-2.text-xs.flex.items-center.gap-x-2.bg-gray-100.border.border-gray-200.text-gray-700(
+							.max-w-3xl.rounded-lg.text-xs.flex.items-center.gap-x-2.bg-murdr-feather.border.border-murdr-border.text-murdr-bone(
 								v-if="!toolPayload(m).is_missing"
-								class="py-1.5"
+								class="px-2.5 py-1.5"
 							)
-								DocumentIcon.w-4.h-4.flex-none
+								DocumentIcon.w-4.h-4.flex-none.text-murdr-muted
 								span.truncate(class="max-w-[14rem]" :title="toolPayload(m).file_name") {{ toolPayload(m).file_name }}
-								span.text-gray-400
+								span.text-murdr-subtle
 									| ({{ formatSize(toolPayload(m).file_size) }})
-								a.text-blue-600.underline.inline-flex.items-center.gap-x-1.flex-none(
-									class="hover:text-blue-800"
+								a.text-murdr-teal-ink.underline.inline-flex.items-center.gap-x-1.flex-none(
+									class="hover:text-murdr-teal"
 									:href="downloadHref(toolPayload(m).path)"
 									:download="basename(toolPayload(m).path)"
 									@click="checkFileStillThere(m)"
@@ -323,20 +311,17 @@
 										v-if="m._checkingDownload"
 										thickness="thin"
 										base-color="transparent"
-										top-color="#2563eb"
+										top-color="#3FB8AF"
 									)
 									ArrowDownTrayIcon.w-3.h-3.flex-none(v-else)
-							//- Missing: just a warning icon + tiny caption underneath,
-							//- instead of the chip layout above — there's nothing to
-							//- click, so it shouldn't look like an actionable control.
 							.flex.flex-col.items-center(
 								v-else
 								class="gap-y-0.5"
 								:title="toolPayload(m).file_name"
 							)
-								ExclamationTriangleIcon.w-5.h-5.text-red-500.flex-none
-								span.text-red-500(class="text-[10px]") File missing
-							time.message-time.text-gray-400.mt-1.px-1(
+								ExclamationTriangleIcon.w-5.h-5.text-murdr-danger-ink.flex-none
+								span.text-murdr-danger-ink(class="text-[10px]") File missing
+							time.message-time.text-murdr-subtle.mt-1.px-1(
 								v-if="m.created_at"
 								class="text-[11px]"
 								:datetime="m.created_at"
@@ -346,18 +331,16 @@
 						.flex.flex-col.items-center.w-full.max-w-3xl.mx-auto(
 							v-else-if="m.kind === 'error' || (!m.kind && m.role === 'error')"
 						)
-							.max-w-3xl.rounded-lg.px-3.py-2.bg-red-50.border.border-red-200.text-red-700.text-sm
-								span.font-medium Error:&nbsp;
+							.max-w-3xl.rounded-xl.bg-murdr-danger-wash.border.text-murdr-danger-ink.text-sm(class="px-3.5 py-2.5 border-red-500/40")
+								span.font-semibold Error:&nbsp;
 								span.whitespace-pre-wrap {{ m.content }}
-							time.message-time.text-gray-400.mt-1.px-1(
+							time.message-time.text-murdr-subtle.mt-1.px-1(
 								v-if="m.created_at"
 								class="text-[11px]"
 								:datetime="m.created_at"
 								:title="messageTimeTitle(m.created_at)"
 							) {{ messageTimeLabel(m.created_at) }}
-						//- Application-owned scheduled-run outcome. This is separate from
-						//- assistant prose because it is guaranteed by the scheduler, not
-						//- generated by the model.
+						//- Application-owned scheduled-run outcome.
 						.flex.flex-col.items-start.w-full.max-w-3xl.mx-auto(
 							v-else-if="m.kind === 'scheduled_task_outcome'"
 						)
@@ -369,7 +352,7 @@
 							)
 								span(aria-hidden="true") {{ toolPayload(m).status === "completed" ? "✓" : (toolPayload(m).status === "failed" ? "!" : "–") }}
 								span {{ m.content }}
-							time.message-time.text-gray-400.mt-1.px-1(
+							time.message-time.text-murdr-subtle.mt-1.px-1(
 								v-if="m.created_at"
 								class="text-[11px]"
 								:datetime="m.created_at"
@@ -383,12 +366,12 @@
 				)
 					.w-full.max-w-3xl.mx-auto
 						//- An imported thread: say so, and what the next message does.
-						.imported-thread-note.text-xs.text-gray-500.mb-2.px-1(v-if="importedThreadNote")
+						.imported-thread-note.text-xs.text-murdr-muted.mb-2.px-1(v-if="importedThreadNote")
 							| {{ importedThreadNote }}
 						AttachmentTextarea(
 							v-model="input"
 							:disabled="agent.status !== STATUS.RUNNING || submitting || isRunning"
-							:placeholder="agent.status === STATUS.STARTING ? 'The agent is being set up…' : agent.status !== STATUS.RUNNING ? 'Start the agent to send messages.' : isRunning ? 'Finishing the current response…' : 'How can Tiga help you?'"
+							:placeholder="agent.status === STATUS.STARTING ? 'The agent is being set up…' : agent.status !== STATUS.RUNNING ? 'Start the agent to send messages.' : isRunning ? 'Finishing the current response…' : 'How can murdr.ai help you?'"
 							:credits-label="creditsSpentTodayLabel"
 							:can-display-stop-button="isRunning"
 
@@ -402,67 +385,64 @@
 		//- Customize tab. Kept mounted alongside the Messages pane; hidden rather
 		//- than unmounted so form state survives tab switches. Skills are not
 		//- managed here: they live in the Contexts section (/agents/context-admin).
-		#CustomizeTab.flex-auto.min-h-0.overflow-y-auto.bg-slate-50.p-6.flex.flex-col.items-center.gap-y-6(
+		#CustomizeTab.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar.bg-murdr-canvas.p-6.flex.flex-col.items-center.gap-y-6(
 			:class="{ hidden: activeTab !== 'customize' }"
 		)
 			//- Agent details
-			.agent-tab-card.w-full.max-w-5xl.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-6
-				.font-semibold.text-gray-800.mb-1
+			.agent-tab-card.w-full.max-w-5xl.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-6
+				.font-display.font-semibold.text-murdr-bone.mb-1
 					| Agent Details
-				.text-sm.text-gray-500.mb-3
-					| Update how this agent is identified throughout Tiga.
+				.text-sm.text-murdr-muted.mb-3
+					| Update how this agent is identified throughout murdr.ai.
 				.max-w-xl
-					label.block.text-xs.font-medium.text-gray-500.mb-1(for="agent-name") Name
-					input.w-full.rounded-md.border.border-gray-300.px-3.text-sm(
+					label.block.text-xs.font-medium.text-murdr-muted.mb-1(for="agent-name") Name
+					input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.px-3.text-sm(
 						id="agent-name"
 						name="agent-name"
 						type="text"
 						v-model="agentName"
-						class="py-1.5 focus:border-blue-500 focus:ring-blue-500"
+						class="py-1.5 focus:border-murdr-violet focus:ring-murdr-violet"
 					)
 
 			//- Working group — read-only here; agent admins manage groups on
 			//- /agents/groups-admin.
-			#WorkingGroupCard.agent-tab-card.w-full.max-w-5xl.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-6
+			#WorkingGroupCard.agent-tab-card.w-full.max-w-5xl.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-6
 				.flex.items-center.justify-between
-					.text-base.font-semibold.text-gray-800 Working Group
-					RouterLink.text-sm.font-medium.text-blue-600(
+					.font-display.text-base.font-semibold.text-murdr-bone Working Group
+					RouterLink.text-sm.font-medium.text-murdr-lavender(
 						v-if="isAgentAdmin"
 						to="/agents/groups-admin"
 						class="hover:underline"
 					) Manage groups
-				.text-sm.text-gray-500.mt-1(v-if="!workingGroup")
+				.text-sm.text-murdr-muted.mt-1(v-if="!workingGroup")
 					| Not in a working group.
-				.flex.items-center.gap-x-2.mt-2.text-sm.text-gray-800(v-else)
+				.flex.items-center.gap-x-2.mt-2.text-sm.text-murdr-bone(v-else)
 					span.font-medium {{ workingGroup.name }}
-					span.text-gray-300 &middot;
+					span.text-murdr-subtle &middot;
 					span {{ workingGroup.member_role === "lead" ? "Lead" : "Specialist" }}
-					span.text-gray-300 &middot;
-					span(:class="workingGroup.is_active ? 'text-green-700' : 'text-gray-500'")
+					span.text-murdr-subtle &middot;
+					span(:class="workingGroup.is_active ? 'text-murdr-teal-ink' : 'text-murdr-muted'")
 						| {{ workingGroup.is_active ? "Active" : "Off" }}
 					template(v-if="agent.role_name")
-						span.text-gray-300 &middot;
+						span.text-murdr-subtle &middot;
 						span {{ agent.role_name }}
-					RouterLink.text-sm.font-medium.text-blue-600.ml-auto(
+					RouterLink.text-sm.font-medium.text-murdr-lavender.ml-auto(
 						:to="`/agents/groups/${workingGroup.id}/board`"
 						class="hover:underline"
 					) Open board
 
-			//- Secrets — credentials the agent uses, such as API keys. Values are
-			//- write-only: the API returns names and a last-4 hint, never a value.
-			//- A save writes /home/workspace/.env in the sandbox at once, so editing
-			//- needs a running agent.
-			#SecretsCard.agent-tab-card.w-full.max-w-5xl.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-6
-				.text-base.font-semibold.text-gray-800 Secrets
-				.text-sm.text-gray-500.mb-3
+			//- Secrets
+			#SecretsCard.agent-tab-card.w-full.max-w-5xl.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-6
+				.font-display.text-base.font-semibold.text-murdr-bone Secrets
+				.text-sm.text-murdr-muted.mb-3
 					| API keys and credentials this agent can use, as environment variables and in
-					code.mx-1.text-xs /home/workspace/.env
+					code.mx-1.text-xs.font-mono.text-murdr-lavender /home/workspace/.env
 					| . Values are encrypted and can't be viewed after saving.
-				.text-xs.text-amber-600.mb-2(
+				.text-xs.text-murdr-amber-ink.mb-2(
 					v-if="agent.status !== STATUS.RUNNING"
 				) Start the agent to add, replace, or delete secrets.
-				.flex.flex-col.rounded-xl.border.divide-y.divide-gray-100.overflow-hidden.mb-4
-					.text-center.text-gray-400.text-sm.py-6(
+				.flex.flex-col.rounded-xl.border.border-murdr-border.bg-murdr-night.divide-y.divide-murdr-border.overflow-hidden.mb-4
+					.text-center.text-murdr-subtle.text-sm.py-6(
 						v-if="!secrets.length"
 					) No secrets yet.
 					.flex.items-center.gap-x-4.px-4.py-3(
@@ -471,14 +451,14 @@
 					)
 						.flex-auto.min-w-0
 							.flex.items-center.gap-x-2
-								.text-sm.font-mono.font-medium.text-gray-800.truncate {{ secret.name }}
-								.text-xs.font-mono.text-gray-400.flex-none(v-if="secret.last4") ••••{{ secret.last4 }}
-							.text-xs.text-gray-500.truncate(v-if="secret.description") {{ secret.description }}
-						.text-xs.text-gray-400.flex-none(
+								.text-sm.font-mono.font-medium.text-murdr-bone.truncate {{ secret.name }}
+								.text-xs.font-mono.text-murdr-subtle.flex-none(v-if="secret.last4") ••••{{ secret.last4 }}
+							.text-xs.text-murdr-muted.truncate(v-if="secret.description") {{ secret.description }}
+						.text-xs.text-murdr-subtle.flex-none(
 							v-if="secret.updated_at"
 							:title="secretUpdatedTitle(secret)"
 						) Updated {{ secretUpdatedLabel(secret) }}
-						ArrowPathIcon.w-5.h-5.flex-none.text-blue-500.animate-spin(
+						ArrowPathIcon.w-5.h-5.flex-none.text-murdr-teal.animate-spin(
 							v-if="deletingSecret === secret.name"
 						)
 						template(v-else)
@@ -494,14 +474,12 @@
 								@click="handleDeleteSecret(secret)"
 							)
 								span Delete
-				//- Not a <form>: TgButton renders a plain <button>, which would submit
-				//- the form on Cancel too. Enter in a field saves instead.
 				.flex.flex-col.gap-y-3(@keydown.enter.prevent="handleSaveSecret")
-					.text-sm.font-medium.text-gray-800 {{ secretFormIsReplace ? `Replace ${secretForm.name}` : "Add Secret" }}
+					.text-sm.font-medium.text-murdr-bone {{ secretFormIsReplace ? `Replace ${secretForm.name}` : "Add Secret" }}
 					.grid.gap-3(class="sm:grid-cols-2")
 						div
-							label.block.text-xs.font-medium.text-gray-500.mb-1(for="secret-name") Name
-							input.w-full.rounded-md.border.border-gray-300.px-3.text-sm.font-mono(
+							label.block.text-xs.font-medium.text-murdr-muted.mb-1(for="secret-name") Name
+							input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.px-3.text-sm.font-mono(
 								id="secret-name"
 								name="secret-name"
 								type="text"
@@ -512,12 +490,12 @@
 								:value="secretForm.name"
 								:readonly="secretFormIsReplace"
 								:disabled="!canEditSecrets"
-								class="py-1.5 focus:border-blue-500 focus:ring-blue-500"
+								class="py-1.5 focus:border-murdr-violet focus:ring-murdr-violet"
 								@input="handleSecretNameInput"
 							)
 						div
-							label.block.text-xs.font-medium.text-gray-500.mb-1(for="secret-value") Value
-							input.w-full.rounded-md.border.border-gray-300.px-3.text-sm.font-mono(
+							label.block.text-xs.font-medium.text-murdr-muted.mb-1(for="secret-value") Value
+							input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.px-3.text-sm.font-mono(
 								id="secret-value"
 								name="secret-value"
 								type="password"
@@ -526,11 +504,11 @@
 								:placeholder="secretFormIsReplace ? 'Leave blank to keep the current value' : ''"
 								v-model="secretForm.value"
 								:disabled="!canEditSecrets"
-								class="py-1.5 focus:border-blue-500 focus:ring-blue-500"
+								class="py-1.5 focus:border-murdr-violet focus:ring-murdr-violet"
 							)
 					div
-						label.block.text-xs.font-medium.text-gray-500.mb-1(for="secret-description") Description (optional)
-						input.w-full.rounded-md.border.border-gray-300.px-3.text-sm(
+						label.block.text-xs.font-medium.text-murdr-muted.mb-1(for="secret-description") Description (optional)
+						input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.px-3.text-sm(
 							id="secret-description"
 							name="secret-description"
 							type="text"
@@ -538,7 +516,7 @@
 							placeholder="What this key is for, e.g. GitHub fine-grained token (read-only)"
 							v-model="secretForm.description"
 							:disabled="!canEditSecrets"
-							class="py-1.5 focus:border-blue-500 focus:ring-blue-500"
+							class="py-1.5 focus:border-murdr-violet focus:ring-murdr-violet"
 						)
 					.flex.items-center.gap-x-2
 						TgButton(
@@ -558,47 +536,36 @@
 				:agent-id="agent.id"
 				@imported="_fetchThreads"
 			)
-			//- //- MCP section
-			//- div
-			//- 	.text-base.font-semibold.text-gray-800.mb-1 MCP
-			//- 	.text-sm.text-gray-500.mb-3 Connect Model Context Protocol servers to extend your agent.
-			//- 	.rounded-xl.border.border-dashed.border-gray-300.p-8.text-center.text-gray-400.text-sm Coming soon
-		//- Memory tab — mounted lazily on first visit (the memories GET syncs
-		//- the sandbox disk, so it shouldn't fire on page load), then kept
-		//- mounted (hidden) so unsaved edits survive tab switches.
-		#MemoryTab.flex-auto.min-h-0.flex.bg-slate-50.p-6(
+		#MemoryTab.flex-auto.min-h-0.flex.bg-murdr-canvas.p-6(
 			:class="{ hidden: activeTab !== 'memory' }"
 		)
-			.agent-tab-card.w-full.max-w-7xl.mx-auto.min-h-0.flex.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.overflow-hidden
+			.agent-tab-card.w-full.max-w-7xl.mx-auto.min-h-0.flex.bg-murdr-feather.rounded-2xl.border.border-murdr-border.overflow-hidden
 				AgentMemoryTab(
 					v-if="memoryTabOpened"
 					:agent-id="agent.id"
 				)
-		#ScheduledTab.flex-auto.min-h-0.overflow-y-auto.bg-slate-50.p-6(
+		#ScheduledTab.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar.bg-murdr-canvas.p-6(
 			:class="{ hidden: activeTab !== 'scheduled' }"
 		)
-			.agent-tab-card.w-full.max-w-7xl.mx-auto.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-6
+			.agent-tab-card.w-full.max-w-7xl.mx-auto.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-6
 				ScheduledTasksPanel(
 					v-if="activeTab === 'scheduled'"
 					:agent="agent"
 					@select-thread="handleScheduledTaskThread"
 					@refresh-threads="_fetchThreads"
 				)
-		#UsageTab.flex-auto.min-h-0.overflow-y-auto.bg-slate-50.p-6(
+		#UsageTab.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar.bg-murdr-canvas.p-6(
 			:class="{ hidden: activeTab !== 'usage' }"
 		)
-			.agent-tab-card.w-full.max-w-6xl.mx-auto.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-6.flex.flex-col.gap-y-8
+			.agent-tab-card.w-full.max-w-6xl.mx-auto.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-6.flex.flex-col.gap-y-8
 				UsageMetrics(
 					v-if="activeTab === 'usage'"
 					:agent-id="agent.id"
 				)
-		//- Terminal tab — mounted on first visit (attaching starts a shell in
-		//- the sandbox, so it shouldn't happen on page load), then kept mounted
-		//- (hidden) so the screen and the connection survive tab switches.
-		#TerminalTab.flex-auto.min-h-0.flex.bg-slate-50.p-6(
+		#TerminalTab.flex-auto.min-h-0.flex.bg-murdr-canvas.p-6(
 			:class="{ hidden: activeTab !== 'terminal' }"
 		)
-			.agent-tab-card.w-full.max-w-7xl.mx-auto.min-h-0.flex.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.overflow-hidden
+			.agent-tab-card.w-full.max-w-7xl.mx-auto.min-h-0.flex.bg-murdr-feather.rounded-2xl.border.border-murdr-border.overflow-hidden
 				AgentTerminalTab(
 					v-if="terminalTabOpened"
 					:agent-id="agent.id"
@@ -681,11 +648,11 @@ function messagePayload (message) {
 
 export function scheduledTaskOutcomeClass (message) {
 	switch (messagePayload(message).status) {
-		case "completed": return "border-green-200 bg-green-50 text-green-700"
-		case "needs_input": return "border-amber-200 bg-amber-50 text-amber-700"
-		case "failed": return "border-red-200 bg-red-50 text-red-700"
-		case "skipped": return "border-amber-200 bg-amber-50 text-amber-700"
-		default: return "border-gray-200 bg-gray-50 text-gray-600"
+		case "completed": return "border-murdr-teal/40 bg-murdr-teal-wash text-murdr-teal-ink"
+		case "needs_input": return "border-murdr-amber-ink/40 bg-murdr-amber-wash text-murdr-amber-ink"
+		case "failed": return "border-red-500/40 bg-murdr-danger-wash text-murdr-danger-ink"
+		case "skipped": return "border-murdr-amber-ink/40 bg-murdr-amber-wash text-murdr-amber-ink"
+		default: return "border-murdr-border bg-murdr-feather text-murdr-muted"
 	}
 }
 

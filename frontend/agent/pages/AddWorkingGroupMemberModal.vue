@@ -7,12 +7,12 @@ ModalWrapper(
 	.flex.flex-col.gap-y-4
 		.flex.items-start.justify-between.gap-x-2
 			div
-				.text-lg.font-semibold.text-gray-900 Add Agent
-				.text-xs.font-light.text-gray-500(class="mt-0.5")
+				.font-display.text-lg.font-semibold.text-murdr-bone Add Agent
+				.text-xs.text-murdr-muted(class="mt-0.5")
 					| {{ group.name }} &middot; new members start off
 			XCircleClose(@click="close")
 
-		.text-sm.text-gray-500(v-if="!agents.length")
+		.text-sm.text-murdr-muted(v-if="!agents.length")
 			| Every agent is already in a working group.
 		SelectDropdown(
 			v-else
@@ -27,12 +27,12 @@ ModalWrapper(
 
 		.flex.flex-col.gap-y-2
 			label.flex.items-center.gap-x-2.text-sm(
-				:class="hasLead ? 'text-gray-400 cursor-not-allowed' : 'text-gray-800 cursor-pointer'"
+				:class="hasLead ? 'text-murdr-subtle cursor-not-allowed' : 'text-murdr-bone cursor-pointer'"
 				:title="hasLead ? 'This group already has a lead' : ''"
 			)
 				input(type="radio" value="lead" v-model="role" :disabled="hasLead")
 				span Lead &mdash; talks to the user and delegates
-			label.flex.items-center.gap-x-2.text-sm.text-gray-800.cursor-pointer
+			label.flex.items-center.gap-x-2.text-sm.text-murdr-bone.cursor-pointer
 				input(type="radio" value="specialist" v-model="role")
 				span Specialist &mdash; takes tasks from the lead
 

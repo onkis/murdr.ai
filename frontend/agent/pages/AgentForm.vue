@@ -8,17 +8,17 @@
 	)
 
 	.flex.flex-col.gap-y-1
-		label.text-sm.font-medium.text-gray-700(for="modelProvider") Model Provider
-		select.w-full.rounded-lg.border.border-gray-300.py-2.px-4.text-gray-800(
+		label.text-sm.font-medium.text-murdr-muted(for="modelProvider") Model Provider
+		select.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.py-2.px-4.text-murdr-bone(
 			id="modelProvider"
 			v-model="form.modelProvider"
 		)
-			option(value="tiga") Tiga
+			option(value="tiga") murdr.ai
 			option(value="api_key") API Key
 
 	.flex.flex-col.gap-y-1
-		label.text-sm.font-medium.text-gray-700(for="model") Model
-		select.w-full.rounded-lg.border.border-gray-300.py-2.px-4.text-gray-800(
+		label.text-sm.font-medium.text-murdr-muted(for="model") Model
+		select.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.py-2.px-4.text-murdr-bone(
 			id="model"
 			v-model="form.model"
 		)

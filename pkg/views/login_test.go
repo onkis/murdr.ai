@@ -19,7 +19,7 @@ func TestLoginPageHeading(t *testing.T) {
 	if err := engine.Render(&output, "login", map[string]any{"title": "Login"}); err != nil {
 		t.Fatalf("render login: %v", err)
 	}
-	if !strings.Contains(output.String(), "Sign in to tiga-bot") {
-		t.Fatal("login page heading should read \"Sign in to tiga-bot\"")
+	if !strings.Contains(output.String(), "Sign in to murdr.ai") {
+		t.Fatal("login page heading should read \"Sign in to murdr.ai\"")
 	}
 }

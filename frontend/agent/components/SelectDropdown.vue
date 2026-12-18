@@ -7,17 +7,17 @@ Listbox(
 	as='div'
 )
 	.relative
-		ListboxButton.h-10.relative.w-full.cursor-pointer.rounded-lg.bg-white.pl-3.pr-10.text-left.text-gray-900.shadow-sm.ring-1.ring-inset.ring-gray-300(
+		ListboxButton.h-10.relative.w-full.cursor-pointer.rounded-lg.bg-murdr-feather.pl-3.pr-10.text-left.text-murdr-bone.ring-1.ring-inset.ring-murdr-border(
 			ref="triggerButton"
 			:class=`[
-				open && 'ring-primary',
-				"focus:outline-none focus:ring-primary py-1.5 sm:text-sm sm:leading-6"
+				open && 'ring-murdr-violet',
+				"focus:outline-none focus:ring-murdr-violet py-1.5 sm:text-sm sm:leading-6 hover:border-murdr-border-strong"
 			]`
 			@click="handleButtonClick"
 		)
-			span.block.truncate.text-secondary {{ selectedDisplay || selected?.[labelField] || placeholder }}
+			span.block.truncate.text-murdr-bone {{ selectedDisplay || selected?.[labelField] || placeholder }}
 			span.pointer-events-none.absolute.inset-y-0.right-0.flex.items-center.pr-2
-				ChevronDownIcon.h-5.w-5.text-gray-400(aria-hidden='true')
+				ChevronDownIcon.h-5.w-5.text-murdr-muted(aria-hidden='true')
 
 		Teleport(to="body" :disabled="!useFixed")
 			transition(
@@ -28,7 +28,7 @@ Listbox(
 				leave-from-class='transform opacity-10 scale-100'
 				leave-to-class='transform opacity-0 scale-95'
 			)
-				ListboxOptions.rounded-md.bg-white.text-base.shadow-lg.ring-1.ring-black.ring-opacity-5.overflow-hidden(
+				ListboxOptions.rounded-xl.bg-murdr-feather.border.border-murdr-border.text-base.shadow-2xl.overflow-hidden(
 					v-if="options.length > 0"
 					:class=`[
 						useFixed
@@ -54,9 +54,9 @@ Listbox(
 							ref="searchInput"
 						)
 						.pointer-events-none.absolute.inset-y-0.right-0.flex.items-center.pr-4
-							MagnifyingGlassIcon.h-5.w-5.text-gray-400(aria-hidden='true')
+							MagnifyingGlassIcon.h-5.w-5.text-murdr-muted(aria-hidden='true')
 
-					.overflow-auto(
+					.overflow-auto.thin-scrollbar(
 						:style="{ maxHeight: `${maxHeight}px` }"
 					)
 						ListboxOption(
@@ -75,10 +75,10 @@ Listbox(
 									:active="active || lastHoveredOption?.[valueField] === option[valueField]"
 									name="option"
 								)
-							li.text-gray-800.relative.select-none.py-2.pl-4.pr-4.cursor-pointer(
+							li.text-murdr-bone.relative.select-none.py-2.pl-4.pr-4.cursor-pointer(
 								v-else
 								:class=`{
-									'bg-blue-50': active || lastHoveredOption?.[(valueField || keyField)] === option[(valueField || keyField)],
+									'bg-murdr-active': active || lastHoveredOption?.[(valueField || keyField)] === option[(valueField || keyField)],
 									'h-9': option?.name === "" // Empty option
 								}`
 							)

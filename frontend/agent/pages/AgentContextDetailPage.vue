@@ -1,7 +1,7 @@
 <template lang="pug">
-#AgentContextDetailPage.flex.flex-col.gap-y-4.h-full.pb-4
-	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-slate-50.shadow(
-		class="top-0 px-6 py-4 md:px-6 lg:px-4"
+#AgentContextDetailPage.flex.flex-col.gap-y-4.h-full.pb-6.bg-murdr-canvas.text-murdr-bone
+	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-murdr-canvas.border-b.border-murdr-border(
+		class="top-0 px-8 py-5"
 	)
 		BackToButton(
 			default-path="/agents/context-admin"
@@ -9,15 +9,15 @@
 		)
 
 		.flex.items-center.gap-x-3(v-if="context")
-			DocumentIcon.w-6.h-6.text-gray-500.flex-none
-			.text-gray-800.text-2xl.font-bold.tracking-wide
+			DocumentIcon.w-6.h-6.text-murdr-muted.flex-none
+			.font-display.text-murdr-bone.text-2xl.font-bold.tracking-tight
 				| {{ context.name }}
-			span.inline-flex.items-center.rounded-full.text-xs.font-semibold(
+			span.inline-flex.items-center.rounded-full.text-xs.font-bold(
 				class="px-2.5 py-0.5"
 				:class="typeBadgeClass(context.type)"
 			)
 				| {{ typeLabel(context.type) }}
-			span.inline-flex.items-center.rounded-full.bg-amber-100.text-amber-800.text-xs.font-semibold(
+			span.inline-flex.items-center.rounded-full.bg-murdr-amber-wash.text-murdr-amber-ink.text-xs.font-bold(
 				v-if="context.is_agent_owned"
 				class="px-2.5 py-0.5"
 			)
@@ -38,111 +38,108 @@
 				@click="deleteContext"
 			) Delete
 
-	.text-center.text-gray-400.py-10(v-if="loading")
+	.text-center.text-murdr-muted.py-10(v-if="loading")
 		| Loading…
 
-	.text-center.text-gray-400.py-10(v-else-if="!context")
+	.text-center.text-murdr-muted.py-10(v-else-if="!context")
 		| Agent context not found.
 
-	.flex-auto.min-h-0.overflow-y-auto.px-4.flex.gap-x-4(v-else class="items-start")
+	.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar.px-8.flex.gap-x-4(v-else class="items-start")
 		//- Content
-		.flex-auto.min-w-0.flex.flex-col.bg-white.border.border-gray-200.rounded-xl.overflow-hidden(
+		.flex-auto.min-w-0.flex.flex-col.bg-murdr-feather.border.border-murdr-border.rounded-2xl.overflow-hidden(
 			style="height: calc(100% - 2px)"
 		)
-			.flex-none.flex.items-center.gap-x-2.border-b.border-gray-100.bg-gray-50(
-				class="px-3.5 py-2.5"
+			.flex-none.flex.items-center.gap-x-2.border-b.border-murdr-border.bg-murdr-night(
+				class="px-4 py-3"
 			)
-				.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
+				.text-xs.font-bold.tracking-wider.text-murdr-muted.uppercase
 					| Content
 				.flex-1
-				span.text-xs.text-gray-400(style="font-family:ui-monospace,Menlo,monospace")
+				span.text-xs.font-mono.text-murdr-subtle
 					| {{ contentSizeLabel(context.content) }} · {{ contentLineCount(context.content) }} lines
-			pre.flex-auto.min-h-0.overflow-y-auto.whitespace-pre-wrap.text-sm.text-gray-800(
+			pre.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar.whitespace-pre-wrap.text-sm.font-mono.text-murdr-bone(
 				class="px-5 py-4"
-				style="font-family: ui-monospace, Menlo, monospace"
 			) {{ context.content || "--" }}
 
 		//- Usage + details rail
-		.flex-none.flex.flex-col.gap-y-4.overflow-y-auto(
+		.flex-none.flex.flex-col.gap-y-4.overflow-y-auto.thin-scrollbar(
 			style="width: 320px; height: calc(100% - 2px)"
 		)
-			//- A skill the agent installed for itself: the sandbox is the truth
-			//- until an admin adds it to the library.
-			.flex-none.bg-amber-50.border.border-amber-200.rounded-xl.text-sm.text-amber-900(
+			.flex-none.bg-murdr-amber-wash.border.rounded-2xl.text-sm.text-murdr-amber-ink(
 				v-if="context.is_agent_owned"
-				class="px-3.5 py-3"
+				class="px-3.5 py-3 border-murdr-amber-ink/30"
 			)
 				| This skill was installed by the agent itself. It follows the agent's sandbox: edits the agent makes show up here, and it disappears when the agent removes it. Add it to the library to edit it or share it with other agents.
 
-			.flex-none.bg-white.border.border-gray-200.rounded-xl.overflow-hidden
-				.flex.items-center.gap-x-2.border-b.border-gray-100(class="px-3.5 py-2.5")
-					.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
+			.flex-none.bg-murdr-feather.border.border-murdr-border.rounded-2xl.overflow-hidden
+				.flex.items-center.gap-x-2.border-b.border-murdr-border(class="px-4 py-3")
+					.text-xs.font-bold.tracking-wider.text-murdr-muted.uppercase
 						| Used by
-					span.text-xs.font-semibold.text-gray-800.bg-gray-100.rounded-full(class="px-1.5 py-0.5")
+					span.text-xs.font-semibold.text-murdr-bone.bg-murdr-active.rounded-full(class="px-2 py-0.5")
 						| {{ assignedAgents.length }} {{ assignedAgents.length === 1 ? "agent" : "agents" }}
 					.flex-1
-					button.text-xs.font-medium.text-red-600.rounded(
+					button.text-xs.font-medium.text-murdr-danger-ink.rounded(
 						v-if="!context.is_agent_owned && assignedAgents.length > 0"
-						class="px-1 py-0.5 mr-1 hover:bg-red-100 active:bg-red-100/75 transition-all duration-100"
+						class="px-1.5 py-0.5 mr-1 hover:bg-murdr-danger-wash transition-colors"
 						@click="openRemoveModal"
 					)
 						| Remove
-					button.text-xs.font-medium.text-blue-600.rounded(
+					button.text-xs.font-medium.text-murdr-lavender.rounded(
 						v-if="!context.is_agent_owned"
-						class="px-1 py-0.5 hover:bg-blue-100 active:bg-blue-100/75 transition-all duration-100"
+						class="px-1.5 py-0.5 hover:bg-murdr-violet-wash transition-colors"
 						@click="openAssignModal"
 					)
 						| + Add
 
-				.text-sm.text-gray-400(v-if="assignedAgents.length === 0" class="px-3.5 py-3")
+				.text-sm.text-murdr-subtle(v-if="assignedAgents.length === 0" class="px-4 py-3")
 					| Unassigned
 
-				.flex.items-center.gap-x-2.cursor-pointer.border-b.border-gray-50(
+				.flex.items-center.cursor-pointer.border-b.border-murdr-border(
 					v-for="agent in assignedAgents"
 					:key="agent.id"
-					class="px-3.5 py-2.5 hover:bg-blue-50/60 last:border-b-0"
+					class="gap-x-2.5 px-4 py-2.5 hover:bg-murdr-active/60 last:border-b-0 transition-colors"
 					@click="goToAgent(agent)"
 				)
-					.w-7.h-7.rounded-full.bg-blue-50.text-blue-700.text-xs.font-semibold.flex.items-center.justify-center.flex-none
+					.w-7.h-7.rounded-full.bg-murdr-teal-wash.text-murdr-teal-ink.font-bold.flex.items-center.justify-center.flex-none(class="text-[11px]")
 						| {{ initials(agent.name) || "--" }}
 					.min-w-0.flex-1.flex.flex-col(class="gap-y-0.5")
-						.text-sm.font-semibold.text-gray-800.truncate
+						.text-sm.font-semibold.text-murdr-bone.truncate
 							| {{ agent.name || "Unnamed agent" }}
-						.text-xs.text-gray-400.truncate(v-if="modelName(agent)" style="font-family:ui-monospace,Menlo,monospace")
+						.text-xs.font-mono.text-murdr-subtle.truncate(v-if="modelName(agent)")
 							| {{ modelName(agent) }}
-					span.flex-none.inline-flex.items-center.rounded-full.text-xs.font-semibold(
+					span.flex-none.inline-flex.items-center.rounded-full.text-xs.font-bold(
 						class="px-2 py-0.5"
 						:class="statusBadgeClass(agent.status)"
 					)
 						| {{ statusLabel(agent.status) }}
 
-			.flex-none.bg-white.border.border-gray-200.rounded-xl.overflow-hidden
-				.border-b.border-gray-100(class="px-3.5 py-2.5")
-					.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
+			.flex-none.bg-murdr-feather.border.border-murdr-border.rounded-2xl.overflow-hidden
+				.border-b.border-murdr-border(class="px-4 py-3")
+					.text-xs.font-bold.tracking-wider.text-murdr-muted.uppercase
 						| Details
-				.flex.flex-col(class="px-3.5 py-1 pb-2.5")
+				.flex.flex-col(class="px-4 py-1 pb-2.5")
 					.flex.items-center.justify-between(class="py-1.5")
-						span.text-xs.text-gray-500 Owner
-						span.text-xs.font-medium.text-gray-800 {{ context.owner_name || "Unknown" }}
-					.flex.items-center.justify-between.border-t.border-gray-50(class="py-1.5")
-						span.text-xs.text-gray-500 Type
-						span.text-xs.font-medium.text-gray-800 {{ typeLabel(context.type) }}
-					.flex.items-start.justify-between.gap-x-3.border-t.border-gray-50(v-if="context.source_path" class="py-1.5")
-						span.text-xs.text-gray-500.flex-none Found at
-						span.text-xs.font-medium.text-gray-800.text-right.break-all(style="font-family:ui-monospace,Menlo,monospace") {{ context.source_path }}
-					.flex.items-start.justify-between.gap-x-3.border-t.border-gray-50(v-if="context.file_count" class="py-1.5")
-						span.text-xs.text-gray-500.flex-none Other files
-						span.text-xs.font-medium.text-right(:class="context.files_truncated ? 'text-amber-700' : 'text-gray-800'")
+						span.text-xs.text-murdr-muted Owner
+						span.text-xs.font-medium.text-murdr-bone {{ context.owner_name || "Unknown" }}
+					.flex.items-center.justify-between.border-t(class="py-1.5 border-murdr-border/60")
+						span.text-xs.text-murdr-muted Type
+						span.text-xs.font-medium.text-murdr-bone {{ typeLabel(context.type) }}
+					.flex.items-start.justify-between.gap-x-3.border-t(v-if="context.source_path" class="py-1.5 border-murdr-border/60")
+						span.text-xs.text-murdr-muted.flex-none Found at
+						span.text-xs.font-mono.font-medium.text-murdr-bone.text-right.break-all {{ context.source_path }}
+					.flex.items-start.justify-between.gap-x-3.border-t(v-if="context.file_count" class="py-1.5 border-murdr-border/60")
+						span.text-xs.text-murdr-muted.flex-none Other files
+						span.text-xs.font-medium.text-right(:class="context.files_truncated ? 'text-murdr-amber-ink' : 'text-murdr-bone'")
 							| {{ context.file_count }}{{ context.files_truncated ? " — folder too large, not all kept" : "" }}
-					.flex.items-center.justify-between.border-t.border-gray-50(class="py-1.5")
-						span.text-xs.text-gray-500 Size
-						span.text-xs.font-medium.text-gray-800(style="font-family:ui-monospace,Menlo,monospace") {{ contentSizeLabel(context.content) }}
-					.flex.items-center.justify-between.border-t.border-gray-50(class="py-1.5")
-						span.text-xs.text-gray-500 Created
-						span.text-xs.font-medium.text-gray-800 {{ context.created_at ? $formatDate(context.created_at, 'YYYY-MM-DD') : "--" }}
-					.flex.items-center.justify-between.border-t.border-gray-50(class="py-1.5")
-						span.text-xs.text-gray-500 Updated
-						span.text-xs.font-medium.text-gray-800 {{ context.updated_at ? $formatDate(context.updated_at, 'YYYY-MM-DD') : "--" }}
+					.flex.items-center.justify-between.border-t(class="py-1.5 border-murdr-border/60")
+						span.text-xs.text-murdr-muted Size
+						span.text-xs.font-mono.font-medium.text-murdr-bone {{ contentSizeLabel(context.content) }}
+					.flex.items-center.justify-between.border-t(class="py-1.5 border-murdr-border/60")
+						span.text-xs.text-murdr-muted Created
+						span.text-xs.font-medium.text-murdr-bone {{ context.created_at ? $formatDate(context.created_at, 'YYYY-MM-DD') : "--" }}
+					.flex.items-center.justify-between.border-t(class="py-1.5 border-murdr-border/60")
+						span.text-xs.text-murdr-muted Updated
+						span.text-xs.font-medium.text-murdr-bone {{ context.updated_at ? $formatDate(context.updated_at, 'YYYY-MM-DD') : "--" }}
 </template>
 
 <script>
@@ -163,8 +160,8 @@ const TYPE_LABEL = {
 }
 
 const TYPE_BADGE_CLASS = {
-	skill: "bg-blue-100 text-blue-800",
-	system_prompt: "bg-purple-100 text-purple-800"
+	skill: "bg-murdr-teal-wash text-murdr-teal-ink",
+	system_prompt: "bg-murdr-violet-wash text-murdr-violet-ink"
 }
 
 // Mirrors STATUS_LABEL/STATUS_BADGE_CLASS/STATUS_KEY_BY_CODE in
@@ -181,13 +178,13 @@ const STATUS_LABEL = {
 }
 
 const STATUS_BADGE_CLASS = {
-	running: "bg-green-100 text-green-800",
-	starting: "bg-amber-100 text-amber-800",
-	deleting: "bg-amber-100 text-amber-800",
-	errored: "bg-red-100 text-red-800",
-	terminated: "bg-red-100 text-red-800",
-	deactivated: "bg-gray-100 text-gray-600",
-	notfound: "bg-gray-100 text-gray-600"
+	running: "bg-murdr-teal-wash text-murdr-teal-ink",
+	starting: "bg-murdr-amber-wash text-murdr-amber-ink",
+	deleting: "bg-murdr-amber-wash text-murdr-amber-ink",
+	errored: "bg-murdr-danger-wash text-murdr-danger-ink",
+	terminated: "bg-murdr-danger-wash text-murdr-danger-ink",
+	deactivated: "bg-murdr-active text-murdr-muted",
+	notfound: "bg-murdr-active text-murdr-muted"
 }
 
 const STATUS_KEY_BY_CODE = ["notfound", "starting", "running", "errored", "deleting", "terminated", "deactivated"]
@@ -234,13 +231,13 @@ export default {
 			return TYPE_LABEL[type] || type
 		},
 		typeBadgeClass (type) {
-			return TYPE_BADGE_CLASS[type] || "bg-gray-100 text-gray-600"
+			return TYPE_BADGE_CLASS[type] || "bg-murdr-active text-murdr-muted"
 		},
 		statusLabel (statusCode) {
 			return STATUS_LABEL[STATUS_KEY_BY_CODE[statusCode]] || "Unknown"
 		},
 		statusBadgeClass (statusCode) {
-			return STATUS_BADGE_CLASS[STATUS_KEY_BY_CODE[statusCode]] || "bg-gray-100 text-gray-600"
+			return STATUS_BADGE_CLASS[STATUS_KEY_BY_CODE[statusCode]] || "bg-murdr-active text-murdr-muted"
 		},
 		initials (name) {
 			return (name || "").split(" ").map(p => p[0]).join("")

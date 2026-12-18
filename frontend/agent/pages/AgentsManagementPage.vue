@@ -1,142 +1,153 @@
 <template lang="pug">
-#AgentsManagementPage.flex.flex-col.gap-y-4.h-full.pb-4
-	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-slate-50.shadow(
-		class="top-0 px-6 py-4 md:px-6 lg:px-4"
+#AgentsManagementPage.flex.flex-col.gap-y-4.h-full.pb-6.bg-murdr-canvas.text-murdr-bone
+	.sticky.z-10.w-full.flex.flex-col.gap-y-4.bg-murdr-canvas.border-b.border-murdr-border(
+		class="top-0 px-8 py-6"
 	)
-		.flex.items-center.gap-x-3
-			.text-gray-800.text-2xl.font-bold.tracking-wide
+		.flex.items-center.gap-x-3.flex-wrap
+			.font-display.text-murdr-bone.font-bold.tracking-tight(
+				class="text-[28px] leading-tight"
+			)
 				| Agent Fleet
-			.text-xs.font-semibold.text-blue-700.bg-blue-50.border.border-blue-100.rounded-full.tracking-wide.uppercase(
-				class="px-2.5 py-0.5"
+			.font-bold.text-murdr-muted.border.border-murdr-border.rounded-full.uppercase(
+				class="px-2.5 py-1 text-[11px] tracking-[0.08em]"
 			)
 				| Org admin
-			.text-sm.text-gray-500
+			.text-sm.text-murdr-muted
 				| {{ orgName }} · {{ statCounts.total }} agents · {{ statCounts.owners }} owners
 			.flex-1
 			TgButton(
 				type="primary"
 				@click="openCreateModal"
 			)
-				.flex.items-center.gap-x-2
+				.flex.items-center.gap-x-2(class="py-0.5")
 					PlusIcon.w-4.h-4
 					span.select-none
 						| New Agent
 
 		//- Stat cards — rotates between the Status trio and the Spend trio
 		.relative
-			div(class="min-h-[75px]")
+			div(class="min-h-[82px]")
 				transition(name="stat-fade" mode="out-in")
-					.flex.gap-x-3(v-if="statGroup === 'status'" key="status")
+					.flex(v-if="statGroup === 'status'" key="status" class="gap-x-3.5")
 						transition(appear name="stat-pop")
-							.flex-1.bg-white.border.border-gray-200.rounded-xl.flex.flex-col.gap-y-1(
-								class="px-3.5 py-2.5"
+							.flex-1.bg-murdr-feather.border.border-murdr-border.rounded-2xl.flex.flex-col(
+								class="gap-y-1.5 px-4 py-3.5"
 								style="transition-delay: 0ms"
 							)
-								.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
+								.font-bold.text-murdr-muted.uppercase(class="text-[11px] tracking-[0.08em]")
 									| Running
-								.flex.items-center.gap-x-2
-									.w-2.h-2.rounded-full.bg-green-600.animate-pulse
-									.text-xl.font-semibold.text-gray-800
+								.flex.items-baseline.gap-x-2
+									.w-2.h-2.rounded-full.bg-murdr-teal.animate-pulse.self-center
+									.font-bold.text-murdr-bone(class="text-[26px] leading-none")
 										AnimatedIncrementingNumber(:value="statCounts.running")
-									.text-xs.text-gray-400
+									.text-xs.text-murdr-muted
 										| of {{ statCounts.total }}
 
 						transition(appear name="stat-pop")
-							.flex-1.bg-white.border.border-red-200.rounded-xl.flex.flex-col.gap-y-1(
-								class="px-3.5 py-2.5"
+							.flex-1.bg-murdr-feather.border.border-murdr-border.rounded-2xl.flex.flex-col(
+								class="gap-y-1.5 px-4 py-3.5"
 								style="transition-delay: 90ms"
 							)
-								.text-xs.font-bold.tracking-wide.text-red-800.uppercase
+								.font-bold.uppercase(
+									class="text-[11px] tracking-[0.08em]"
+									:class="statCounts.errored > 0 ? 'text-murdr-danger-ink' : 'text-murdr-muted'"
+								)
 									| Errored
-								.flex.items-center.gap-x-2
-									.text-xl.font-semibold.text-red-800
+								.flex.items-baseline.gap-x-2
+									.font-bold(
+										class="text-[26px] leading-none"
+										:class="statCounts.errored > 0 ? 'text-murdr-danger-ink' : 'text-murdr-bone'"
+									)
 										AnimatedIncrementingNumber(:value="statCounts.errored")
-									.text-xs.text-red-600(v-if="statCounts.unattended > 0")
+									.text-xs.text-murdr-danger-ink(v-if="statCounts.unattended > 0")
 										| {{ statCounts.unattended }} unattended &gt; 24h
 
 						transition(appear name="stat-pop")
-							.flex-1.bg-white.border.border-amber-200.rounded-xl.flex.flex-col.gap-y-1(
-								class="px-3.5 py-2.5"
+							.flex-1.bg-murdr-feather.border.border-murdr-border.rounded-2xl.flex.flex-col(
+								class="gap-y-1.5 px-4 py-3.5"
 								style="transition-delay: 180ms"
 							)
-								.text-xs.font-bold.tracking-wide.text-amber-800.uppercase
+								.font-bold.uppercase(
+									class="text-[11px] tracking-[0.08em]"
+									:class="statCounts.starting > 0 ? 'text-murdr-amber-ink' : 'text-murdr-muted'"
+								)
 									| Starting
-								.flex.items-center.gap-x-2
-									.text-xl.font-semibold.text-gray-800
+								.flex.items-baseline.gap-x-2
+									.font-bold.text-murdr-bone(class="text-[26px] leading-none")
 										AnimatedIncrementingNumber(:value="statCounts.starting")
-									.text-xs.text-gray-400
+									.text-xs.text-murdr-muted
 										| provisioning
 
-					.flex.gap-x-3(v-else key="spend")
+					.flex(v-else key="spend" class="gap-x-3.5")
 						transition(appear name="stat-pop")
-							.flex-1.bg-white.border.border-gray-200.rounded-xl.flex.flex-col.gap-y-1(
-								class="px-3.5 py-2.5"
+							.flex-1.bg-murdr-feather.border.border-murdr-border.rounded-2xl.flex.flex-col(
+								class="gap-y-1.5 px-4 py-3.5"
 								style="transition-delay: 0ms"
 							)
-								.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
+								.font-bold.text-murdr-muted.uppercase(class="text-[11px] tracking-[0.08em]")
 									| Remaining Budget
 								template(v-if="spendCounts.budget > 0")
 									.flex.items-baseline.gap-x-2
-										.text-xl.font-semibold.text-gray-800
+										.font-bold.text-murdr-bone(class="text-[26px] leading-none")
 											AnimatedIncrementingNumber(:value="spendCounts.remaining" :format="formatDollarsAbbreviated")
-										.text-xs.text-gray-400
+										.text-xs.text-murdr-muted
 											| of {{ formatDollarsAbbreviated(spendCounts.budget) }}
-									.text-gray-400.tabular-nums(class="text-[11px]")
+									.text-murdr-subtle.tabular-nums(class="text-[11px]")
 										| {{ formatCreditsCount(spendCounts.remaining) }} of {{ formatCreditsCount(spendCounts.budget) }} credits
-								.flex.items-center.gap-x-2(v-else)
-									.text-xl.font-semibold.text-gray-800 No cap
+								.flex.items-baseline.gap-x-2(v-else)
+									.font-bold.text-murdr-bone(class="text-[26px] leading-none") No cap
 
 						transition(appear name="stat-pop")
-							.bg-white.border.border-gray-200.rounded-xl.flex.flex-col(
-								class="flex-[1.2] px-3.5 py-2.5 gap-y-1"
+							.bg-murdr-feather.border.border-murdr-border.rounded-2xl.flex.flex-col(
+								class="flex-[1.2] px-4 py-3.5 gap-y-1.5"
 								style="transition-delay: 90ms"
 							)
 								.flex.items-baseline.gap-x-2
-									.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
+									.font-bold.text-murdr-muted.uppercase(class="text-[11px] tracking-[0.08em]")
 										| Spend Today
 									.flex-1
-									.text-xs.text-gray-500
+									.text-xs.text-murdr-muted
 										| {{ todaySpendPct }}% of {{ formatDollarsCompact(spendCounts.todayCap) }}
 								.flex.items-center(class="gap-x-2.5")
-									.text-xl.font-semibold.text-gray-800
+									.font-bold.text-murdr-bone(class="text-[26px] leading-none")
 										AnimatedIncrementingNumber(:value="spendCounts.todaySpend" :format="formatDollars")
 									AnimatedProgressBar.flex-1(
 										:pct="Math.min(todaySpendPct, 100)"
-										bar-class="bg-blue-700"
-										class="h-2"
+										bar-class="bg-murdr-teal"
+										class="h-1.5"
 									)
-								.text-gray-400.tabular-nums(class="text-[11px]")
+								.text-murdr-subtle.tabular-nums(class="text-[11px]")
 									| {{ formatCreditsCount(spendCounts.todaySpend) }} / {{ formatCreditsCount(spendCounts.todayCap) }} credits
 
 						transition(appear name="stat-pop")
-							.flex-1.bg-white.border.border-gray-200.rounded-xl.flex.flex-col.gap-y-1(
-								class="px-3.5 py-2.5"
+							.flex-1.bg-murdr-feather.border.border-murdr-border.rounded-2xl.flex.flex-col(
+								class="gap-y-1.5 px-4 py-3.5"
 								style="transition-delay: 180ms"
 							)
-								.text-xs.font-bold.tracking-wide.text-gray-500.uppercase
+								.font-bold.text-murdr-muted.uppercase(class="text-[11px] tracking-[0.08em]")
 									| Total Agent Spend
 								.flex.items-baseline.gap-x-2
-									.text-xl.font-semibold.text-gray-800
+									.font-bold.text-murdr-bone(class="text-[26px] leading-none")
 										AnimatedIncrementingNumber(:value="spendCounts.lifetime" :format="formatDollarsAbbreviated")
-									.text-xs.text-gray-400
+									.text-xs.text-murdr-muted
 										| all time
-								.text-gray-400.tabular-nums(class="text-[11px]")
+								.text-murdr-subtle.tabular-nums(class="text-[11px]")
 									| {{ formatCreditsCount(spendCounts.lifetime) }} credits
 
-			.flex.items-center.justify-center(class="gap-x-1.5 mt-2")
+			.flex.items-center.justify-center(class="gap-x-1.5 mt-2.5")
 				button.rounded-full(
 					v-for="g in ['status', 'spend']"
 					:key="g"
-					class="w-1.5 h-1.5"
-					:class="statGroup === g ? 'bg-blue-700' : 'bg-gray-300'"
+					class="w-1.5 h-1.5 transition-colors"
+					:class="statGroup === g ? 'bg-murdr-violet-bright' : 'bg-murdr-border'"
 					@click="_setStatGroup(g)"
 				)
 
 	//- Table (search, bulk-selection bar, and the table itself — all scroll
 	//- with the page now, only the header above stays pinned)
-	.flex-auto.min-h-0.px-4.flex.flex-col.gap-y-1
+	.flex-auto.min-h-0.px-8.flex.flex-col.gap-y-2
 		//- Owner + status filters, and Search
-		.flex.items-center.justify-between.gap-x-3
+		.flex.items-center.justify-between.gap-x-3.flex-wrap
 			.flex.items-center.gap-x-3
 				SelectDropdown.w-64(
 					v-model="selectedUserId"
@@ -161,15 +172,15 @@
 				)
 					template(#option="{ item, active }")
 						li.relative.select-none.py-2.pl-4.pr-4.cursor-pointer(
-							:class="{ 'bg-blue-50': active }"
+							:class="{ 'bg-murdr-active': active }"
 						)
-							span.inline-flex.items-center.rounded-full.text-xs.font-semibold(
+							span.inline-flex.items-center.rounded-full.text-xs.font-bold(
 								v-if="item.key"
 								class="px-2.5 py-0.5"
 								:class="badgeClass(item.key)"
 							)
 								| {{ item.name }}
-							span.text-sm.text-gray-800(v-else)
+							span.text-sm.text-murdr-bone(v-else)
 								| {{ item.name }}
 			TigaLabsSearchInput(
 				v-model="search"
@@ -179,23 +190,23 @@
 
 		//- Selection summary
 		.flex-none.flex.h-10.items-center.gap-x-4
-			.flex.items-center.gap-x-2
+			.flex.items-center.gap-x-2.text-murdr-muted
 				.flex.items-center.justify-between
-					span.text-sm.font-bold( v-if="totalSelectedDisplay" )
+					span.text-sm.font-bold.text-murdr-bone( v-if="totalSelectedDisplay" )
 						| {{ totalSelectedDisplay?.toLocaleString() }}&nbsp;
 					span.text-sm(
 						v-if="totalSelectedDisplay"
 					) of&nbsp;
-					span.text-sm.font-bold {{ totalAgents?.toLocaleString() }}&nbsp;
+					span.text-sm.font-bold.text-murdr-bone {{ totalAgents?.toLocaleString() }}&nbsp;
 					span.text-sm Agents&nbsp;
 					span.text-sm(
 						v-if="totalSelectedDisplay"
 					) Selected
 
-				.text-sm.font-medium.text-blue-600.rounded-sm.cursor-pointer.select-none(
+				.text-sm.font-medium.text-murdr-lavender.rounded.cursor-pointer.select-none(
 					v-if="(totalSelectedDisplay && totalSelectedDisplay < totalAgents)"
 					@click="$refs.AgentsGridTable.selectAll()"
-					class="px-1 py-0.5 hover:bg-blue-100 hover:rounded active:bg-blue-100/75 transition-all duration-100"
+					class="px-1.5 py-0.5 hover:bg-murdr-violet-wash transition-colors duration-100"
 				) Select All
 
 				TgButton(
@@ -246,8 +257,8 @@
 			@confirmed="saveCreditLimits"
 		)
 
-		.min-h-0.max-h-full.flex.flex-col.border.border-gray-300.rounded-xl.bg-white.overflow-hidden
-			.text-center.text-gray-400.py-10(
+		.min-h-0.max-h-full.flex.flex-col.border.border-murdr-border.rounded-2xl.bg-murdr-feather.overflow-hidden
+			.text-center.text-murdr-muted.py-10(
 				v-if="agents.length === 0"
 			)
 				| No agents match these filters.
@@ -276,69 +287,71 @@
 				template(#name="{ row }")
 					.flex.flex-col.cursor-pointer.w-fit(
 						@click="goToAgent(row)"
-						class="transition-transform duration-150 hover:scale-105"
+						class="transition-opacity duration-150 hover:opacity-85"
 					)
-						.text-sm.font-semibold.text-gray-800(
+						.text-sm.font-bold.text-murdr-bone(
 							class="hover:underline"
 						)
 							| {{ row?.name || "--" }}
-						.text-xs.text-gray-400(style="font-family:ui-monospace,Menlo,monospace") {{ row.slug }}
+						.text-xs.font-mono.text-murdr-muted {{ row.slug }}
 
 				template(#owner="{ row }")
 					.flex.items-center.gap-x-2
-						.w-6.h-6.rounded-full.bg-blue-50.text-blue-700.text-xs.font-semibold.flex.items-center.justify-center.flex-none
+						.w-7.h-7.rounded-full.bg-murdr-teal-wash.text-murdr-teal-ink.font-bold.flex.items-center.justify-center.flex-none(
+							class="text-[11px]"
+						)
 							| {{ initials(row.owner) || "--" }}
-						.text-sm.text-gray-800.truncate {{ row?.owner }}
+						.text-sm.text-murdr-bone.truncate {{ row?.owner }}
 
 				template(#status="{ row }")
-					span.inline-flex.items-center.rounded-full.text-xs.font-semibold(
-						class="px-2.5 py-0.5"
+					span.inline-flex.items-center.rounded-full.text-xs.font-bold(
+						class="px-2.5 py-1"
 						:class="badgeClass(row.status)"
 					)
 						| {{ statusLabel(row.status) || "--" }}
 
 				template(#model="{ row }")
-					.font-thin.select-none.text-gray-400(
+					.font-normal.select-none.text-murdr-subtle(
 						v-if="!row?.model?.length"
 					)
 						| --
 					.flex.flex-col.min-w-0(v-else)
-						.text-sm.font-semibold.text-gray-800.truncate
+						.text-sm.font-semibold.text-murdr-bone.truncate
 							| {{ modelName(row) || "--" }}
-						.text-xs.text-gray-400.truncate(
-							v-if="modelProvider(row)" style="font-family:ui-monospace,Menlo,monospace"
+						.text-xs.font-mono.text-murdr-muted.truncate(
+							v-if="modelProvider(row)"
 						)
 							| {{ modelProvider(row) }}
 
 				template(#credits="{ row }")
-					.flex.flex-col.gap-y-1
+					.flex.flex-col(class="gap-y-1.5")
 						.flex.items-baseline.gap-x-1.text-xs
-							span.font-semibold(:class="usedTextClass(row)")
+							span.font-bold(:class="usedTextClass(row)")
 								AnimatedIncrementingNumber(:value="row.used" :format="formatDollars")
-							span.text-gray-400 / {{ formatDollarsCompact(row.cap) }}
+							span.text-murdr-muted / {{ formatDollarsCompact(row.cap) }}
 							.flex-1
-							LockClosedIcon.w-3.h-3.flex-none.cursor-pointer.text-gray-500(
+							LockClosedIcon.flex-none.cursor-pointer.text-murdr-lavender(
 								v-if="row.lockedByAdmin"
-								class="hover:text-gray-700 transition-colors"
+								class="w-3.5 h-3.5 hover:text-murdr-violet-bright transition-colors"
 								title="Locked by Admin — click to unlock"
 								@click.stop="toggleCreditLimitsLock(row)"
 							)
-							LockOpenIcon.w-3.h-3.flex-none.cursor-pointer.text-gray-300(
+							LockOpenIcon.flex-none.cursor-pointer.text-murdr-subtle(
 								v-else
-								class="hover:text-gray-500 transition-colors"
+								class="w-3.5 h-3.5 hover:text-murdr-muted transition-colors"
 								title="Click to lock spending limits"
 								@click.stop="toggleCreditLimitsLock(row)"
 							)
 						AnimatedProgressBar(
-							:pct="Math.max(barPct(row), 2)"
+							:pct="Math.max(barPct(row), 4)"
 							:bar-class="barColorClass(row)"
 							class="h-1.5"
 						)
-						.text-gray-400.tabular-nums(class="text-[11px]")
+						.text-murdr-subtle.tabular-nums(class="text-[11px]")
 							| {{ formatCreditsCount(row.used) }} / {{ formatCreditsCount(row.cap) }} cr
 
 				template(#compliance="{ row }")
-					span(v-if="complianceFlag(row).key === ''" class="text-xs text-gray-400")
+					span(v-if="complianceFlag(row).key === ''" class="text-xs text-murdr-subtle")
 						| On standard
 					span.inline-flex.items-center.rounded.text-xs.font-medium(
 						v-else
@@ -349,59 +362,59 @@
 
 				template(#created_at="{ row }")
 					.flex.flex-col(v-if="row.createdAt")
-						.text-sm.font-semibold.text-gray-800
+						.text-sm.font-semibold.text-murdr-bone
 							| {{ $formatDate(row.createdAt, 'YYYY-MM-DD') }}
-						.text-xs.text-gray-400
+						.text-xs.text-murdr-muted
 							| {{ $formatDate(row.createdAt, 'ddd, MMM D') }}
-					.text-sm.text-gray-400(v-else) --
+					.text-sm.text-murdr-subtle(v-else) --
 
 				template(#actions="{ row }")
 					.relative.w-full.pr-2.agent-row-actions
-						EllipsisVerticalIcon.w-5.h-5.text-gray-400.cursor-pointer.inline-block.rounded-full(
-							class="hover:bg-gray-100 hover:text-gray-600 active:bg-gray-200 active:text-gray-700 transition-colors duration-150"
+						EllipsisVerticalIcon.w-5.h-5.text-murdr-muted.cursor-pointer.inline-block.rounded-full(
+							class="hover:bg-murdr-active hover:text-murdr-bone transition-colors duration-150"
 							@click.stop="toggleRowMenu(row, $event)"
 						)
 
 						//- Teleported so GridTable's own overflow scroll container can't clip the menu.
 						teleport(to="body")
-							.fixed.z-20.bg-white.border.border-gray-200.rounded-lg.shadow-lg.text-left.agent-row-menu(
+							.fixed.z-20.bg-murdr-feather.border.border-murdr-border.rounded-xl.shadow-2xl.text-left.agent-row-menu(
 								v-if="openRowMenuId === row.id"
 								:style="{ top: rowMenuPosition.top, right: rowMenuPosition.right }"
-								class="w-40 py-1"
+								class="w-44 py-1"
 							)
-								button.w-full.text-left.text-sm.text-gray-700(
-									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
+								button.w-full.text-left.text-sm.text-murdr-bone(
+									class="px-3 py-1.5 hover:bg-murdr-active transition-colors duration-100"
 									@click="openSetModelModal(row)"
 								)
 									.flex.items-center.gap-x-2
-										CpuChipIcon.w-4.h-4.flex-none
+										CpuChipIcon.w-4.h-4.flex-none.text-murdr-muted
 										span.select-none Set Model
-								button.w-full.text-left.text-sm.text-gray-700(
-									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
+								button.w-full.text-left.text-sm.text-murdr-bone(
+									class="px-3 py-1.5 hover:bg-murdr-active transition-colors duration-100"
 									@click="openCreditLimitsModal(row)"
 								)
 									.flex.items-center.gap-x-2
-										BanknotesIcon.w-4.h-4.flex-none
+										BanknotesIcon.w-4.h-4.flex-none.text-murdr-muted
 										span.select-none Spending Limits
-								button.w-full.text-left.text-sm.text-gray-700(
-									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
+								button.w-full.text-left.text-sm.text-murdr-bone(
+									class="px-3 py-1.5 hover:bg-murdr-active transition-colors duration-100"
 									@click="openAssignOwnerModal(row)"
 								)
 									.flex.items-center.gap-x-2
-										UsersIcon.w-4.h-4.flex-none
+										UsersIcon.w-4.h-4.flex-none.text-murdr-muted
 										span.select-none Assign Owner
-								button.w-full.text-left.text-sm.text-red-600(
-									class="px-3 py-1.5 hover:bg-red-50 active:bg-red-100 transition-colors duration-100"
+								button.w-full.text-left.text-sm.text-murdr-danger-ink(
+									class="px-3 py-1.5 hover:bg-murdr-danger-wash transition-colors duration-100"
 									@click="deleteSingle(row)"
 								)
 									.flex.items-center.gap-x-2
 										TrashIcon.w-4.h-4.flex-none
 										span.select-none Delete
 
-			.flex-none.border-t.border-gray-200.flex.items-center.justify-between(
-				class="px-4 py-2.5"
+			.flex-none.border-t.border-murdr-border.flex.items-center.justify-between(
+				class="px-4 py-3"
 			)
-				.text-xs.text-gray-400
+				.text-xs.text-murdr-muted
 					| Showing {{ pageStart }} – {{ pageEnd }} of {{ agents.length }} agents
 				TigaLabsPagination(
 					@page-changed="page = $event"
@@ -457,13 +470,13 @@ const STATUS_LABEL = {
 }
 
 const STATUS_BADGE_CLASS = {
-	running: "bg-green-100 text-green-800",
-	starting: "bg-amber-100 text-amber-800",
-	deleting: "bg-amber-100 text-amber-800",
-	errored: "bg-red-100 text-red-800",
-	terminated: "bg-red-100 text-red-800",
-	deactivated: "bg-gray-100 text-gray-600",
-	notfound: "bg-gray-100 text-gray-600"
+	running: "bg-murdr-teal-wash text-murdr-teal-ink",
+	starting: "bg-murdr-amber-wash text-murdr-amber-ink",
+	deleting: "bg-murdr-amber-wash text-murdr-amber-ink",
+	errored: "bg-murdr-danger-wash text-murdr-danger-ink",
+	terminated: "bg-murdr-danger-wash text-murdr-danger-ink",
+	deactivated: "bg-murdr-active text-murdr-muted",
+	notfound: "bg-murdr-active text-murdr-muted"
 }
 
 // The model an agent should be on unless the admin has intentionally moved
@@ -798,7 +811,7 @@ export default {
 			return STATUS_LABEL[s] || "Unknown"
 		},
 		badgeClass (s) {
-			return STATUS_BADGE_CLASS[s] || "bg-gray-100 text-gray-600"
+			return STATUS_BADGE_CLASS[s] || "bg-murdr-active text-murdr-muted"
 		},
 		initials (name) {
 			return (name || "").split(" ").map(p => p[0]).join("")
@@ -816,36 +829,36 @@ export default {
 		barPct (row) {
 			return row.cap ? Math.min(100, Math.round((row.used / row.cap) * 100)) : 0
 		},
-		// Thresholds: <=70% blue, 70-85% amber, >85% (or over cap) red.
+		// Thresholds: <=70% teal, 70-85% amber, >85% (or over cap) red.
 		barColorClass (row) {
 			if (row.used > row.cap || this.barPct(row) > 85) {
-				return "bg-red-600"
+				return "bg-murdr-danger-ink"
 			}
-			return this.barPct(row) > 70 ? "bg-amber-500" : "bg-blue-700"
+			return this.barPct(row) > 70 ? "bg-murdr-amber-ink" : "bg-murdr-teal"
 		},
 		usedTextClass (row) {
 			if (row.used > row.cap || this.barPct(row) > 85) {
-				return "text-red-600"
+				return "text-murdr-danger-ink"
 			}
-			return this.barPct(row) > 70 ? "text-amber-700" : "text-gray-800"
+			return this.barPct(row) > 70 ? "text-murdr-amber-ink" : "text-murdr-bone"
 		},
 		// Picks the single most important compliance flag for a row, highest
 		// priority first, mirroring the design's one-flag-per-row layout.
 		complianceFlag (row) {
 			if (row.used > row.cap) {
-				return { key: "over-cap", text: "Over spend cap", class: "bg-red-100 text-red-800" }
+				return { key: "over-cap", text: "Over spend cap", class: "bg-murdr-danger-wash text-murdr-danger-ink" }
 			}
 			if (this.barPct(row) >= 85) {
-				return { key: "near-cap", text: `${this.barPct(row)}% of cap`, class: "bg-amber-100 text-amber-800" }
+				return { key: "near-cap", text: `${this.barPct(row)}% of cap`, class: "bg-murdr-amber-wash text-murdr-amber-ink" }
 			}
 			if (row.model !== ORG_STANDARD_MODEL) {
-				return { key: "off-model", text: "Off-standard model", class: "bg-amber-100 text-amber-800" }
+				return { key: "off-model", text: "Off-standard model", class: "bg-murdr-amber-wash text-murdr-amber-ink" }
 			}
 			if (row.shell) {
-				return { key: "shell", text: "Shell tools enabled", class: "bg-amber-100 text-amber-800" }
+				return { key: "shell", text: "Shell tools enabled", class: "bg-murdr-amber-wash text-murdr-amber-ink" }
 			}
 			if (row.status === "running" && row.used === 0 && row.lastHours >= 24) {
-				return { key: "idle", text: `Idle ${Math.floor(row.lastHours / 24)}d`, class: "bg-slate-100 text-slate-600" }
+				return { key: "idle", text: `Idle ${Math.floor(row.lastHours / 24)}d`, class: "bg-murdr-active text-murdr-muted" }
 			}
 			return { key: "", text: "On standard", class: "" }
 		},

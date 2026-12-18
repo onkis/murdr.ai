@@ -13,12 +13,12 @@
 		div(
 			v-if="showFirstAndLastButtons"
 		)
-			button.border.rounded.bg-white.mx-0.px-2.select-none.font-light.cursor-pointer.text-sm.transition-all.duration-100(
+			button.border.border-murdr-border.rounded-md.bg-murdr-feather.text-murdr-bone.mx-0.select-none.font-medium.cursor-pointer.text-xs.transition-colors.duration-100(
 				@click="pageChanged(1)"
 				:disabled="currentPage == 1"
 				:class=`[
-					(currentPage == 1) ? "text-gray-500" : "hover:bg-blue-50 active:scale-[1.025]",
-					"disabled:cursor-not-allowed disabled:opacity-[0.5] py-0.5"
+					(currentPage == 1) ? "text-murdr-subtle" : "hover:bg-murdr-active hover:border-murdr-border-strong",
+					"disabled:cursor-not-allowed disabled:opacity-45 px-2.5 py-1"
 				]`
 			) First
 
@@ -26,24 +26,23 @@
 			v-for="(i, index) in pagesForDisplay"
 			:key="index"
 		)
-			button.select-none.rounded.min-w-6.px-1.text-center.transition-all.duration-150(
+			button.select-none.rounded-md.min-w-7.px-2.py-1.text-xs.font-medium.text-center.transition-colors.duration-150(
 				@click="pageChanged(i)"
 				:class=`[
-					(i) == currentPage ? "bg-blue-700 text-white" : "bg-white text-blue-700 hover:bg-blue-500/50 hover:text-white mx-0",
-					"active:scale-110 "
+					(i) == currentPage ? "bg-murdr-violet-bright text-murdr-night font-semibold" : "bg-murdr-feather border border-murdr-border text-murdr-muted hover:bg-murdr-active hover:text-murdr-bone mx-0"
 				]`
 			) {{ i }}
 
 		div(
 			v-if="showFirstAndLastButtons"
 		)
-			button.border.rounded.bg-white.mx-0.px-2.select-none.font-light.cursor-pointer.text-sm.transition-all.duration-100(
+			button.border.border-murdr-border.rounded-md.bg-murdr-feather.text-murdr-bone.mx-0.select-none.font-medium.cursor-pointer.text-xs.transition-colors.duration-100(
 				v-if="showFirstAndLastButtons"
 				@click="pageChanged(totalPages)"
 				:disabled="currentPage == totalPages"
 				:class=`[
-					(currentPage == totalPages) ? "text-gray-500" : "hover:bg-blue-50 active:scale-[1.025]",
-					"disabled:cursor-not-allowed disabled:opacity-[0.5] py-0.5"
+					(currentPage == totalPages) ? "text-murdr-subtle" : "hover:bg-murdr-active hover:border-murdr-border-strong",
+					"disabled:cursor-not-allowed disabled:opacity-45 px-2.5 py-1"
 				]`
 			) Last
 </template>

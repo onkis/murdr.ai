@@ -1,8 +1,8 @@
 <template lang="pug">
-.flex.flex-auto.min-h-0
+.flex.flex-auto.min-h-0.text-murdr-bone
 	//- Memory list sidebar
-	.w-56.flex-none.border-r.flex.flex-col.min-h-0
-		.py-6.pl-6.pr-4.border-b.flex.items-center.gap-x-2
+	.w-56.flex-none.border-r.border-murdr-border.bg-murdr-night.flex.flex-col.min-h-0
+		.py-5.pl-5.pr-4.border-b.border-murdr-border.flex.items-center.gap-x-2
 			TgButton.flex-auto(
 				type="primaryOutline"
 				@click="handleNewMemory"
@@ -12,37 +12,32 @@
 				.flex.items-center.justify-center.gap-x-1.whitespace-nowrap
 					PlusIcon.w-4.h-4.flex-none
 					span New
-			//- The agent writes memory files in its own sandbox; the list GET is
-			//- what syncs disk → DB, so refresh is how agent-written memories
-			//- become visible without a page reload.
-			button.flex-none.text-gray-400(
-				class="hover:text-gray-600"
+			button.flex-none.text-murdr-muted(
+				class="hover:text-murdr-bone"
 				title="Refresh from agent"
 				@click="handleRefresh"
 			)
 				ArrowPathIcon.w-4.h-4(
-					:class="{ 'animate-spin text-blue-500': loading }"
+					:class="{ 'animate-spin text-murdr-teal': loading }"
 				)
-		.flex-auto.min-h-0.overflow-y-auto
-			.text-center.text-gray-400.text-xs.py-6(
+		.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar
+			.text-center.text-murdr-subtle.text-xs.py-6(
 				v-if="loaded && !memories.length && !isCreating"
 			) No memories yet
-			//- Synthetic draft row — never pushed into memories, so sorting and
-			//- refresh logic don't have to filter it out.
-			.flex.items-center.gap-x-1.px-3.py-2.text-sm.cursor-pointer.border-l-2.border-blue-500.bg-blue-50.text-blue-700.italic.select-none(
+			.flex.items-center.gap-x-1.px-3.py-2.text-sm.cursor-pointer.border-l-2.border-murdr-violet.bg-murdr-active.text-murdr-lavender.italic.select-none(
 				v-if="isCreating"
 			) New memory
 			.flex.items-center.gap-x-2.px-3.py-2.text-sm.cursor-pointer.border-l-2(
 				v-for="m in memories"
 				:key="m.id"
-				:class="m.id === selectedMemoryId && !isCreating ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-transparent text-gray-600 hover:bg-gray-50'"
+				:class="m.id === selectedMemoryId && !isCreating ? 'border-murdr-violet bg-murdr-active text-murdr-bone' : 'border-transparent text-murdr-muted hover:bg-murdr-feather hover:text-murdr-bone'"
 				@click="selectMemory(m.id)"
 			)
 				.flex-auto.truncate(
-					:class="{ 'text-gray-400': !m.is_enabled }"
+					:class="{ 'text-murdr-subtle': !m.is_enabled }"
 					:title="m.name"
 				) {{ m.name }}
-				.text-xs.px-2.rounded-full.bg-gray-100.text-gray-500.flex-none(
+				.text-xs.px-2.rounded-full.bg-murdr-feather.text-murdr-subtle.flex-none(
 					class="py-0.5"
 					v-if="!m.is_enabled"
 				) disabled
@@ -51,19 +46,19 @@
 	.flex-auto.min-h-0.flex.flex-col(
 		v-if="isCreating || selectedMemory"
 	)
-		.border-b.py-6.pr-6.px-4.flex.items-center.gap-x-3
+		.border-b.border-murdr-border.py-5.pr-6.px-4.flex.items-center.gap-x-3
 			.flex-auto
-				input.w-full.rounded-md.border.border-gray-300.px-3.text-sm.font-mono(
+				input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.px-3.text-sm.font-mono(
 					class="py-1.5"
 					type="text"
 					placeholder="path/to/memory.md"
 					v-model="form.name"
 				)
-				.text-xs.text-amber-600.mt-1(
+				.text-xs.text-murdr-amber-ink.mt-1(
 					v-if="nameError"
 				) {{ nameError }}
 			template(v-if="!isCreating")
-				ArrowPathIcon.w-5.h-5.flex-none.text-blue-500.animate-spin(
+				ArrowPathIcon.w-5.h-5.flex-none.text-murdr-teal.animate-spin(
 					v-if="togglingId === selectedMemory.id"
 				)
 				TigaLabsToggle.flex-none(
@@ -80,14 +75,14 @@
 				span
 					| {{ saving ? "Saving…" : "Save" }}
 		.p-4.h-full.flex.flex-col
-			textarea.flex-auto.w-full.p-4.text-sm.font-mono.text-gray-800.resize-none.bg-gray-50.rounded(
-				class="outline-none focus:outline-none border-0 focus:border-0 ring-0 focus:ring-0"
+			textarea.flex-auto.w-full.p-4.text-sm.font-mono.text-murdr-bone.resize-none.bg-murdr-night.rounded-xl.border.border-murdr-border(
+				class="outline-none focus:outline-none focus:border-murdr-violet ring-0 focus:ring-0"
 				v-model="form.data"
 				placeholder="Markdown content…"
 				spellcheck="false"
 			)
 
-	.flex-auto.flex.items-center.justify-center.text-gray-400.text-sm(
+	.flex-auto.flex.items-center.justify-center.text-murdr-subtle.text-sm(
 		v-else
 	) {{ loaded ? "Select a memory or create one." : "Loading memories…" }}
 </template>

@@ -7,9 +7,9 @@ ModalWrapper(
 	.flex.flex-col(class="gap-y-5")
 		.flex.items-start.justify-between.gap-x-2
 			div
-				.text-lg.font-semibold.text-gray-900
+				.font-display.text-lg.font-semibold.text-murdr-bone
 					| Spending Limits
-				.text-xs.font-light.text-gray-500(
+				.text-xs.font-normal.text-murdr-muted(
 					class="mt-0.5"
 				)
 					template(v-if="isBulk")
@@ -20,13 +20,13 @@ ModalWrapper(
 				@click="close"
 			)
 
-		.flex.items-center.justify-between.gap-x-3.rounded-lg.border.border-gray-200.bg-gray-50(
-			class="px-3 py-2.5"
+		.flex.items-center.justify-between.gap-x-3.rounded-xl.border.border-murdr-border.bg-murdr-night(
+			class="px-3.5 py-2.5"
 		)
 			div
-				.text-xs.font-semibold.uppercase.tracking-wide.text-gray-700
+				.text-xs.font-semibold.uppercase.tracking-wide.text-murdr-bone
 					| Locked by Admin
-				.text-xs.font-light.text-gray-500
+				.text-xs.text-murdr-muted
 					template(v-if="isBulk")
 						| Toggle to lock or unlock spending limits for all selected agents
 					template(v-else)
@@ -70,23 +70,22 @@ ModalWrapper(
 						@keydown="onFieldKeydown"
 						@input="onFieldInput(row.field, $event)"
 					)
-					span.flex-none.text-xs.whitespace-nowrap(:style="{ color: row.unitColor }")
+					span.flex-none.text-xs.font-mono.whitespace-nowrap(:style="{ color: row.unitColor }")
 						| {{ row.unit }}
-				.text-xs.font-light(
+				.text-xs(
 					v-if="row.enabled"
 					:style="{ color: row.metaColor }"
 				)
 					| {{ row.statusLine }}
-				.text-xs.font-light.text-gray-400(v-else)
+				.text-xs.text-murdr-subtle(v-else)
 					| Not enforced &middot; {{ row.offNote }}
-				.text-xs.font-medium.rounded(
+				.text-xs.font-medium.rounded-lg.bg-murdr-amber-wash.text-murdr-amber-ink(
 					v-if="row.over"
 					class="px-2.5 py-1.5"
-					style="color:#92400e;background:#fef3c7"
 				)
 					| {{ row.belowText }}
 
-		.flex.gap-x-2.border-t.border-gray-200.pt-3
+		.flex.gap-x-2.border-t.border-murdr-border.pt-3
 			TgButton.flex-1(
 				type="standard"
 				@click="close"
@@ -293,11 +292,11 @@ export default {
 				belowText: over
 					? `Already ${formatDollars(used)} (${formatCreditsCount(used)} credits) used against a ${formatDollarsCompact(capValue)} cap`
 					: "",
-				underline: over ? "#dc2626" : (f.enabled ? "#d1d5db" : "#e5e7eb"),
-				valueColor: over ? "#dc2626" : (f.enabled ? "#111827" : "#9ca3af"),
-				labelColor: !f.touched ? "#9ca3af" : (f.enabled ? "#6b7280" : "#9ca3af"),
-				unitColor: f.enabled ? "#9ca3af" : "#d1d5db",
-				metaColor: over ? "#dc2626" : "#6b7280"
+				underline: over ? "rgb(var(--murdr-danger-ink))" : (f.enabled ? "rgb(var(--murdr-border-strong))" : "rgb(var(--murdr-border))"),
+				valueColor: over ? "rgb(var(--murdr-danger-ink))" : (f.enabled ? "rgb(var(--murdr-bone))" : "rgb(var(--murdr-subtle))"),
+				labelColor: !f.touched ? "rgb(var(--murdr-subtle))" : (f.enabled ? "rgb(var(--murdr-muted))" : "rgb(var(--murdr-subtle))"),
+				unitColor: f.enabled ? "rgb(var(--murdr-muted))" : "rgb(var(--murdr-subtle))",
+				metaColor: over ? "rgb(var(--murdr-danger-ink))" : "rgb(var(--murdr-muted))"
 			}
 		},
 		// In bulk mode, the mere act of flipping a toggle is what marks that

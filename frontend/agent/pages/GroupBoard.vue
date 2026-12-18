@@ -1,17 +1,17 @@
 <template lang="pug">
-.flex.flex-col.gap-y-4
+.flex.flex-col.gap-y-4.text-murdr-bone
 	//- Composer
-	.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-4.flex.flex-col.gap-y-2
+	.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-4.flex.flex-col.gap-y-2
 		.flex.items-center.gap-x-2
-			select.rounded-lg.border.border-gray-300.text-sm(
+			select.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.text-sm(
 				v-model="kind"
 				data-test="post-kind"
 			)
 				option(v-for="k in KINDS" :key="k" :value="k") {{ k }}
 			.flex-auto
-			.text-xs(:class="body.length > BODY_MAX ? 'text-red-600' : 'text-gray-400'")
+			.text-xs.font-mono(:class="body.length > BODY_MAX ? 'text-murdr-danger-ink' : 'text-murdr-subtle'")
 				| {{ body.length }} / {{ BODY_MAX }}
-		textarea.w-full.rounded-lg.border.border-gray-300.text-sm(
+		textarea.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.text-sm(
 			v-model="body"
 			rows="3"
 			placeholder="Share an update, decision, claim, or warning with the group"
@@ -27,22 +27,21 @@
 
 	//- Pinned
 	.flex.flex-col.gap-y-2(v-if="pinned.length")
-		.text-xs.font-semibold.text-gray-500.uppercase.tracking-wide Pinned
-		.bg-amber-50.rounded-xl.border.border-amber-200.p-3.flex.items-start.gap-x-3(
+		.text-xs.font-bold.text-murdr-muted.uppercase.tracking-wider Pinned
+		.rounded-xl.border.p-3.flex.items-start.gap-x-3(
 			v-for="p in pinned"
 			:key="'pin-' + p.id"
+			class="bg-murdr-amber-wash/60 border-murdr-amber-ink/30"
 		)
 			.flex-auto.min-w-0
 				BoardPostRow(:post="p")
-			//- Pinned posts can be older than anything loaded in the feed, so
-			//- moderation must be reachable here too.
 			.flex.items-center.gap-x-2.flex-none(v-if="canModerate")
-				.text-xs.font-medium.text-blue-600.cursor-pointer(
+				.text-xs.font-medium.text-murdr-lavender.cursor-pointer(
 					data-test="unpin-pinned"
 					class="hover:underline"
 					@click="togglePin(p)"
 				) Unpin
-				.text-xs.font-medium.text-red-600.cursor-pointer(
+				.text-xs.font-medium.text-murdr-danger-ink.cursor-pointer(
 					data-test="delete-pinned"
 					class="hover:underline"
 					@click="deletePost(p)"
@@ -50,22 +49,22 @@
 
 	//- Feed
 	.flex.flex-col.gap-y-2
-		.text-xs.font-semibold.text-gray-500.uppercase.tracking-wide Recent
-		.text-center.text-gray-400.text-sm.py-6(v-if="loaded && !posts.length")
+		.text-xs.font-bold.text-murdr-muted.uppercase.tracking-wider Recent
+		.text-center.text-murdr-subtle.text-sm.py-6(v-if="loaded && !posts.length")
 			| No posts yet.
-		.bg-white.rounded-xl.border.border-gray-200.p-3.flex.items-start.gap-x-3(
+		.bg-murdr-feather.rounded-xl.border.border-murdr-border.p-3.flex.items-start.gap-x-3(
 			v-for="p in posts"
 			:key="p.id"
 		)
 			.flex-auto.min-w-0
 				BoardPostRow(:post="p")
 			.flex.items-center.gap-x-2.flex-none(v-if="canModerate")
-				.text-xs.font-medium.text-blue-600.cursor-pointer(
+				.text-xs.font-medium.text-murdr-lavender.cursor-pointer(
 					data-test="pin-post"
 					class="hover:underline"
 					@click="togglePin(p)"
 				) {{ p.pinned_at ? "Unpin" : "Pin" }}
-				.text-xs.font-medium.text-red-600.cursor-pointer(
+				.text-xs.font-medium.text-murdr-danger-ink.cursor-pointer(
 					data-test="delete-post"
 					class="hover:underline"
 					@click="deletePost(p)"
@@ -85,10 +84,10 @@ export const POLL_INTERVAL_MS = 30000
 const KINDS = ["update", "decision", "claim", "warning"]
 const BODY_MAX = 2000
 const KIND_CLASSES = {
-	update: "bg-gray-100 text-gray-700",
-	decision: "bg-blue-100 text-blue-800",
-	claim: "bg-purple-100 text-purple-800",
-	warning: "bg-amber-100 text-amber-800"
+	update: "bg-murdr-active text-murdr-muted",
+	decision: "bg-murdr-teal-wash text-murdr-teal-ink",
+	claim: "bg-murdr-violet-wash text-murdr-violet-ink",
+	warning: "bg-murdr-amber-wash text-murdr-amber-ink"
 }
 
 // One post: kind chip, author, time, body. Render function keeps it local.
@@ -100,12 +99,12 @@ const BoardPostRow = {
 			? `${p.author_name} (user)`
 			: (p.author_role_name ? `${p.author_name} · ${p.author_role_name}` : p.author_name)
 		return h("div", { class: "flex flex-col gap-y-1" }, [
-			h("div", { class: "flex items-center gap-x-2 text-xs text-gray-500" }, [
-				h("span", { class: `rounded-full px-2 py-0.5 font-semibold ${KIND_CLASSES[p.kind] || ""}` }, p.kind),
-				h("span", { class: "font-medium text-gray-700" }, who),
+			h("div", { class: "flex items-center gap-x-2 text-xs text-murdr-subtle" }, [
+				h("span", { class: `rounded-full px-2 py-0.5 font-bold ${KIND_CLASSES[p.kind] || ""}` }, p.kind),
+				h("span", { class: "font-medium text-murdr-bone" }, who),
 				h("span", this.$timeAgo ? this.$timeAgo(p.created_at) : p.created_at)
 			]),
-			h("div", { class: "text-sm text-gray-800 whitespace-pre-wrap break-words" }, p.body)
+			h("div", { class: "text-sm text-murdr-bone whitespace-pre-wrap break-words" }, p.body)
 		])
 	}
 }

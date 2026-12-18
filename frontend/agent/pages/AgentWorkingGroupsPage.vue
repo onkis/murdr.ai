@@ -1,38 +1,38 @@
 <template lang="pug">
-#AgentWorkingGroupsPage.flex.flex-col.gap-y-4.h-full.pb-4
-	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-slate-50.shadow(
-		class="top-0 px-6 py-4 md:px-6 lg:px-4"
+#AgentWorkingGroupsPage.flex.flex-col.gap-y-4.h-full.pb-6.bg-murdr-canvas.text-murdr-bone
+	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-murdr-canvas.border-b.border-murdr-border(
+		class="top-0 px-8 py-6"
 	)
 		.flex.items-center.gap-x-3
-			.text-gray-800.text-2xl.font-bold.tracking-wide
+			.font-display.text-murdr-bone.font-bold.tracking-tight(class="text-[28px]")
 				| Working Groups
-			.text-xs.font-semibold.text-blue-700.bg-blue-50.border.border-blue-100.rounded-full.tracking-wide.uppercase(
-				class="px-2.5 py-0.5"
+			.font-bold.text-murdr-muted.border.border-murdr-border.rounded-full.uppercase(
+				class="px-2.5 py-1 text-[11px] tracking-[0.08em]"
 			)
 				| Org admin
 			.flex-auto
 			TgButton(type="primary" @click="openGroupModal(null)")
-				.flex.items-center.gap-x-1
+				.flex.items-center(class="gap-x-1.5 py-0.5")
 					PlusIcon.w-4.h-4
 					span New Group
 
-	.flex-auto.min-h-0.overflow-y-auto.px-4.flex.flex-col.gap-y-4
-		.text-center.text-gray-400.py-10(v-if="loaded && !groups.length")
+	.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar.px-8.flex.flex-col.gap-y-4
+		.text-center.text-murdr-muted.py-10(v-if="loaded && !groups.length")
 			| No working groups yet. Create one to team up a lead with specialists.
 
-		.w-full.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-5(
+		.w-full.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-5(
 			v-for="group in groups"
 			:key="group.id"
 		)
 			.flex.items-start.gap-x-3.mb-3
 				.flex-auto.min-w-0
 					.flex.items-center.gap-x-2
-						.text-base.font-semibold.text-gray-800.truncate {{ group.name }}
-						span.text-xs.font-semibold.rounded-full(
-							class="px-2 py-0.5"
+						.font-display.text-base.font-semibold.text-murdr-bone.truncate {{ group.name }}
+						span.text-xs.font-bold.rounded-full(
+							class="px-2.5 py-0.5"
 							:class="toneClasses[groupStatus(group).tone]"
 						) {{ groupStatus(group).label }}
-					.text-sm.text-gray-500(v-if="group.description") {{ group.description }}
+					.text-sm.text-murdr-muted(v-if="group.description") {{ group.description }}
 				TgButton(type="standard" @click="$router.push({ name: 'AgentGroupBoard', params: { id: group.id } })")
 					.flex.items-center.gap-x-1
 						ChatBubbleLeftRightIcon.w-4.h-4
@@ -46,33 +46,33 @@
 				TgButton(type="dangerOutline" @click="deleteGroup(group)")
 					TrashIcon.w-4.h-4
 
-			.flex.flex-col.rounded-xl.border.divide-y.divide-gray-100.overflow-hidden
-				.text-center.text-gray-400.text-sm.py-6(v-if="!group.members.length")
+			.flex.flex-col.rounded-xl.border.border-murdr-border.divide-y.divide-murdr-border.overflow-hidden
+				.text-center.text-murdr-subtle.text-sm.py-6.bg-murdr-night(v-if="!group.members.length")
 					| No agents in this group yet.
 				.flex.items-center.gap-x-4.px-4.py-3(
 					v-for="member in group.members"
 					:key="member.id"
-					:class="member.is_active ? 'bg-white' : 'bg-gray-50'"
+					:class="member.is_active ? 'bg-murdr-night/60' : 'bg-murdr-night opacity-60'"
 				)
-					span.text-xs.font-semibold.rounded-full.flex-none(
-						class="px-2 py-0.5"
-						:class="member.role === 'lead' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-700'"
+					span.text-xs.font-bold.rounded-full.flex-none(
+						class="px-2.5 py-0.5"
+						:class="member.role === 'lead' ? 'bg-murdr-violet-wash text-murdr-violet-ink' : 'bg-murdr-active text-murdr-muted'"
 					) {{ member.role === "lead" ? "Lead" : "Specialist" }}
 					.flex-auto.min-w-0
-						.text-sm.font-medium.text-gray-800.truncate {{ member.agent_name }}
-						.text-xs.text-gray-500.truncate
+						.text-sm.font-semibold.text-murdr-bone.truncate {{ member.agent_name }}
+						.text-xs.text-murdr-muted.truncate
 							| {{ member.role_name || "No role set" }}
-					.text-sm.font-medium.text-blue-600.cursor-pointer.flex-none(
+					.text-sm.font-medium.text-murdr-lavender.cursor-pointer.flex-none(
 						class="hover:underline"
 						@click="openRoleModal(member)"
 					) Edit role
 					.text-sm.font-medium.flex-none(
 						v-if="member.role !== 'lead'"
-						:class="hasLead(group) ? 'text-gray-300 cursor-not-allowed' : 'text-blue-600 cursor-pointer hover:underline'"
+						:class="hasLead(group) ? 'text-murdr-subtle cursor-not-allowed' : 'text-murdr-lavender cursor-pointer hover:underline'"
 						:title="hasLead(group) ? 'Remove or demote the current lead first' : ''"
 						@click="!hasLead(group) && setLead(group, member)"
 					) Make lead
-					.text-sm.font-medium.text-blue-600.cursor-pointer.flex-none(
+					.text-sm.font-medium.text-murdr-lavender.cursor-pointer.flex-none(
 						v-else
 						class="hover:underline"
 						@click="demote(group, member)"
@@ -82,8 +82,8 @@
 						:is-enabled="busyMemberId !== member.id"
 						@toggle-changed="toggleActive(group, member, $event)"
 					)
-					XMarkIcon.w-5.h-5.flex-none.text-gray-400.cursor-pointer(
-						class="hover:text-red-600"
+					XMarkIcon.w-5.h-5.flex-none.text-murdr-subtle.cursor-pointer(
+						class="hover:text-murdr-danger-ink"
 						title="Remove from group"
 						@click="removeMember(group, member)"
 					)
@@ -153,9 +153,9 @@ export default {
 			// The member whose role is being edited.
 			roleMember: null,
 			toneClasses: {
-				green: "bg-green-100 text-green-800",
-				amber: "bg-amber-100 text-amber-800",
-				gray: "bg-gray-100 text-gray-600"
+				green: "bg-murdr-teal-wash text-murdr-teal-ink",
+				amber: "bg-murdr-amber-wash text-murdr-amber-ink",
+				gray: "bg-murdr-active text-murdr-muted"
 			}
 		}
 	},

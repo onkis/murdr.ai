@@ -6,7 +6,7 @@ ModalWrapper(
 )
 	.flex.flex-col.gap-y-4
 		.flex.items-start.justify-between.gap-x-2
-			.text-lg.font-semibold.text-gray-900
+			.font-display.text-lg.font-semibold.text-murdr-bone
 				| {{ group ? "Edit Working Group" : "New Working Group" }}
 			XCircleClose(@click="close")
 
@@ -17,8 +17,8 @@ ModalWrapper(
 			placeholder="Research Squad"
 		)
 		.flex.flex-col.gap-y-1
-			label.text-sm.font-medium.text-gray-700(for="workingGroupDescription") Description
-			textarea#workingGroupDescription.w-full.rounded-lg.border.border-gray-300.text-sm(
+			label.text-sm.font-medium.text-murdr-muted(for="workingGroupDescription") Description
+			textarea#workingGroupDescription.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.text-sm(
 				v-model="description"
 				rows="3"
 				placeholder="What this group is for"

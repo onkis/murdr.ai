@@ -1,27 +1,28 @@
 <template lang="pug">
-.h-full.min-h-0.flex.flex-col.gap-y-4
+.h-full.min-h-0.flex.flex-col.gap-y-4.text-murdr-bone
 	.flex.items-center.justify-between.gap-x-3
-		.text-base.font-semibold.text-gray-800 Scheduled Tasks
+		.font-display.text-base.font-semibold.text-murdr-bone Scheduled Tasks
 
 	.grid.gap-4(
 		class="xl:grid-cols-[minmax(0,1fr)_28rem]"
 	)
-		.flex.flex-col.rounded-lg.border.divide-y.divide-gray-100.overflow-hidden.bg-white
-			.text-center.text-gray-400.text-sm.py-8(
+		.flex.flex-col.rounded-xl.border.border-murdr-border.divide-y.divide-murdr-border.overflow-hidden.bg-murdr-night
+			.text-center.text-murdr-subtle.text-sm.py-8(
 				v-if="!loading && !tasks.length"
 			) No scheduled tasks.
-			.text-center.text-gray-400.text-sm.py-8(
+			.text-center.text-murdr-subtle.text-sm.py-8(
 				v-else-if="loading && !tasks.length"
 			) Loading scheduled tasks…
-			.flex.flex-col.divide-y.divide-gray-100(
+			.flex.flex-col.divide-y.divide-murdr-border(
 				v-else
 			)
-				.scheduled-task-card.px-4.py-3(
+				.scheduled-task-card.px-4(
 					v-for="task in tasks"
 					:key="task.id"
+					class="py-3.5"
 				)
 					.flex.items-start.justify-between.gap-x-3
-						.text-sm.font-medium.text-gray-800.truncate.min-w-0 {{ task.name }}
+						.text-sm.font-semibold.text-murdr-bone.truncate.min-w-0 {{ task.name }}
 						.scheduled-task-actions.flex-none.flex.items-center.gap-x-2
 							TigaLabsToggle(
 								size="small"
@@ -29,156 +30,156 @@
 								:is-enabled="!savingTaskId"
 								@toggle-changed="toggleEnabled(task, $event)"
 							)
-							button.text-gray-500(
+							button.text-murdr-muted(
 								title="Run now"
-								class="hover:text-blue-700 disabled:opacity-40"
+								class="hover:text-murdr-teal-ink disabled:opacity-40"
 								:disabled="savingTaskId === task.id"
 								@click="runNow(task)"
 							)
 								PlayIcon.w-5.h-5
-							button.text-gray-500(
+							button.text-murdr-muted(
 								title="Edit"
-								class="hover:text-blue-700"
+								class="hover:text-murdr-lavender"
 								@click="startEdit(task)"
 							)
 								PencilSquareIcon.w-5.h-5
-							button.text-gray-500(
+							button.text-murdr-muted(
 								title="Delete"
-								class="hover:text-red-700"
+								class="hover:text-murdr-danger-ink"
 								@click="deleteTask(task)"
 							)
 								TrashIcon.w-5.h-5
 					.scheduled-task-badges.flex.flex-wrap.items-center.gap-2.mt-2
-						span.text-xs.rounded-full.px-2.flex-none.whitespace-nowrap(
-							class="py-0.5"
-							:class="task.enabled ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'"
+						span.text-xs.font-bold.rounded-full.flex-none.whitespace-nowrap(
+							class="px-2.5 py-0.5"
+							:class="task.enabled ? 'bg-murdr-teal-wash text-murdr-teal-ink' : 'bg-murdr-active text-murdr-muted'"
 						) {{ task.enabled ? "Enabled" : "Disabled" }}
-						span.text-xs.rounded-full.px-2.flex-none.whitespace-nowrap(
+						span.text-xs.font-semibold.rounded-full.flex-none.whitespace-nowrap(
 							v-if="task.last_status"
-							class="py-0.5"
+							class="px-2.5 py-0.5"
 							:class="statusClass(task.last_status)"
 						) Latest run: {{ statusLabel(task.last_status) }}
-						span.text-xs.rounded-full.px-2.bg-indigo-50.text-indigo-700.max-w-full.truncate(
+						span.text-xs.font-medium.rounded-full.bg-murdr-violet-wash.text-murdr-violet-ink.max-w-full.truncate(
 							v-if="task.notification?.enabled"
-							class="py-0.5"
+							class="px-2.5 py-0.5"
 							:title="`Notify: ${notificationLabel(task.notification)}`"
 						) Notify: {{ notificationLabel(task.notification) }}
-					.text-xs.text-gray-500.mt-2 {{ cadenceLabel(task.schedule) }}
-					.scheduled-task-metadata.grid.gap-x-4.gap-y-1.text-xs.text-gray-500.mt-2(
+					.text-xs.text-murdr-muted.mt-2 {{ cadenceLabel(task.schedule) }}
+					.scheduled-task-metadata.grid.gap-x-4.gap-y-1.text-xs.text-murdr-muted.mt-2(
 						class="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
 					)
 						div.whitespace-nowrap
-							span.text-gray-400 Next:&nbsp;
+							span.text-murdr-subtle Next:&nbsp;
 							span {{ formatDateTime(task.next_run_at) }}
 						div.whitespace-nowrap
-							span.text-gray-400 Last:&nbsp;
+							span.text-murdr-subtle Last:&nbsp;
 							span {{ formatDateTime(task.last_run_at) }}
 						div.truncate(
 							:title="task.last_error"
 						)
-							span.text-gray-400 Error:&nbsp;
+							span.text-murdr-subtle Error:&nbsp;
 							span {{ task.last_error || "None" }}
-					.flex.items-center.gap-x-2.mt-3
-						button.inline-flex.items-center.gap-x-1.text-xs.text-blue-600(
-							class="hover:text-blue-800"
+					.flex.items-center.gap-x-3.mt-3
+						button.inline-flex.items-center.gap-x-1.text-xs.font-medium.text-murdr-lavender(
+							class="hover:text-murdr-violet-bright"
 							@click="toggleRuns(task)"
 						)
 							ClockIcon.w-4.h-4.flex-none
 							span {{ expandedTaskId === task.id ? "Hide Runs" : "Runs" }}
-						button.inline-flex.items-center.gap-x-1.text-xs.text-blue-600(
+						button.inline-flex.items-center.gap-x-1.text-xs.font-medium.text-murdr-lavender(
 							v-if="task.last_thread_id"
-							class="hover:text-blue-800"
+							class="hover:text-murdr-violet-bright"
 							@click="$emit('select-thread', task.last_thread_id)"
 						)
 							ChatBubbleLeftRightIcon.w-4.h-4.flex-none
 							span Thread
-					.mt-3.rounded-md.border.border-gray-100.bg-gray-50.overflow-hidden(
+					.mt-3.rounded-lg.border.border-murdr-border.bg-murdr-feather.overflow-hidden(
 						v-if="expandedTaskId === task.id"
 					)
-						.text-center.text-gray-400.text-xs.py-4(
+						.text-center.text-murdr-subtle.text-xs.py-4(
 							v-if="loadingRunsId === task.id"
 						) Loading runs…
-						.text-center.text-gray-400.text-xs.py-4(
+						.text-center.text-murdr-subtle.text-xs.py-4(
 							v-else-if="!(runsByTaskId[task.id] || []).length"
 						) No runs yet.
-						.divide-y.divide-gray-100(
+						.divide-y.divide-murdr-border(
 							v-else
 						)
 							.px-3.py-2.flex.items-center.gap-x-3.text-xs(
 								v-for="run in runsByTaskId[task.id]"
 								:key="run.id"
 							)
-								span.rounded-full.px-2.flex-none(
+								span.rounded-full.px-2.font-semibold.flex-none(
 									class="py-0.5"
 									:class="statusClass(run.status)"
 								) {{ statusLabel(run.status) }}
-								span.text-gray-500.flex-none {{ run.trigger }}
-								span.text-gray-500.flex-auto.truncate {{ formatDateTime(run.scheduled_for) }}
-								button.text-blue-600.flex-none(
+								span.text-murdr-muted.flex-none {{ run.trigger }}
+								span.text-murdr-muted.flex-auto.truncate {{ formatDateTime(run.scheduled_for) }}
+								button.text-murdr-lavender.flex-none(
 									v-if="run.agent_convo_thread_id"
-									class="hover:text-blue-800"
+									class="hover:text-murdr-violet-bright"
 									@click="$emit('select-thread', run.agent_convo_thread_id)"
 								)
 									ChatBubbleLeftRightIcon.w-4.h-4
 
-		form.rounded-lg.border.bg-white.p-4.flex.flex-col.gap-y-4(
+		form.rounded-xl.border.border-murdr-border.bg-murdr-night.p-4.flex.flex-col.gap-y-4(
 			@submit.prevent="saveTask"
 		)
 			.flex.items-center.justify-between
-				.text-sm.font-semibold.text-gray-800 {{ editingTaskId ? "Edit Task" : "Create Task" }}
-				button.text-xs.text-gray-500(
+				.font-display.text-sm.font-semibold.text-murdr-bone {{ editingTaskId ? "Edit Task" : "Create Task" }}
+				button.text-xs.text-murdr-muted(
 					v-if="editingTaskId"
 					type="button"
-					class="hover:text-gray-700"
+					class="hover:text-murdr-bone"
 					@click="resetForm"
 				) Cancel
 			div
-				label.block.text-xs.font-medium.text-gray-500.mb-1 Name
-				input.w-full.rounded-md.border.border-gray-300.px-3.text-sm(
+				label.block.text-xs.font-medium.text-murdr-muted.mb-1 Name
+				input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-feather.text-murdr-bone.px-3.text-sm(
 					class="py-1.5"
 					v-model="form.name"
 					type="text"
 				)
 			div
-				label.block.text-xs.font-medium.text-gray-500.mb-1 Prompt
-				textarea.w-full.rounded-md.border.border-gray-300.px-3.py-2.text-sm.resize-y(
+				label.block.text-xs.font-medium.text-murdr-muted.mb-1 Prompt
+				textarea.w-full.rounded-lg.border.border-murdr-border.bg-murdr-feather.text-murdr-bone.px-3.py-2.text-sm.resize-y(
 					v-model="form.prompt"
 					rows="7"
 				)
 			.flex.items-center.justify-between
-				label.text-xs.font-medium.text-gray-500 Enabled
+				label.text-xs.font-medium.text-murdr-muted Enabled
 				TigaLabsToggle(
 					size="small"
 					v-model="form.enabled"
 				)
-			.rounded-md.border.border-gray-200.p-3.flex.flex-col.gap-y-3
+			.rounded-xl.border.border-murdr-border.p-3.flex.flex-col.gap-y-3(class="bg-murdr-feather/60")
 				.flex.items-center.justify-between
-					label.text-xs.font-medium.text-gray-500 Notify me when complete
+					label.text-xs.font-medium.text-murdr-muted Notify me when complete
 					TigaLabsToggle(
 						size="small"
 						v-model="form.notification.enabled"
 					)
-				.text-xs.text-gray-400 One summary is sent after the run finishes.
+				.text-xs.text-murdr-subtle One summary is sent after the run finishes.
 				div(v-if="form.notification.enabled")
-					label.block.text-xs.font-medium.text-gray-500.mb-1 Email address
-					input.w-full.rounded-md.border.border-gray-300.px-3.text-sm(class="py-1.5" v-model="form.notification.email_address" type="email")
+					label.block.text-xs.font-medium.text-murdr-muted.mb-1 Email address
+					input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.px-3.text-sm(class="py-1.5" v-model="form.notification.email_address" type="email")
 			.grid.grid-cols-2.gap-3
 				div
-					label.block.text-xs.font-medium.text-gray-500.mb-1 Start date
-					input.w-full.rounded-md.border.border-gray-300.px-3.text-sm(
+					label.block.text-xs.font-medium.text-murdr-muted.mb-1 Start date
+					input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-feather.text-murdr-bone.px-3.text-sm(
 						class="py-1.5"
 						v-model="form.schedule.start_date"
 						type="date"
 					)
 				div
-					label.block.text-xs.font-medium.text-gray-500.mb-1 Start time
-					input.w-full.rounded-md.border.border-gray-300.px-3.text-sm(
+					label.block.text-xs.font-medium.text-murdr-muted.mb-1 Start time
+					input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-feather.text-murdr-bone.px-3.text-sm(
 						class="py-1.5"
 						v-model="form.schedule.start_time"
 						type="time"
 					)
 				div.col-span-2
-					label.block.text-xs.font-medium.text-gray-500.mb-1 Repeat
+					label.block.text-xs.font-medium.text-murdr-muted.mb-1 Repeat
 					SelectDropdown.w-full(
 						v-model="form.schedule.repeat"
 						@selected="handleRepeatChange"
@@ -194,12 +195,12 @@
 			)
 				.flex.w-full.items-center.justify-between.text-left.text-xs
 					div
-						.font-medium.text-blue-800 {{ customRecurrenceSummary }}
-						.text-blue-600 Edit custom recurrence
-					PencilSquareIcon.h-4.w-4.text-blue-600
+						.font-medium.text-murdr-lavender {{ customRecurrenceSummary }}
+						.text-murdr-muted Edit custom recurrence
+					PencilSquareIcon.h-4.w-4.text-murdr-lavender
 			.grid.grid-cols-2.gap-3(v-if="form.schedule.repeat !== 'none' && form.schedule.repeat !== 'custom'")
 				div
-					label.block.text-xs.font-medium.text-gray-500.mb-1 Ends
+					label.block.text-xs.font-medium.text-murdr-muted.mb-1 Ends
 					SelectDropdown.w-full(
 						v-model="form.schedule.end_type"
 						:options="endOptions"
@@ -207,11 +208,11 @@
 						:use-fixed="true"
 					)
 				div(v-if="form.schedule.end_type === 'on_date'")
-					label.block.text-xs.font-medium.text-gray-500.mb-1 End date
-					input.w-full.rounded-md.border.border-gray-300.px-3.text-sm(class="py-1.5" type="date" v-model="form.schedule.end_date")
+					label.block.text-xs.font-medium.text-murdr-muted.mb-1 End date
+					input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-feather.text-murdr-bone.px-3.text-sm(class="py-1.5" type="date" v-model="form.schedule.end_date")
 				div(v-if="form.schedule.end_type === 'after_count'")
-					label.block.text-xs.font-medium.text-gray-500.mb-1 Occurrences
-					input.w-full.rounded-md.border.border-gray-300.px-3.text-sm(
+					label.block.text-xs.font-medium.text-murdr-muted.mb-1 Occurrences
+					input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-feather.text-murdr-bone.px-3.text-sm(
 						class="py-1.5"
 						v-model.number="form.schedule.occurrence_limit"
 						type="number"
@@ -761,12 +762,12 @@ export default {
 		},
 		statusClass (status) {
 			switch (status) {
-				case "completed": return "bg-green-50 text-green-700"
-				case "needs_input": return "bg-amber-50 text-amber-700"
-				case "failed": return "bg-red-50 text-red-700"
-				case "skipped": return "bg-gray-100 text-gray-600"
-				case "running": return "bg-blue-50 text-blue-700"
-				default: return "bg-amber-50 text-amber-700"
+				case "completed": return "bg-murdr-teal-wash text-murdr-teal-ink"
+				case "needs_input": return "bg-murdr-amber-wash text-murdr-amber-ink"
+				case "failed": return "bg-murdr-danger-wash text-murdr-danger-ink"
+				case "skipped": return "bg-murdr-active text-murdr-muted"
+				case "running": return "bg-murdr-violet-wash text-murdr-violet-ink"
+				default: return "bg-murdr-amber-wash text-murdr-amber-ink"
 			}
 		},
 		statusLabel (status) {

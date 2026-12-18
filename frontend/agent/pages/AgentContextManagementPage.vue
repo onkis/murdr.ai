@@ -1,20 +1,18 @@
 <template lang="pug">
-#AgentContextManagementPage.flex.flex-col.gap-y-4.h-full.pb-4
-	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-slate-50.shadow(
-		class="top-0 px-6 py-4 md:px-6 lg:px-4"
+#AgentContextManagementPage.flex.flex-col.gap-y-4.h-full.pb-6.bg-murdr-canvas.text-murdr-bone
+	.sticky.z-10.w-full.flex.flex-col.gap-y-3.bg-murdr-canvas.border-b.border-murdr-border(
+		class="top-0 px-8 py-6"
 	)
-		.flex.items-center.gap-x-3
-			.text-gray-800.text-2xl.font-bold.tracking-wide
+		.flex.items-center.gap-x-3.flex-wrap
+			.font-display.text-murdr-bone.font-bold.tracking-tight(class="text-[28px]")
 				| Agent Context
-			.text-xs.font-semibold.text-blue-700.bg-blue-50.border.border-blue-100.rounded-full.tracking-wide.uppercase(
-				class="px-2.5 py-0.5"
+			.font-bold.text-murdr-muted.border.border-murdr-border.rounded-full.uppercase(
+				class="px-2.5 py-1 text-[11px] tracking-[0.08em]"
 			)
 				| Org admin
-			.text-sm.text-gray-500
+			.text-sm.text-murdr-muted
 				| {{ totalContexts }} {{ totalContexts === 1 ? "entry" : "entries" }}
 			.flex-1
-			//- Skills an agent installed for itself are added when one of its
-			//- runs ends; this looks in every running agent's sandbox now.
 			TgButton(
 				type="standard"
 				:disabled="scanning"
@@ -28,12 +26,12 @@
 				type="primary"
 				@click="openCreateModal"
 			)
-				.flex.items-center.gap-x-2
+				.flex.items-center.gap-x-2(class="py-0.5")
 					PlusIcon.w-4.h-4
 					span.select-none
 						| New Context
 
-	.flex-auto.min-h-0.px-4.flex.flex-col.gap-y-3
+	.flex-auto.min-h-0.px-8.flex.flex-col.gap-y-3
 		.flex.justify-end
 			TigaLabsSearchInput(
 				v-model="search"
@@ -43,23 +41,23 @@
 
 		//- Selection summary
 		.flex-none.flex.h-10.items-center.gap-x-4(v-if="contexts.length > 0")
-			.flex.items-center.gap-x-2
+			.flex.items-center.gap-x-2.text-murdr-muted
 				.flex.items-center.justify-between
-					span.text-sm.font-bold( v-if="totalSelectedDisplay" )
+					span.text-sm.font-bold.text-murdr-bone( v-if="totalSelectedDisplay" )
 						| {{ totalSelectedDisplay?.toLocaleString() }}&nbsp;
 					span.text-sm(
 						v-if="totalSelectedDisplay"
 					) of&nbsp;
-					span.text-sm.font-bold {{ totalContexts?.toLocaleString() }}&nbsp;
+					span.text-sm.font-bold.text-murdr-bone {{ totalContexts?.toLocaleString() }}&nbsp;
 					span.text-sm Entries&nbsp;
 					span.text-sm(
 						v-if="totalSelectedDisplay"
 					) Selected
 
-				.text-sm.font-medium.text-blue-600.rounded-sm.cursor-pointer.select-none(
+				.text-sm.font-medium.text-murdr-lavender.rounded.cursor-pointer.select-none(
 					v-if="(totalSelectedDisplay && totalSelectedDisplay < totalContexts)"
 					@click="$refs.AgentContextsGridTable.selectAll()"
-					class="px-1 py-0.5 hover:bg-blue-100 hover:rounded active:bg-blue-100/75 transition-all duration-100"
+					class="px-1.5 py-0.5 hover:bg-murdr-violet-wash transition-colors duration-100"
 				) Select All
 
 				TgButton(
@@ -86,8 +84,8 @@
 					@click="deleteBulk"
 				) Delete Selected
 
-		.min-h-0.max-h-full.flex.flex-col.border.border-gray-300.rounded-xl.bg-white.overflow-hidden
-			.text-center.text-gray-400.py-10(
+		.min-h-0.max-h-full.flex.flex-col.border.border-murdr-border.rounded-2xl.bg-murdr-feather.overflow-hidden
+			.text-center.text-murdr-muted.py-10(
 				v-if="contexts.length === 0"
 			)
 				| No agent context entries match these filters.
@@ -115,24 +113,23 @@
 			)
 				template(#name="{ row }")
 					.flex.items-center.cursor-pointer.w-fit(
-						class="gap-x-2 transition-transform duration-150 hover:scale-105"
+						class="gap-x-2 transition-opacity duration-150 hover:opacity-85"
 						@click="goToContext(row)"
 					)
 						component.w-5.h-5.flex-none(:is="typeIcon(row.type)" :class="typeIconClass(row.type)")
 						.flex.flex-col
-							.text-sm.font-semibold.text-gray-800(
+							.text-sm.font-semibold.text-murdr-bone(
 								class="hover:underline"
 							)
 								| {{ row.name }}
-							.text-xs.text-gray-400(style="font-family:ui-monospace,Menlo,monospace")
+							.text-xs.font-mono.text-murdr-subtle
 								| {{ row.slug }} · {{ contentSizeLabel(row.content) }}
-								//- A skill's folder beside its SKILL.md: playbooks, scripts.
 								span(
 									v-if="row.fileCount"
 									:title="row.filesTruncated ? 'The skill folder holds more than is kept here; it may not work on other agents.' : ''"
 								)
 									| &nbsp;· +{{ row.fileCount }} {{ row.fileCount === 1 ? "file" : "files" }}{{ row.filesTruncated ? " (incomplete)" : "" }}
-							span.inline-flex.items-center.rounded-full.bg-amber-100.text-amber-800.font-semibold.w-fit(
+							span.inline-flex.items-center.rounded-full.bg-murdr-amber-wash.text-murdr-amber-ink.font-bold.w-fit(
 								v-if="row.isAgentOwned"
 								class="px-2 py-0.5 mt-0.5 text-[11px]"
 								:title="`Found in the agent's sandbox at ${row.sourcePath}. It follows that sandbox until you add it to the library.`"
@@ -140,129 +137,127 @@
 								| Installed by agent
 
 				template(#assigned_agents="{ row }")
-					//- An agent-installed skill belongs to the one agent that has it.
-					span.inline-flex.items-center.rounded-full.bg-gray-100.text-xs.font-medium.text-gray-700.truncate(
+					span.inline-flex.items-center.rounded-full.bg-murdr-active.text-xs.font-medium.text-murdr-bone.truncate(
 						v-if="row.isAgentOwned"
-						class="px-2 py-0.5 max-w-[10rem]"
+						class="px-2.5 py-0.5 max-w-[10rem]"
 					)
 						| {{ row.assignedAgents[0]?.name || "Unnamed agent" }}
 					.cursor-pointer.w-fit(
 						v-else
-						class="transition-transform duration-150 hover:scale-105"
+						class="transition-opacity duration-150 hover:opacity-85"
 						@click="openAssignModal(row)"
 					)
-						.text-xs.font-medium.text-blue-600(v-if="row.assignedAgents.length === 0" class="hover:underline")
+						.text-xs.font-medium.text-murdr-lavender(v-if="row.assignedAgents.length === 0" class="hover:underline")
 							| + Add to Agents
-						span.inline-flex.items-center.rounded-full.bg-gray-100.text-xs.font-medium.text-gray-700.truncate(
+						span.inline-flex.items-center.rounded-full.bg-murdr-active.text-xs.font-medium.text-murdr-bone.truncate(
 							v-else-if="row.assignedAgents.length === 1"
-							class="px-2 py-0.5 max-w-[10rem]"
+							class="px-2.5 py-0.5 max-w-[10rem]"
 						)
 							| {{ row.assignedAgents[0].name || "Unnamed agent" }}
-						span.inline-flex.items-center.rounded-full.bg-gray-100.text-xs.font-medium.text-gray-700(
+						span.inline-flex.items-center.rounded-full.bg-murdr-active.text-xs.font-medium.text-murdr-bone(
 							v-else
-							class="px-2 py-0.5"
+							class="px-2.5 py-0.5"
 						)
 							| {{ row.assignedAgents.length }} agents
 
 				template(#owner="{ row }")
 					.flex.items-center.gap-x-2
-						.w-6.h-6.rounded-full.bg-blue-50.text-blue-700.text-xs.font-semibold.flex.items-center.justify-center.flex-none
+						.w-7.h-7.rounded-full.bg-murdr-teal-wash.text-murdr-teal-ink.font-bold.flex.items-center.justify-center.flex-none(class="text-[11px]")
 							| {{ initials(row.owner) || "--" }}
-						.text-sm.text-gray-800.truncate {{ row.owner || "Unknown" }}
+						.text-sm.text-murdr-bone.truncate {{ row.owner || "Unknown" }}
 
 				template(#type="{ row }")
-					span.inline-flex.items-center.rounded-full.text-xs.font-semibold.select-none(
+					span.inline-flex.items-center.rounded-full.text-xs.font-bold.select-none(
 						class="px-2.5 py-0.5"
 						:class="typeBadgeClass(row.type)"
 					)
 						| {{ typeLabel(row.type) }}
 
 				template(#is_admin_manageable_only="{ row }")
-					.flex.items-center.gap-x-2.rounded.border.border-gray-100.cursor-pointer.select-none(
+					.flex.items-center.gap-x-2.rounded-lg.border.border-murdr-border.cursor-pointer.select-none(
 						@click="toggleAdminManageableOnly(row)"
 						:class=`[
-							"p-2 hover:bg-blue-50 hover:scale-[1.015] hover:shadow-sm transition-all"
+							"p-2 bg-murdr-night/60 hover:bg-murdr-active transition-colors"
 						]`
 					)
-						LockClosedIcon.h-4.w-4.text-gray-500.flex-none
-						.text-xs.font-semibold.text-gray-800.grow
+						LockClosedIcon.h-4.w-4.text-murdr-muted.flex-none
+						.text-xs.font-semibold.text-murdr-bone.grow
 							| Admin Control Only
-						input.rounded.cursor-pointer.text-blue-700.flex-none(
+						input.rounded.cursor-pointer.text-murdr-violet.flex-none(
 							type="checkbox"
 							:checked="row.isAdminManageableOnly"
 							class="w-3.5 h-3.5 focus:ring-transparent pointer-events-none"
 						)
 
 				template(#content="{ row }")
-					.text-sm.text-gray-600.truncate(style="max-width: 18rem")
+					.text-sm.text-murdr-muted.truncate(style="max-width: 18rem")
 						| {{ contentPreview(row.content) }}
 
 				template(#created_at="{ row }")
 					.flex.flex-col(v-if="row.createdAt")
-						.text-sm.font-semibold.text-gray-800
+						.text-sm.font-semibold.text-murdr-bone
 							| {{ $formatDate(row.createdAt, 'YYYY-MM-DD') }}
-						.text-xs.text-gray-400
+						.text-xs.text-murdr-muted
 							| {{ $formatDate(row.createdAt, 'ddd, MMM D') }}
-					.text-sm.text-gray-400(v-else) --
+					.text-sm.text-murdr-subtle(v-else) --
 
 				template(#actions="{ row }")
 					.relative.w-full.pr-2.agent-context-row-actions
-						EllipsisVerticalIcon.w-5.h-5.text-gray-400.cursor-pointer.inline-block.rounded-full(
-							class="hover:bg-gray-100 hover:text-gray-600 active:bg-gray-200 active:text-gray-700 transition-colors duration-150"
+						EllipsisVerticalIcon.w-5.h-5.text-murdr-muted.cursor-pointer.inline-block.rounded-full(
+							class="hover:bg-murdr-active hover:text-murdr-bone transition-colors duration-150"
 							@click.stop="toggleRowMenu(row, $event)"
 						)
 
-						//- Teleported so GridTable's own overflow scroll container can't clip the menu.
 						teleport(to="body")
-							.fixed.z-20.bg-white.border.border-gray-200.rounded-lg.shadow-lg.text-left.agent-context-row-menu(
+							.fixed.z-20.bg-murdr-feather.border.border-murdr-border.rounded-xl.shadow-2xl.text-left.agent-context-row-menu(
 								v-if="openRowMenuId === row.id"
 								:style="{ top: rowMenuPosition.top, right: rowMenuPosition.right }"
 								class="w-48 py-1"
 							)
-								button.w-full.text-left.text-sm.text-gray-700(
+								button.w-full.text-left.text-sm.text-murdr-bone(
 									v-if="row.isAgentOwned"
-									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
+									class="px-3 py-1.5 hover:bg-murdr-active transition-colors duration-100"
 									@click="addToLibrary(row)"
 								)
 									.flex.items-center.gap-x-2
-										PlusIcon.w-4.h-4.flex-none
+										PlusIcon.w-4.h-4.flex-none.text-murdr-muted
 										span.select-none Add to Library
-								button.w-full.text-left.text-sm.text-gray-700(
+								button.w-full.text-left.text-sm.text-murdr-bone(
 									v-if="!row.isAgentOwned"
-									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
+									class="px-3 py-1.5 hover:bg-murdr-active transition-colors duration-100"
 									@click="openAssignModal(row)"
 								)
 									.flex.items-center.gap-x-2
-										CloudArrowUpIcon.w-4.h-4.flex-none
+										CloudArrowUpIcon.w-4.h-4.flex-none.text-murdr-muted
 										span.select-none Add to Agent
-								button.w-full.text-left.text-sm.text-gray-700(
+								button.w-full.text-left.text-sm.text-murdr-bone(
 									v-if="!row.isAgentOwned && row.assignedAgents.length > 0"
-									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
+									class="px-3 py-1.5 hover:bg-murdr-active transition-colors duration-100"
 									@click="openRemoveModal(row)"
 								)
 									.flex.items-center.gap-x-2
-										MinusCircleIcon.w-4.h-4.flex-none
+										MinusCircleIcon.w-4.h-4.flex-none.text-murdr-muted
 										span.select-none Remove from Agent
-								button.w-full.text-left.text-sm.text-gray-700(
+								button.w-full.text-left.text-sm.text-murdr-bone(
 									v-if="!row.isAgentOwned"
-									class="px-3 py-1.5 hover:bg-gray-50 active:bg-gray-100 transition-colors duration-100"
+									class="px-3 py-1.5 hover:bg-murdr-active transition-colors duration-100"
 									@click="openEditModal(row)"
 								)
 									.flex.items-center.gap-x-2
-										PencilSquareIcon.w-4.h-4.flex-none
+										PencilSquareIcon.w-4.h-4.flex-none.text-murdr-muted
 										span.select-none Edit
-								button.w-full.text-left.text-sm.text-red-600(
-									class="px-3 py-1.5 hover:bg-red-50 active:bg-red-100 transition-colors duration-100"
+								button.w-full.text-left.text-sm.text-murdr-danger-ink(
+									class="px-3 py-1.5 hover:bg-murdr-danger-wash transition-colors duration-100"
 									@click="deleteSingle(row)"
 								)
 									.flex.items-center.gap-x-2
 										TrashIcon.w-4.h-4.flex-none
 										span.select-none Delete
 
-			.flex-none.border-t.border-gray-200.flex.items-center.justify-between(
-				class="px-4 py-2.5"
+			.flex-none.border-t.border-murdr-border.flex.items-center.justify-between(
+				class="px-4 py-3"
 			)
-				.text-xs.text-gray-400
+				.text-xs.text-murdr-muted
 					| Showing {{ pageStart }} – {{ pageEnd }} of {{ contexts.length }} entries
 				TigaLabsPagination(
 					@page-changed="page = $event"
@@ -298,8 +293,8 @@ const TYPE_LABEL = {
 }
 
 const TYPE_BADGE_CLASS = {
-	skill: "bg-blue-100 text-blue-800",
-	system_prompt: "bg-purple-100 text-purple-800"
+	skill: "bg-murdr-teal-wash text-murdr-teal-ink",
+	system_prompt: "bg-murdr-violet-wash text-murdr-violet-ink"
 }
 
 const TYPE_ICON = {
@@ -308,8 +303,8 @@ const TYPE_ICON = {
 }
 
 const TYPE_ICON_CLASS = {
-	skill: "text-blue-800",
-	system_prompt: "text-purple-800"
+	skill: "text-murdr-teal-ink",
+	system_prompt: "text-murdr-lavender"
 }
 
 export default {
@@ -495,7 +490,7 @@ export default {
 			return TYPE_ICON_CLASS[type] || "text-gray-600"
 		},
 		typeBadgeClass (type) {
-			return TYPE_BADGE_CLASS[type] || "bg-gray-100 text-gray-600"
+			return TYPE_BADGE_CLASS[type] || "bg-murdr-active text-murdr-muted"
 		},
 		contentPreview (content) {
 			const text = (content || "").replace(/\s+/g, " ").trim()

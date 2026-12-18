@@ -2,12 +2,12 @@
 //- Customize tab card: import the conversations of a claude.ai export as
 //- threads of this agent. The file is read here in the browser and sent in
 //- batches; the server skips conversations it already has.
-#ImportConversationsCard.agent-tab-card.w-full.max-w-5xl.bg-white.rounded-2xl.border.border-gray-200.shadow-sm.p-6
-	.text-base.font-semibold.text-gray-800 Import conversations
-	.text-sm.text-gray-500.mb-3
+#ImportConversationsCard.agent-tab-card.w-full.max-w-5xl.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-6
+	.font-display.text-base.font-semibold.text-murdr-bone Import conversations
+	.text-sm.text-murdr-muted.mb-3
 		| Bring your Claude history into this agent: each conversation becomes a thread you can read, search and continue.
 		| Get the file from claude.ai under Settings → Privacy → Export data, and choose its
-		code.mx-1.text-xs conversations-000.zip
+		code.mx-1.text-xs.font-mono.text-murdr-lavender conversations-000.zip
 		| here. Only your messages and Claude's written replies are imported.
 
 	.flex.items-center.gap-x-3.flex-wrap.gap-y-2
@@ -25,7 +25,7 @@
 		)
 			span {{ reading ? "Reading…" : "Choose export file" }}
 		template(v-if="summary && !finished")
-			.import-summary.text-sm.text-gray-600 {{ summaryLabel }}
+			.import-summary.text-sm.text-murdr-muted {{ summaryLabel }}
 			TgButton(
 				type="primary"
 				:disabled="importing || !summary.conversations"
@@ -34,11 +34,11 @@
 				span {{ importing ? "Importing…" : "Import" }}
 
 	.import-progress.mt-3(v-if="importing")
-		.text-sm.text-gray-600 {{ sent }} of {{ summary.conversations }} conversations
-		.mt-1.h-2.rounded-full.bg-gray-100.overflow-hidden
-			.h-full.bg-blue-600.transition-all(:style="{ width: progressPercent + '%' }")
-	.import-result.mt-3.text-sm.text-green-700(v-if="finished && !error") {{ resultLabel }}
-	.import-error.mt-3.text-sm.text-red-700(v-if="error") {{ error }}
+		.text-sm.text-murdr-muted {{ sent }} of {{ summary.conversations }} conversations
+		.mt-1.h-2.rounded-full.bg-murdr-border.overflow-hidden
+			.h-full.bg-murdr-teal.transition-all(:style="{ width: progressPercent + '%' }")
+	.import-result.mt-3.text-sm.text-murdr-teal-ink(v-if="finished && !error") {{ resultLabel }}
+	.import-error.mt-3.text-sm.text-murdr-danger-ink(v-if="error") {{ error }}
 </template>
 
 <script>

@@ -1,41 +1,41 @@
 <template lang="pug">
 //- What a search of one agent's conversations found: its threads with a
 //- match, newest match first. Choosing one opens the thread.
-#AgentThreadSearchResults.flex-auto.min-h-0.overflow-y-auto.p-4
+#AgentThreadSearchResults.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar.p-4
 	.w-full.max-w-3xl.mx-auto.flex.flex-col.gap-y-3
 		.flex.items-center.justify-between.gap-x-3
-			.thread-search-summary.text-sm.text-gray-500 {{ summary }}
-			button.thread-search-close.flex.items-center.gap-x-1.text-sm.text-gray-500(
+			.thread-search-summary.text-sm.text-murdr-muted {{ summary }}
+			button.thread-search-close.flex.items-center.gap-x-1.text-sm.text-murdr-muted(
 				type="button"
-				class="hover:text-gray-700"
+				class="hover:text-murdr-bone"
 				@click="$emit('close')"
 			)
 				XMarkIcon.w-4.h-4
 				span Close search
 
-		.thread-search-error.text-sm.text-red-700(v-if="error") {{ error }}
+		.thread-search-error.text-sm.text-murdr-danger-ink(v-if="error") {{ error }}
 
-		button.thread-search-result.text-left.bg-white.rounded-xl.border.border-gray-200.shadow-sm.p-4.transition-colors(
+		button.thread-search-result.text-left.bg-murdr-feather.rounded-xl.border.border-murdr-border.p-4.transition-colors(
 			v-for="result in threads"
 			:key="result.thread_id"
 			type="button"
-			class="hover:border-blue-300 hover:bg-blue-50"
+			class="hover:border-murdr-violet hover:bg-murdr-active"
 			@click="$emit('select', result)"
 		)
 			.flex.items-baseline.justify-between.gap-x-3
-				.thread-search-title.font-medium.text-gray-800.truncate(:class="{ 'italic text-gray-400': !result.title }")
+				.thread-search-title.font-medium.text-murdr-bone.truncate(:class="{ 'italic text-murdr-subtle': !result.title }")
 					| {{ result.title || '(untitled)' }}
-				.text-xs.text-gray-400.flex-none
+				.text-xs.text-murdr-subtle.flex-none
 					| {{ matchLabel(result.match_count) }}
 					template(v-if="result.updated_at")  · {{ $timeAgo(result.updated_at) }}
 			.mt-2.flex.flex-col.gap-y-1
-				.thread-search-snippet.text-sm.text-gray-600.break-words(
+				.thread-search-snippet.text-sm.text-murdr-muted.break-words(
 					v-for="match in result.matches"
 					:key="match.message_id"
 				)
-					span.text-xs.font-medium.text-gray-400.mr-2 {{ match.role === 'user' ? 'Prompt' : 'Reply' }}
+					span.text-xs.font-medium.text-murdr-subtle.mr-2 {{ match.role === 'user' ? 'Prompt' : 'Reply' }}
 					template(v-for="(part, i) in highlight(match.snippet)" :key="i")
-						mark.bg-yellow-200.text-gray-900.rounded-sm(v-if="part.match") {{ part.text }}
+						mark.bg-murdr-violet-wash.text-murdr-violet-ink.rounded-sm(v-if="part.match" class="px-0.5") {{ part.text }}
 						span(v-else) {{ part.text }}
 </template>
 

@@ -1,7 +1,7 @@
 <template lang="pug">
-.flex.items-center.duration-300.transition-all.w-fit.text-blue-700.cursor-pointer.gap-x-2(
+.flex.items-center.duration-200.transition-all.w-fit.text-murdr-lavender.cursor-pointer.gap-x-2(
   @click="handleClick()"
-  class="hover:-translate-x-1 hover:opacity-[0.5] active:opacity-[0.75]"
+  class="hover:-translate-x-1 hover:text-murdr-violet-bright"
 )
   ArrowLeftIcon.w-5.h-5
   .font-medium(v-if="backToLabel") Back to {{ backToLabel }}

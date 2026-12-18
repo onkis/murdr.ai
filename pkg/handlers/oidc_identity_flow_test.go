@@ -367,7 +367,7 @@ func requireOIDCHandoffTo(t *testing.T, response *http.Response, destination str
 	body, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	page := html.UnescapeString(string(body))
-	assert.Contains(t, page, `<a id="oauth-success-return" href="`+destination+`">Return to Tiga</a>`)
+	assert.Contains(t, page, `<a id="oauth-success-return" href="`+destination+`">Return to murdr.ai</a>`)
 	assert.Contains(t, page, "window.location.replace(link.href)")
 }
 
@@ -490,7 +490,7 @@ func (oidcTestViews) Render(writer io.Writer, name string, binding interface{}, 
 		data, _ := binding.(fiber.Map)
 		destination, _ := data["returnUrl"].(string)
 		_, err := io.WriteString(writer,
-			`<a id="oauth-success-return" href="`+html.EscapeString(destination)+`">Return to Tiga</a>`+
+			`<a id="oauth-success-return" href="`+html.EscapeString(destination)+`">Return to murdr.ai</a>`+
 				`<script>var link = document.getElementById('oauth-success-return'); window.location.replace(link.href)</script>`,
 		)
 		return err

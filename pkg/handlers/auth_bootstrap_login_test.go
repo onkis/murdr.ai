@@ -117,8 +117,8 @@ func TestLoginPost_SESFailure_ShowsError(t *testing.T) {
 	assert.NotEqual(t, "/login-code", resp.Header.Get("Location"), "must not move on to the code step")
 	assert.Equal(t, http.StatusServiceUnavailable, resp.StatusCode, "must re-render with an error, not redirect")
 	body, _ := io.ReadAll(resp.Body)
-	assert.Contains(t, string(body), "Sign in to tiga-bot", "should re-render the login page")
+	assert.Contains(t, string(body), "Sign in to murdr.ai", "should re-render the login page")
 	assert.Contains(t, string(body), "couldn’t send your login code")
 	require.Len(t, *sent, 1)
-	assert.Equal(t, "tiga-bot login code", (*sent)[0].subject)
+	assert.Equal(t, "murdr.ai login code", (*sent)[0].subject)
 }

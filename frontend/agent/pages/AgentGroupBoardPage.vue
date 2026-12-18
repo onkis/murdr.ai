@@ -1,12 +1,12 @@
 <template lang="pug">
-#AgentGroupBoardPage.flex.flex-col.gap-y-4.h-full.pb-4
-	.sticky.z-10.w-full.flex.items-center.gap-x-3.bg-slate-50.shadow(
-		class="top-0 px-6 pt-4 pb-3 md:px-6 lg:px-4"
+#AgentGroupBoardPage.flex.flex-col.gap-y-4.h-full.pb-6.bg-murdr-canvas.text-murdr-bone
+	.sticky.z-10.w-full.flex.items-center.gap-x-3.bg-murdr-canvas.border-b.border-murdr-border(
+		class="top-0 px-8 py-6"
 	)
-		.text-gray-800.text-2xl.font-bold.tracking-wide
+		.font-display.text-murdr-bone.font-bold.tracking-tight(class="text-[28px]")
 			| {{ groupName ? `${groupName} · Board` : "Board" }}
-	.flex-auto.min-h-0.overflow-y-auto.px-4
-		.text-center.text-gray-400.py-10(v-if="notFound")
+	.flex-auto.min-h-0.overflow-y-auto.thin-scrollbar.px-8
+		.text-center.text-murdr-muted.py-10(v-if="notFound")
 			| This working group doesn't exist or you don't have access to it.
 		.max-w-3xl.mx-auto(v-else)
 			GroupBoard(

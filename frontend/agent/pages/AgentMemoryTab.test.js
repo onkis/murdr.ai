@@ -72,7 +72,7 @@ describe("AgentMemoryTab", () => {
 		expect(wrapper.vm.isDirty).toBe(false)
 		expect(wrapper.text()).toContain("a.md")
 		expect(wrapper.text()).toContain("b.md")
-		expect(wrapper.find(".border-l-2.border-blue-500").exists()).toBe(true)
+		expect(wrapper.find(".border-l-2.border-murdr-violet").exists()).toBe(true)
 	})
 
 	it("surfaces an alert on list fetch failure", async () => {
@@ -93,8 +93,8 @@ describe("AgentMemoryTab", () => {
 		const wrapper = await mountTab(http)
 
 		expect(wrapper.text()).toContain("disabled")
-		const grayName = wrapper.findAll(".text-gray-400").filter((n) => n.text() === "b.md")
-		expect(grayName.length).toBe(1)
+		const mutedName = wrapper.findAll(".text-murdr-subtle").filter((n) => n.text() === "b.md")
+		expect(mutedName.length).toBe(1)
 	})
 
 	it("shows an empty state when there are no memories", async () => {

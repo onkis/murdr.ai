@@ -13,13 +13,13 @@
 		:for="name"
 	) {{ label }}
 
-	input.w-full.rounded-lg.border.border-gray-300.transition-colors(
+	input.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.transition-colors(
 		@blur="$emit('blur', name, modelValue)"
 		@focus="$emit('focus')"
 		@input="$emit('update:modelValue', $event.target.value)"
 		:class=`[
-			errMessage && "border-red-700",
-			"placeholder:text-gray-400 focus:text-gray-800 focus:ring-0",
+			errMessage && "border-red-500",
+			"placeholder:text-murdr-subtle focus:border-murdr-violet focus:text-murdr-bone focus:ring-0",
 			inputType === "range" ? "" : "py-2 px-4"
 		]`
 		:id="name"
@@ -32,7 +32,7 @@
 		:min="min"
 		:max="max"
 	)
-	.flex.items-center.gap-x-1.text-xs.text-red-700.error(
+	.flex.items-center.gap-x-1.text-xs.text-murdr-danger-ink.error(
 		v-if="errMessage"
 	)
 		ExclamationTriangleIcon.w-4.h-4
@@ -108,9 +108,9 @@ export default {
 				return this.labelClassesProp
 			}
 			return {
-				"text-gray-800 text-sm font-medium": this.labelStyle === "dark",
-				"text-gray-500 font-medium text-sm": this.labelStyle === "light",
-				"text-gray-800 w-fit": this.labelStyle === "default"
+				"text-murdr-bone text-sm font-medium": this.labelStyle === "dark",
+				"text-murdr-muted font-medium text-sm": this.labelStyle === "light",
+				"text-murdr-bone w-fit": this.labelStyle === "default"
 			}
 		}
 	},

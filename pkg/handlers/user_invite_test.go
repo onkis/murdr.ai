@@ -99,7 +99,7 @@ func TestInviteUser_SendsInvite(t *testing.T) {
 
 	require.Len(t, *sent, 1)
 	assert.Equal(t, "bob@x.com", (*sent)[0].to)
-	assert.Equal(t, "You're invited to tiga-bot", (*sent)[0].subject)
+	assert.Equal(t, "You're invited to murdr.ai", (*sent)[0].subject)
 	assert.Equal(t, mailer.InviteEmailBody("Ada Admin", "https://bot.example.com/login"), (*sent)[0].html)
 }
 

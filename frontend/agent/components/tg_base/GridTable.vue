@@ -2,22 +2,21 @@
 .relative.overflow-hidden(
 	:class=`[
 		heightBehaviour === "min" ? "flex flex-col min-h-0 max-h-full" : "grow",
-		shouldIncludePaddingContainer && "p-4 bg-white rounded-lg border"
+		shouldIncludePaddingContainer && "p-4 bg-murdr-feather rounded-xl border border-murdr-border"
 	]`
 )
 
 	div(
 		:class=`[
-			heightBehaviour === "min" ? "flex flex-col min-h-0 p-4" : "absolute inset-0 flex flex-col p-4"
+			heightBehaviour === "min" ? "flex flex-col min-h-0" : "absolute inset-0 flex flex-col p-4"
 		]`
 	)
 
-		.rounded-lg.min-h-content.max-h-full.overflow-auto.thin-scrollbar(
+		.min-h-content.max-h-full.overflow-auto.thin-scrollbar(
 			ref="tableScrollArea"
 			@mouseleave="hoveredIndex = null"
 		)
-			.grid.sticky.top-0.z-10.shadow-sm.bg-gray-100.text-gray-500.text-sm.font-light(
-				class="rounded-md"
+			.grid.sticky.top-0.z-10.bg-murdr-feather.border-b.border-murdr-border.text-murdr-muted.text-xs.font-semibold(
 				:style="gridStyle"
 			)
 
@@ -62,57 +61,57 @@
 
 						//- 📝 Dropdown Menu (teleported so the scroll container's overflow clipping can't hide it)
 						teleport(to="body")
-							.fixed.border.border-gray-200.rounded.overflow-hidden.z-10(
+							.fixed.border.border-murdr-border.rounded-xl.shadow-2xl.overflow-hidden.z-20(
 								v-if="showSelectDropdown"
 								ref="SelectDropdown"
 								:style="{ top: dropdownPosition.top, left: dropdownPosition.left }"
 							)
-								.flex.flex-col.py-1.bg-white.font-light.text-sm.text-gray-500.tracking-wide
+								.flex.flex-col.py-1.bg-murdr-feather.font-medium.text-xs.text-murdr-muted.tracking-wide
 									//- Select All
-									.flex.items-center.gap-x-1.cursor-pointer.px-2.py-1.text-nowrap(
+									.flex.items-center.cursor-pointer.px-3.text-nowrap(
 										v-if="dropdownConfig?.select_all"
 										@click="handleSelectAllGlobal"
-										class="transition-all duration-200 active:bg-blue-200 hover:bg-blue-50 hover:bg-blue-100 hover:text-blue-700"
+										class="gap-x-1.5 py-1.5 transition-colors duration-150 hover:bg-murdr-active hover:text-murdr-bone"
 									)
-										CheckCircleIcon.w-5.h-5.flex-none
+										CheckCircleIcon.w-4.h-4.flex-none
 										span.select-none Select All
 
 									//- Select Page
-									.flex.items-center.gap-x-1.cursor-pointer.px-2.py-1.text-nowrap(
+									.flex.items-center.cursor-pointer.px-3.text-nowrap(
 										v-if="dropdownConfig?.select_page"
 										@click="handleSelectAllInPage"
-										class="transition-all duration-200 active:bg-blue-200 hover:bg-blue-50 hover:bg-blue-100 hover:text-blue-700"
+										class="gap-x-1.5 py-1.5 transition-colors duration-150 hover:bg-murdr-active hover:text-murdr-bone"
 									)
-										CheckCircleIcon.w-5.h-5.flex-none
+										CheckCircleIcon.w-4.h-4.flex-none
 										span.select-none Select Page
 
-									.w-full.h-px.bg-gray-200(
+									.w-full.h-px.bg-murdr-border(
 										v-if="dropdownConfig?.show_divider"
 										class="my-0.5"
 									)
 
 									//- Deselect All
-									.flex.items-center.gap-x-1.cursor-pointer.px-2.py-1.text-nowrap(
+									.flex.items-center.cursor-pointer.px-3.text-nowrap(
 										v-if="dropdownConfig?.deselect_all"
 										@click="handleDeselectAllGlobal"
-										class="hover:bg-gray-200 transition-colors"
+										class="gap-x-1.5 py-1.5 hover:bg-murdr-active hover:text-murdr-bone transition-colors"
 									)
-										MinusCircleIcon.w-5.h-5.flex-none
+										MinusCircleIcon.w-4.h-4.flex-none
 										span.select-none Deselect All
 
 									//- Deselect Page
-									.flex.items-center.gap-x-1.cursor-pointer.px-2.py-1.text-nowrap(
+									.flex.items-center.cursor-pointer.px-3.text-nowrap(
 										v-if="dropdownConfig?.deselect_page"
 										@click="handleDeselectAllInPage"
-										class="hover:bg-gray-200 transition-colors"
+										class="gap-x-1.5 py-1.5 hover:bg-murdr-active hover:text-murdr-bone transition-colors"
 									)
-										MinusCircleIcon.w-5.h-5.flex-none
+										MinusCircleIcon.w-4.h-4.flex-none
 										span.select-none Deselect Page
 
-				.p-2.text-left.font-light(
+				.px-3.py-3.text-left.font-semibold(
 					v-for="(column, index) in primaryColumns"
 					:key="column.key"
-					:class="[isFixedBoundary(index) && 'border-r border-gray-200', column.sortable && 'cursor-pointer hover:bg-gray-200/50 hover:text-gray-700']"
+					:class="[isFixedBoundary(index) && 'border-r border-murdr-border', column.sortable && 'cursor-pointer hover:bg-murdr-active hover:text-murdr-bone']"
 					class="transition-colors"
 					:style="stickyStyle(column, index, hoveredHeaderKey === column.key && column.sortable)"
 					@mouseenter="hoveredHeaderKey = column.key"
@@ -124,7 +123,7 @@
 						component.w-4.h-4(
 							v-if="column.sortable"
 							:is="sortIcon(column)"
-							:class="sortBy === column.key ? 'text-gray-600' : 'text-gray-300'"
+							:class="sortBy === column.key ? 'text-murdr-bone' : 'text-murdr-subtle'"
 						)
 
 				//- 🧯 Spacer: absorbs leftover width so fixedRight columns land flush right
@@ -132,10 +131,10 @@
 					v-if="fixedRightColumns.length"
 				)
 
-				.p-2.text-left.font-light(
+				.px-3.py-3.text-left.font-semibold(
 					v-for="(column, i) in fixedRightColumns"
 					:key="column.key"
-					:class="[!shouldHideFixedRightVerticalLine && isFixedRightBoundary(primaryColumns.length + i) && 'border-l border-gray-200', column.sortable && 'cursor-pointer hover:bg-gray-200/50 hover:text-gray-700']"
+					:class="[!shouldHideFixedRightVerticalLine && isFixedRightBoundary(primaryColumns.length + i) && 'border-l border-murdr-border', column.sortable && 'cursor-pointer hover:bg-murdr-active hover:text-murdr-bone']"
 					class="transition-colors"
 					:style="stickyStyle(column, primaryColumns.length + i, hoveredHeaderKey === column.key && column.sortable)"
 					@mouseenter="hoveredHeaderKey = column.key"
@@ -147,22 +146,22 @@
 						component.w-4.h-4(
 							v-if="column.sortable"
 							:is="sortIcon(column)"
-							:class="sortBy === column.key ? 'text-gray-600' : 'text-gray-300'"
+							:class="sortBy === column.key ? 'text-murdr-bone' : 'text-murdr-subtle'"
 						)
 
 			//- Loading State
-			.grid.place-content-center.w-full.rounded-xl.h-44(
+			.grid.place-content-center.w-full.rounded-xl.h-44.text-murdr-muted(
 				v-if="showLoadingState"
 			)
 				.text-sm Loading...
 
 			//- Empty State
-			.grid.place-content-center.w-full.rounded-xl.h-44(
+			.grid.place-content-center.w-full.rounded-xl.h-44.text-murdr-muted(
 				v-else-if="showEmptyState && emptyStateMessage && !displayItems.length"
 			)
 				.text-sm {{ emptyStateMessage || 'No items to display' }}
 
-			.grid.bg-white.text-gray-800.text-sm.font-light(
+			.grid.bg-murdr-feather.text-murdr-bone.text-sm.font-normal(
 				v-else
 				:style="gridStyle"
 			)
@@ -171,9 +170,10 @@
 					:key="keyFor(row, index)"
 				)
 					//- ✅ Select Checkbox Cell
-					.p-2.h-12(
+					.px-3(
 						v-if="selectable && !isRowReady(row)"
-						:class="[!isLastRow(index) && 'border-b border-dashed border-gray-100']"
+						class="py-3.5"
+						:class="[!isLastRow(index) && 'border-b border-murdr-border']"
 						:style="checkboxStickyStyle()"
 					)
 					transition(
@@ -183,25 +183,26 @@
 						enter-to-class=""
 					)
 						div(
-							:class="['p-2 h-12 flex items-center', !isLastRow(index) && 'border-b border-dashed border-gray-100', rowsClickable && 'cursor-pointer']"
+							:class="['px-3 py-3.5 flex items-center', !isLastRow(index) && 'border-b border-murdr-border', rowsClickable && 'cursor-pointer']"
 							:style="checkboxStickyStyle()"
 							@mouseenter="hoveredIndex = index"
 							@click="_handleSingleClick(index, $event)"
 							@dblclick="_handleDoubleClick(index, $event)"
 						)
-							input.rounded.cursor-pointer.text-blue-600.ring-transparent(
+							input.rounded.cursor-pointer.text-murdr-violet.ring-transparent(
 								@click.stop="handleSelectClick(idFor(row))"
 								:checked="selectedItems[idFor(row)]"
 								type="checkbox"
-								class="w-3.5 h-3.5 transition-all duration-300 focus:ring-transparent active:scale-125"
+								class="w-3.5 h-3.5 transition-all duration-150 focus:ring-transparent active:scale-110"
 							)
 					template(
 						v-for="(column, columnIndex) in primaryColumns"
 						:key="column.key"
 					)
-						.p-2.h-12(
+						.px-3(
 							v-if="!isRowReady(row)"
-							:class="[isFixedBoundary(columnIndex) && 'border-r border-gray-200', !isLastRow(index) && 'border-b border-dashed border-gray-100']"
+							class="py-3.5"
+							:class="[isFixedBoundary(columnIndex) && 'border-r border-murdr-border', !isLastRow(index) && 'border-b border-murdr-border']"
 							:style="stickyStyle(column, columnIndex)"
 							@mouseenter="hoveredIndex = index"
 						)
@@ -212,7 +213,7 @@
 							enter-to-class=""
 						)
 							div(
-								:class="[column.cellClass || 'p-2 place-content-center', isFixedBoundary(columnIndex) && 'border-r border-gray-200', !isLastRow(index) && 'border-b border-dashed border-gray-100', rowsClickable && 'cursor-pointer']"
+								:class="[column.cellClass || 'px-3 py-3.5 place-content-center', isFixedBoundary(columnIndex) && 'border-r border-murdr-border', !isLastRow(index) && 'border-b border-murdr-border', rowsClickable && 'cursor-pointer']"
 								:style="[{ transitionDelay: column.delay ? `${column.delay}ms` : null }, stickyStyle(column, columnIndex)]"
 								@mouseenter="hoveredIndex = index"
 								@click="_handleSingleClick(index, $event)"
@@ -230,7 +231,7 @@
 					//- 🧯 Spacer: absorbs leftover width so fixedRight columns land flush right
 					div(
 						v-if="fixedRightColumns.length"
-						:class="[!isLastRow(index) && 'border-b border-dashed border-gray-100']"
+						:class="[!isLastRow(index) && 'border-b border-murdr-border']"
 						@mouseenter="hoveredIndex = index"
 					)
 
@@ -238,9 +239,10 @@
 						v-for="(column, i) in fixedRightColumns"
 						:key="column.key"
 					)
-						.p-2.h-12(
+						.px-3(
 							v-if="!isRowReady(row)"
-							:class="[!shouldHideFixedRightVerticalLine && isFixedRightBoundary(primaryColumns.length + i) && 'border-l border-gray-200', !isLastRow(index) && 'border-b border-dashed border-gray-100']"
+							class="py-3.5"
+							:class="[!shouldHideFixedRightVerticalLine && isFixedRightBoundary(primaryColumns.length + i) && 'border-l border-murdr-border', !isLastRow(index) && 'border-b border-murdr-border']"
 							:style="stickyStyle(column, primaryColumns.length + i)"
 							@mouseenter="hoveredIndex = index"
 						)
@@ -251,7 +253,7 @@
 							enter-to-class=""
 						)
 							div(
-								:class="[column.cellClass || 'p-2 place-content-center', !shouldHideFixedRightVerticalLine && isFixedRightBoundary(primaryColumns.length + i) && 'border-l border-gray-200', !isLastRow(index) && 'border-b border-dashed border-gray-100', rowsClickable && 'cursor-pointer']"
+								:class="[column.cellClass || 'px-3 py-3.5 place-content-center', !shouldHideFixedRightVerticalLine && isFixedRightBoundary(primaryColumns.length + i) && 'border-l border-murdr-border', !isLastRow(index) && 'border-b border-murdr-border', rowsClickable && 'cursor-pointer']"
 								:style="[{ transitionDelay: column.delay ? `${column.delay}ms` : null }, stickyStyle(column, primaryColumns.length + i)]"
 								@mouseenter="hoveredIndex = index"
 								@click="_handleSingleClick(index, $event)"
@@ -276,8 +278,9 @@ import { CheckCircleIcon, MinusCircleIcon } from "@heroicons/vue/24/outline"
 const SELECT_COLUMN_WIDTH = 48
 // Sticky/fixed header cells need an opaque hover background (to keep occluding
 // scrolled content), so this is a solid color approximating the same soft
-// blend as the `hover:bg-gray-200/50` used on non-sticky header cells.
-const HEADER_HOVER_BG = "#eceef0"
+// blend as the hover used on non-sticky header cells; a CSS variable so it
+// follows the light/dark theme.
+const HEADER_HOVER_BG = "rgb(var(--murdr-active))"
 
 export default {
 	components: {

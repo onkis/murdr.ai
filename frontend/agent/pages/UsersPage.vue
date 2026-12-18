@@ -1,28 +1,28 @@
 <template lang="pug">
-#UsersPage.flex.flex-col.gap-y-6.p-6.max-w-5xl
-	.text-gray-800.text-2xl.font-bold.tracking-wide Users
+#UsersPage.flex.flex-col.gap-y-6.p-8.max-w-5xl.text-murdr-bone
+	.font-display.text-murdr-bone.font-bold.tracking-tight(class="text-[28px]") Users
 
-	.bg-white.rounded-xl.border.border-gray-200.p-6.text-sm.text-gray-600(
+	.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-6.text-sm.text-murdr-muted(
 		v-if="!isAdmin"
 	) Only team admins can manage users.
 
 	template(v-else)
 		//- Invite
-		section#InviteUser.bg-white.rounded-xl.border.border-gray-200.p-6.flex.flex-col.gap-y-4
+		section#InviteUser.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-6.flex.flex-col.gap-y-4
 			div
-				.text-base.font-semibold.text-gray-800 Invite a user
-				.text-sm.text-gray-500.mt-1 They get an email with a link to sign in.
+				.font-display.text-base.font-semibold.text-murdr-bone Invite a user
+				.text-sm.text-murdr-muted.mt-1 They get an email with a link to sign in.
 			form.flex.flex-wrap.items-end.gap-3(@submit.prevent="invite")
-				label.flex.flex-col.gap-y-1.text-sm.font-medium.text-gray-700(for="inviteName")
+				label.flex.flex-col.gap-y-1.text-sm.font-medium.text-murdr-muted(for="inviteName")
 					| Name
-					input#inviteName.form-input.rounded-lg.border-gray-300.w-56(
+					input#inviteName.form-input.rounded-lg.border-murdr-border.bg-murdr-night.text-murdr-bone.w-56(
 						v-model="inviteName"
 						type="text"
 						autocomplete="off"
 					)
-				label.flex.flex-col.gap-y-1.text-sm.font-medium.text-gray-700(for="inviteEmail")
+				label.flex.flex-col.gap-y-1.text-sm.font-medium.text-murdr-muted(for="inviteEmail")
 					| Email
-					input#inviteEmail.form-input.rounded-lg.border-gray-300.w-72(
+					input#inviteEmail.form-input.rounded-lg.border-murdr-border.bg-murdr-night.text-murdr-bone.w-72(
 						v-model="inviteEmail"
 						type="email"
 						autocomplete="off"
@@ -32,55 +32,55 @@
 					:disabled="inviting || !canInvite"
 					@click="invite"
 				) {{ inviting ? "Sending…" : "Send invite" }}
-			.text-sm.text-red-600#InviteError(v-if="inviteError" role="alert") {{ inviteError }}
+			.text-sm.text-murdr-danger-ink#InviteError(v-if="inviteError" role="alert") {{ inviteError }}
 
 		//- Members
-		section#UserList.bg-white.rounded-xl.border.border-gray-200.p-6.flex.flex-col.gap-y-4
-			.text-base.font-semibold.text-gray-800 Members
-			.text-sm.text-red-600(v-if="loadError") {{ loadError }}
+		section#UserList.bg-murdr-feather.rounded-2xl.border.border-murdr-border.p-6.flex.flex-col.gap-y-4
+			.font-display.text-base.font-semibold.text-murdr-bone Members
+			.text-sm.text-murdr-danger-ink(v-if="loadError") {{ loadError }}
 			table.w-full.text-sm(v-else)
 				thead
-					tr.text-left.text-gray-500
-						th.py-2.pr-2 Name
-						th.py-2.px-2 Team admin
-						th.py-2.px-2 Agent admin
-						th.py-2.px-2 Spend limit
-						th.py-2.pl-2
+					tr.text-left.text-xs.font-semibold.text-murdr-muted
+						th.pr-2(class="py-2.5") Name
+						th.px-2(class="py-2.5") Team admin
+						th.px-2(class="py-2.5") Agent admin
+						th.px-2(class="py-2.5") Spend limit
+						th.pl-2(class="py-2.5")
 				tbody
-					tr.border-t.border-gray-100(
+					tr.border-t.border-murdr-border(
 						v-for="user in users"
 						:key="user.role_id"
-						:class="{ 'opacity-60': user.role_deleted_at }"
+						:class="{ 'opacity-50': user.role_deleted_at }"
 					)
-						td.py-2.pr-2.font-medium.text-gray-800 {{ user.user_name }}
-						td.py-2.px-2
-							input.rounded.border-gray-300(
+						td.py-3.pr-2.font-semibold.text-murdr-bone {{ user.user_name }}
+						td.py-3.px-2
+							input.rounded.border-murdr-border-strong.bg-murdr-night.text-murdr-violet(
 								type="checkbox"
 								:checked="user.is_admin"
 								:disabled="!!user.role_deleted_at"
 								:aria-label="`Team admin: ${user.user_name}`"
 								@change="toggleAdmin(user)"
 							)
-						td.py-2.px-2
-							input.rounded.border-gray-300(
+						td.py-3.px-2
+							input.rounded.border-murdr-border-strong.bg-murdr-night.text-murdr-violet(
 								type="checkbox"
 								:checked="!!user.permissions?.is_agent_admin"
 								:disabled="!!user.role_deleted_at"
 								:aria-label="`Agent admin: ${user.user_name}`"
 								@change="toggleAgentAdmin(user)"
 							)
-						td.py-2.px-2
-							button.text-blue-700.text-left(
+						td.py-3.px-2
+							button.text-murdr-lavender.text-left(
 								v-if="!user.role_deleted_at"
 								type="button"
-								class="hover:underline"
+								class="hover:underline hover:text-murdr-violet-bright"
 								@click="creditLimitsUser = user"
 							)
 								span {{ creditLimitLabel(user) }}
-								span.text-xs.text-gray-400.ml-1(v-if="creditLimitCreditsLabel(user)")
+								span.text-xs.text-murdr-subtle.ml-1.font-mono(v-if="creditLimitCreditsLabel(user)")
 									| ({{ creditLimitCreditsLabel(user) }})
-							span.text-gray-400(v-else) —
-						td.py-2.pl-2.text-right
+							span.text-murdr-subtle(v-else) —
+						td.py-3.pl-2.text-right
 							TgButton(
 								v-if="!user.role_deleted_at"
 								type="dangerOutline"

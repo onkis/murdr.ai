@@ -217,9 +217,9 @@ describe("AgentPage", () => {
 
 		const outcome = wrapper.get(".scheduled-task-outcome")
 		expect(outcome.text()).toContain("Scheduled task finished successfully.")
-		expect(outcome.classes()).toContain("text-green-700")
+		expect(outcome.classes()).toContain("text-murdr-teal-ink")
 		expect(outcome.attributes("role")).toBe("status")
-		expect(wrapper.vm.outcomeClass({ payload: { status: "needs_input" } })).toContain("text-amber-700")
+		expect(wrapper.vm.outcomeClass({ payload: { status: "needs_input" } })).toContain("text-murdr-amber-ink")
 	})
 
 	it("loads every agent and its threads into the disclosure sidebar", async () => {
@@ -555,7 +555,7 @@ describe("AgentPage", () => {
 		expect(wrapper.findAll("button").some((button) => button.text() === "Save Name")).toBe(false)
 	})
 
-	it("uses light gray canvases and white rounded cards across the secondary tabs", async () => {
+	it("uses dark canvases and feather rounded cards across the secondary tabs", async () => {
 		const http = makeHttp()
 		const agent = { id: "agent-1", name: "Scout", status: STATUS.RUNNING, settings: {} }
 		seedLoad(http, agent)
@@ -563,11 +563,11 @@ describe("AgentPage", () => {
 
 		for (const tabId of ["CustomizeTab", "MemoryTab", "ScheduledTab", "UsageTab", "TerminalTab"]) {
 			const tab = wrapper.get(`#${tabId}`)
-			expect(tab.classes()).toContain("bg-slate-50")
+			expect(tab.classes()).toContain("bg-murdr-canvas")
 			const cards = tab.findAll(".agent-tab-card")
 			expect(cards.length).toBeGreaterThan(0)
 			for (const card of cards) {
-				expect(card.classes()).toContain("bg-white")
+				expect(card.classes()).toContain("bg-murdr-feather")
 				expect(card.classes()).toContain("rounded-2xl")
 			}
 		}
@@ -624,7 +624,7 @@ describe("AgentPage", () => {
 		const wrapper = await mountPage(http, "agent-1", { thread: "thread-1" })
 
 		expect(wrapper.text()).toContain("Scout Agent finished a task")
-		const bubbles = wrapper.findAll(".bg-blue-500").filter(b => b.text().includes("12 sources"))
+		const bubbles = wrapper.findAll(".user-message-bubble").filter(b => b.text().includes("12 sources"))
 		expect(bubbles).toHaveLength(0)
 	})
 
@@ -675,20 +675,20 @@ describe("AgentPage", () => {
 			expect(button.classes()).toContain("border-b-4")
 			expect(button.classes()).toContain("text-base")
 		}
-		expect(tabButtons[0].classes()).toContain("text-blue-700")
-		expect(tabButtons[0].classes()).toContain("border-blue-700")
-		expect(tabButtons[0].classes()).not.toContain("text-slate-500")
+		expect(tabButtons[0].classes()).toContain("text-murdr-lavender")
+		expect(tabButtons[0].classes()).toContain("border-murdr-violet")
+		expect(tabButtons[0].classes()).not.toContain("text-murdr-muted")
 		expect(tabButtons[0].attributes("aria-selected")).toBe("true")
-		expect(tabButtons[1].classes()).toContain("text-slate-500")
-		expect(tabButtons[1].classes()).toContain("border-slate-50")
+		expect(tabButtons[1].classes()).toContain("text-murdr-muted")
+		expect(tabButtons[1].classes()).toContain("border-transparent")
 
 		await tabButtons[1].trigger("click")
-		expect(tabButtons[0].classes()).toContain("text-slate-500")
-		expect(tabButtons[0].classes()).toContain("border-slate-50")
+		expect(tabButtons[0].classes()).toContain("text-murdr-muted")
+		expect(tabButtons[0].classes()).toContain("border-transparent")
 		expect(tabButtons[0].attributes("aria-selected")).toBe("false")
-		expect(tabButtons[1].classes()).toContain("text-blue-700")
-		expect(tabButtons[1].classes()).toContain("border-blue-700")
-		expect(tabButtons[1].classes()).not.toContain("text-slate-500")
+		expect(tabButtons[1].classes()).toContain("text-murdr-lavender")
+		expect(tabButtons[1].classes()).toContain("border-murdr-violet")
+		expect(tabButtons[1].classes()).not.toContain("text-murdr-muted")
 		expect(tabButtons[1].attributes("aria-selected")).toBe("true")
 		expect(tabButtons.filter((button) => button.attributes("aria-selected") === "true")).toHaveLength(1)
 	})

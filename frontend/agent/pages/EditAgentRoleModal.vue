@@ -7,8 +7,8 @@ ModalWrapper(
 	.flex.flex-col.gap-y-4
 		.flex.items-start.justify-between.gap-x-2
 			div
-				.text-lg.font-semibold.text-gray-900 Edit Role
-				.text-xs.font-light.text-gray-500(class="mt-0.5") {{ member.agent_name }}
+				.font-display.text-lg.font-semibold.text-murdr-bone Edit Role
+				.text-xs.text-murdr-muted(class="mt-0.5") {{ member.agent_name }}
 			XCircleClose(@click="close")
 
 		FormInput(
@@ -17,17 +17,17 @@ ModalWrapper(
 			label="Role name"
 			placeholder="e.g. Researcher"
 		)
-		.text-xs(:class="roleName.length > NAME_MAX ? 'text-red-600' : 'text-gray-400'")
+		.text-xs.font-mono(:class="roleName.length > NAME_MAX ? 'text-murdr-danger-ink' : 'text-murdr-subtle'")
 			| {{ roleName.length }} / {{ NAME_MAX }}
 
 		.flex.flex-col.gap-y-1
-			label.text-sm.font-medium.text-gray-700(for="agentRoleDescription") Description
-			textarea#agentRoleDescription.w-full.rounded-lg.border.border-gray-300.text-sm(
+			label.text-sm.font-medium.text-murdr-muted(for="agentRoleDescription") Description
+			textarea#agentRoleDescription.w-full.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.text-sm(
 				v-model="roleDescription"
 				rows="5"
 				placeholder="What this agent does and when the lead should hand it work"
 			)
-			.text-xs(:class="roleDescription.length > DESCRIPTION_MAX ? 'text-red-600' : 'text-gray-400'")
+			.text-xs.font-mono(:class="roleDescription.length > DESCRIPTION_MAX ? 'text-murdr-danger-ink' : 'text-murdr-subtle'")
 				| {{ roleDescription.length }} / {{ DESCRIPTION_MAX }}
 
 		.flex.gap-x-2

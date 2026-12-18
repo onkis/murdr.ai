@@ -7,9 +7,9 @@ ModalWrapper(
 	.flex.flex-col(class="gap-y-5")
 		.flex.items-start.justify-between.gap-x-2
 			div
-				.text-lg.font-semibold.text-gray-900
+				.font-display.text-lg.font-semibold.text-murdr-bone
 					| Spending Limits
-				.text-xs.font-light.text-gray-500(
+				.text-xs.text-murdr-muted(
 					class="mt-0.5"
 				)
 					template(v-if="isBulk")
@@ -20,13 +20,12 @@ ModalWrapper(
 				@click="close"
 			)
 
-		.text-xs.font-light.text-gray-500
+		.text-xs.text-murdr-muted
 			| Covers what {{ isBulk ? "each user" : "this user" }} spends directly and through every agent they own.
 
-		.text-xs.font-medium.rounded(
+		.text-xs.font-medium.rounded-lg.bg-murdr-amber-wash.text-murdr-amber-ink(
 			v-if="isBulk && mixed"
 			class="px-2.5 py-1.5"
-			style="color:#92400e;background:#fef3c7"
 		)
 			| The selected users have different limits. Apply sets all of them to what's shown here.
 
@@ -39,7 +38,7 @@ ModalWrapper(
 				.flex.items-center.justify-between.gap-x-3
 					label.font-semibold.uppercase(
 						class="text-xs tracking-wide"
-						:class="row.enabled ? 'text-gray-500' : 'text-gray-400'"
+						:class="row.enabled ? 'text-murdr-muted' : 'text-murdr-subtle'"
 					)
 						| {{ row.label }}
 					TgToggle(
@@ -49,10 +48,10 @@ ModalWrapper(
 
 				.flex.items-baseline.gap-x-1.border-b-2(
 					class="pb-1"
-					:style="{ borderColor: row.over ? '#dc2626' : (row.enabled ? '#d1d5db' : '#e5e7eb') }"
+					:style="{ borderColor: row.over ? 'rgb(var(--murdr-danger-ink))' : (row.enabled ? 'rgb(var(--murdr-border-strong))' : 'rgb(var(--murdr-border))') }"
 				)
 					span.credit-limit-input.flex-none.select-none(
-						:style="{ color: row.over ? '#dc2626' : (row.enabled ? '#111827' : '#9ca3af') }"
+						:style="{ color: row.over ? 'rgb(var(--murdr-danger-ink))' : (row.enabled ? 'rgb(var(--murdr-bone))' : 'rgb(var(--murdr-subtle))') }"
 					) $
 					input.credit-limit-input.flex-1.min-w-0.border-0.outline-none.bg-transparent(
 						type="text"
@@ -60,21 +59,21 @@ ModalWrapper(
 						class="focus:ring-0 focus:outline-0"
 						:readonly="!row.enabled"
 						:value="row.displayValue"
-						:style="{ color: row.over ? '#dc2626' : (row.enabled ? '#111827' : '#9ca3af') }"
+						:style="{ color: row.over ? 'rgb(var(--murdr-danger-ink))' : (row.enabled ? 'rgb(var(--murdr-bone))' : 'rgb(var(--murdr-subtle))') }"
 						@keydown="onFieldKeydown"
 						@input="onFieldInput(row.field, $event)"
 					)
-					span.flex-none.text-xs.whitespace-nowrap(:class="row.enabled ? 'text-gray-400' : 'text-gray-300'")
+					span.flex-none.text-xs.font-mono.whitespace-nowrap(:class="row.enabled ? 'text-murdr-muted' : 'text-murdr-subtle'")
 						| {{ row.unit }}
-				.text-xs.font-light(
+				.text-xs(
 					v-if="row.enabled"
-					:class="row.over ? 'text-red-600' : 'text-gray-500'"
+					:class="row.over ? 'text-murdr-danger-ink' : 'text-murdr-muted'"
 				)
 					| {{ row.statusLine }}
-				.text-xs.font-light.text-gray-400(v-else)
+				.text-xs.text-murdr-subtle(v-else)
 					| Not enforced &middot; Unlimited
 
-		.flex.gap-x-2.border-t.border-gray-200.pt-3
+		.flex.gap-x-2.border-t.border-murdr-border.pt-3
 			TgButton.flex-1(
 				type="standard"
 				@click="close"

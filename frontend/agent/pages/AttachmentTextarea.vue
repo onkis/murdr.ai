@@ -1,12 +1,12 @@
 <template lang="pug">
-.flex.flex-col.gap-y-2.bg-white.w-full.rounded-2xl.shadow-sm.transition-all.duration-200.border.border-gray-300(
+.flex.flex-col.gap-y-2.bg-murdr-feather.w-full.rounded-2xl.shadow-sm.transition-all.duration-200.border.border-murdr-border(
 	@dragenter.prevent="handleDragEnter"
 	@dragover.prevent="handleDragOver"
 	@dragleave.prevent="handleDragLeave"
 	@drop.prevent="handleDrop"
 	:class=`{
-		'border-dashed border-blue-400 bg-blue-50': dragActive,
-		'hover:shadow': !dragActive
+		'border-dashed border-murdr-violet bg-murdr-violet-wash/40': dragActive,
+		'hover:border-murdr-border-strong': !dragActive
 	}`
 )
 	//- Row of "chips", one per attached file. Only shown once at least one
@@ -14,30 +14,30 @@
 	.flex.flex-wrap.gap-x-2.gap-y-1.px-4.pt-4(
 		v-if="attachments.length"
 	)
-		.flex.items-center.gap-x-1.bg-gray-100.text-gray-700.text-xs.rounded-md.border.border-gray-200.px-2(
+		.flex.items-center.gap-x-1.bg-murdr-night.text-murdr-bone.text-xs.rounded-md.border.border-murdr-border.px-2(
 			v-for="a in attachments"
 			:key="a.id"
 			class="py-1"
 			:class="{ 'attachment-pop': a.entering, 'attachment-shake': a.flash }"
 		)
-			PaperClipIcon.w-3.h-3.flex-none
+			PaperClipIcon.w-3.h-3.flex-none.text-murdr-muted
 			span.truncate(class="max-w-[12rem]" :title="a.name") {{ a.name }}
-			span.text-gray-400 ({{ formatSize(a.size) }})
-			XMarkIcon.w-4.h-4.flex-none.cursor-pointer(
-				class="hover:text-red-600"
+			span.text-murdr-subtle ({{ formatSize(a.size) }})
+			XMarkIcon.w-4.h-4.flex-none.cursor-pointer.text-murdr-muted(
+				class="hover:text-murdr-danger-ink"
 				@click="removeAttachment(a.id)"
 			)
 	//- relative + absolute lets the "drop files here" hint sit centered on
 	//- top of the textarea without changing its size.
 	.relative
-		TextAreaAutoGrow.rounded-2xl.px-4.pt-4.pb-2.text-base.w-full.border-none.outline-none.bg-transparent(
+		TextAreaAutoGrow.rounded-2xl.px-4.pt-4.pb-2.text-base.w-full.border-none.outline-none.bg-transparent.text-murdr-bone(
 			v-model="prompt"
 			:disabled="disabled"
 			:placeholder="dragActive ? '' : placeholder"
 			:min-height="75"
 			:max-height="250"
 			name="agent-prompt-textarea"
-			class="focus:ring-0"
+			class="focus:ring-0 placeholder:text-murdr-subtle"
 			ref="textarea"
 			@keydown.enter.exact.prevent="$emit('submit')"
 		)
@@ -46,8 +46,8 @@
 		.absolute.inset-0.flex.flex-col.items-center.justify-center.pointer-events-none(
 			v-if="dragActive"
 		)
-			CloudArrowUpIcon.w-6.h-6.text-blue-500
-			span.font-semibold.text-blue-600 Drop files to attach
+			CloudArrowUpIcon.w-6.h-6.text-murdr-lavender
+			span.font-semibold.text-murdr-lavender Drop files to attach
 
 	.flex.items-center.justify-between.px-4.pb-4
 		input.hidden(
@@ -58,49 +58,49 @@
 			@change="handleFileInputChange"
 		)
 		.relative.group
-			button.p-2.rounded-lg.text-gray-700.outline-offset-4.bg-gray-50.transition-all.duration-200(
+			button.p-2.rounded-lg.text-murdr-muted.outline-offset-4.bg-murdr-night.border.border-murdr-border.transition-all.duration-150(
 				type="button"
 				tabindex="1"
 				:disabled="disabled || !canAttachFiles"
 				@click="openFileDialog"
-				class="focus:outline-gray-600 active:scale-[1.05] hover:bg-gray-100 hover:drop-shadow-sm"
+				class="focus:outline-murdr-violet active:scale-[1.03] hover:bg-murdr-active hover:text-murdr-bone"
 			)
 				PaperClipIcon.h-5.w-5
-			.absolute.left-full.ml-1.top-2.text-xs.text-gray-400.font-light.w-max.pointer-events-none(
-				class="opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 ease-out"
+			.absolute.left-full.top-2.text-xs.text-murdr-subtle.font-normal.w-max.pointer-events-none(
+				class="ml-1.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 ease-out"
 			)
 				| Attach File
 
-		.text-xs.font-light.text-gray-400(
+		.text-xs.text-murdr-subtle.font-mono(
 			v-if="showCreditsUsed && creditsLabel"
 		)
 			| {{ creditsLabel }} spent today
 
 		.flex.items-center.gap-x-2
 			.relative.group
-				.absolute.px-2.py-1.rounded-full.text-xs.mb-1.bottom-full.w-max.border.shadow-sm.pointer-events-none(
+				.absolute.px-2.py-1.rounded-full.text-xs.mb-1.bottom-full.w-max.border.border-murdr-border.bg-murdr-night.text-murdr-bone.shadow-sm.pointer-events-none(
 					class="left-1/2 -translate-x-1/2 opacity-0 translate-y-1 scale-[0.85] group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0 transition-all duration-150 ease-out"
 				)
 					| Stop Response
-				button.rounded-lg.bg-white.outline-offset-4.transition-all.duration-200.cursor-pointer.border(
+				button.rounded-lg.bg-murdr-night.border.border-murdr-border.outline-offset-4.transition-all.duration-150.cursor-pointer(
 					v-if="canDisplayStopButton"
 					type="button"
 					@click="$emit('stop')"
 					:class=`[
-						"p-1.5 hover:shadow-md active:scale-[1.035] active:shadow-lg hover:bg-gray-50"
+						"p-1.5 hover:border-murdr-danger-ink/50 hover:bg-murdr-danger-wash"
 					]`
 					tabindex="0"
 				)
-					StopIcon.h-6.w-6.text-gray-400
+					StopIcon.h-6.w-6.text-murdr-danger-ink
 
-			button.p-2.rounded-lg.bg-blue-600.text-white.outline-offset-4.transition-all.duration-200(
+			button.p-2.rounded-lg.bg-murdr-violet-bright.text-murdr-night.outline-offset-4.transition-all.duration-150(
 				type="button"
 				@click="$emit('submit')"
 				:disabled="disabled || (!modelValue && !attachments.length)"
 				:class=`[
 					(disabled || (!modelValue && !attachments.length)) ?
-						"opacity-[0.5] cursor-not-allowed" :
-						"hover:shadow-md hover:opacity-[0.8] focus:outline-blue-600 active:scale-[1.035] active:shadow-lg cursor-pointer"
+						"opacity-[0.4] cursor-not-allowed" :
+						"hover:bg-murdr-violet-hover focus:outline-murdr-violet active:scale-[1.03] cursor-pointer"
 				]`
 				tabindex="0"
 			)

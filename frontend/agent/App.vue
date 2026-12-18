@@ -1,53 +1,46 @@
 <template lang="pug">
 ModalProvider
-	#TigaBot.flex.overflow-hidden
+	#TigaBot.flex.overflow-hidden.bg-murdr-canvas.text-murdr-bone
 
 		//- SIDE BAR
-		#SideMenu.bg-white.relative.flex-none.h-screen.pt-1.box-border.flex.flex-col.border-r.border-gray-100.w-48(
-			class="z-[4] lg:w-52 2xl:w-64"
+		#SideMenu.bg-murdr-night.relative.flex-none.h-screen.px-4.py-7.box-border.flex.flex-col.border-r.border-murdr-border(
+			class="z-[4] w-[220px] 2xl:w-60"
 		)
-			#IconAndTitle.flex-none.w-full.mt-6.cursor-pointer.h-11.flex.items-center.justify-center.gap-x-2(
+			#IconAndTitle.flex-none.w-full.pb-6.cursor-pointer.flex.items-center(
+				class="px-1.5"
 				@click.stop="goTo('/')"
 			)
-				img(
-					src="/static/new_logo.png"
-					alt="tiga-bot"
-					class="w-9 h-auto"
+				MurdrLogo(
+					variant="crow"
+					:size="34"
 				)
-				span.font-logo.text-gray-600.font-bold(
-					class="text-lg lg:text-xl xl:text-2xl"
-				) tiga-bot
 
-			nav#Navigation.flex.flex-col.flex-grow.mt-6
-				router-link.main-nav.tracking-wide.text-slate-500.w-full.py-2.pl-8.box-border.cursor-pointer.border-l-4.border-transparent.flex.items-center.gap-x-3(
+			nav#Navigation.flex.flex-col.flex-grow(aria-label="Main" class="gap-y-1.5")
+				router-link.main-nav.text-murdr-muted.w-full.rounded-lg.box-border.cursor-pointer.flex.items-center.gap-x-3.font-medium.transition-colors.duration-150(
 					v-for="item in navItems"
 					:key="item.label"
 					:to="item.to"
-					class="hover:text-primary hover:bg-primary-active hover:border-primary"
+					class="px-3.5 py-2.5 text-[15px] hover:text-murdr-bone hover:bg-murdr-active/60"
 					:class="{ 'active-menu': isMenuActive(item) }"
 				)
-					component.h-6.w-6.flex-none(:is="item.icon")
+					component.h-5.w-5.flex-none(:is="item.icon")
 					span {{ item.label }}
 
-			#BottomControls.flex-none.w-full
-				.py-6.w-full.border-t.border-gray-300.px-2
-					button.inline-flex.items-center.gap-x-2.font-normal.tracking-wide.text-red-500.cursor-pointer.h-11.px-2(
-						type="button"
-						class="hover:underline hover:text-red-700"
-						@click="logout"
-					)
-						ArrowRightStartOnRectangleIcon.w-6.h-6
-						span.select-none Logout
+			#BottomControls.flex-none.w-full.pt-4.border-t.border-murdr-border.flex.flex-col.gap-y-2
+				ThemeToggle
+				button.w-full.inline-flex.items-center.gap-x-3.font-medium.text-murdr-muted.cursor-pointer.rounded-lg.transition-colors.duration-150(
+					type="button"
+					class="px-3.5 py-2.5 text-[14px] hover:text-murdr-danger-ink hover:bg-murdr-danger-wash/60"
+					@click="logout"
+				)
+					ArrowRightStartOnRectangleIcon.w-5.h-5.flex-none
+					span.select-none Logout
 
 		//- Main Section
-		#MainSection.flex.w-full.bg-gray-100.h-screen.overflow-y-hidden
-			#TopBar.fixed.w-screen.h-1.box-border.top-0.left-0.bg-gradient-to-r.from-indigo-500.via-purple-500.to-pink-500(
-				class="z-[5]"
-			)
-
+		#MainSection.flex.w-full.bg-murdr-canvas.h-screen.overflow-y-hidden
 			AlertManager
-			#MainContent.w-full.mt-1.relative
-				#MainContentScrollable.h-full.overflow-y-scroll
+			#MainContent.w-full.relative
+				#MainContentScrollable.h-full.overflow-y-scroll.thin-scrollbar
 					router-view
 
 	ModalManager
@@ -60,6 +53,8 @@ import AlertManager from "./components/AlertManager.vue"
 import ModalManager from "./components/ModalManager.vue"
 import ModalProvider from "./components/ModalProvider.vue"
 import ConfirmModal from "./components/ConfirmModal.vue"
+import MurdrLogo from "./components/MurdrLogo.vue"
+import ThemeToggle from "./components/ThemeToggle.vue"
 import { markRaw } from "vue"
 import {
 	ArrowRightStartOnRectangleIcon,
@@ -68,7 +63,7 @@ import {
 	DocumentTextIcon,
 	UserGroupIcon,
 	UsersIcon
-} from "@heroicons/vue/24/solid"
+} from "@heroicons/vue/24/outline"
 
 // buildNavItems lists the sidebar entries the current user may open. Agent
 // admins land on the fleet console and see the context and working-group
@@ -99,6 +94,8 @@ export default {
 		ConfirmModal,
 		ModalManager,
 		ModalProvider,
+		MurdrLogo,
+		ThemeToggle,
 		ArrowRightStartOnRectangleIcon
 	},
 

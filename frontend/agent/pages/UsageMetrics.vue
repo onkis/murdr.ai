@@ -1,5 +1,5 @@
 <template lang="pug">
-.font-semibold.text-gray-800
+.font-display.font-semibold.text-murdr-bone
 	| Usage Metrics
 
 template(v-if="metrics")
@@ -8,39 +8,41 @@ template(v-if="metrics")
 			class="gap-x-4 md:gap-x-6 lg:gap-x-8"
 		)
 			.flex.flex-col
-				.flex-none.text-sm.w-48
+				.flex-none.text-sm.font-medium.text-murdr-bone.w-48
 					| Daily Limit
-				.flex-none.text-xs.w-48.text-gray-400
+				.flex-none.text-xs.w-48.text-murdr-muted
 					| Resets {{ dailyResetLabel }}
 			.flex-auto
-				ProgressBar.h-3(
+				ProgressBar(
+					class="h-2.5"
 					:animateFill="true"
-					fillColor="#2a78d6"
-					backgroundColor="#cde2fb"
+					fillColor="rgb(var(--murdr-teal))"
+					backgroundColor="rgb(var(--murdr-border))"
+					borderColor="rgb(var(--murdr-border))"
 					:percentage="dailyPercentage"
 				)
 			.flex-none.text-right
-				.text-sm.font-light.text-gray-500
+				.text-sm.text-murdr-bone
 					template(v-if="hasDailyLimitSummary")
 						| {{ formatDollars(metrics.agent_daily_credits_spent) }} / {{ formatDollarsCompact(metrics.agent_daily_credits_limit) }} &middot; {{ (dailyPercentage * 100).toFixed(2) }}% used
 					template(v-else)
 						| {{ (dailyPercentage * 100).toFixed(2) }}% used
-				.text-xs.font-light.text-gray-400(v-if="hasDailyLimitSummary")
+				.text-xs.font-mono.text-murdr-subtle(v-if="hasDailyLimitSummary")
 					| {{ formatCreditsCount(metrics.agent_daily_credits_spent) }} / {{ formatCreditsCount(metrics.agent_daily_credits_limit) }} credits
 
 		.grid.gap-3(
 			class="grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
 		)
-			.p-3.rounded.border.flex.flex-col.bg-gray-50(
+			.p-3.rounded-xl.border.border-murdr-border.flex.flex-col.bg-murdr-night(
 				v-for="(featureSpendItem, index) in metrics?.agent_credits_by_feature_daily"
 				:key="index"
 			)
-				.text-xs.font-medium
+				.text-xs.font-medium.text-murdr-muted
 					| {{ (featureSpendItem?.feature) === "openhands_agent" ? "agent_tokens" : featureSpendItem?.feature }}
-				.flex.flex-col
-					.text-xl.font-bold
+				.flex.flex-col.mt-1
+					.text-xl.font-bold.text-murdr-bone
 						| {{ formatDollars(featureSpendItem?.credits) }}
-					.text-xs.font-light.text-gray-400
+					.text-xs.font-mono.text-murdr-subtle
 						| {{ formatCreditsCount(featureSpendItem?.credits) }} credits
 
 	.flex.flex-col.gap-y-4
@@ -48,44 +50,46 @@ template(v-if="metrics")
 			class="gap-x-4 md:gap-x-6 lg:gap-x-8"
 		)
 			.flex.flex-col
-				.flex-none.text-sm.w-48
+				.flex-none.text-sm.font-medium.text-murdr-bone.w-48
 					| Weekly Limit
-				.flex-none.text-xs.w-48.text-gray-400
+				.flex-none.text-xs.w-48.text-murdr-muted
 					| Resets {{ weeklyResetLabel }}
 			.flex-auto
-				ProgressBar.h-3(
+				ProgressBar(
+					class="h-2.5"
 					:animateFill="true"
-					fillColor="#2a78d6"
-					backgroundColor="#cde2fb"
+					fillColor="rgb(var(--murdr-teal))"
+					backgroundColor="rgb(var(--murdr-border))"
+					borderColor="rgb(var(--murdr-border))"
 					:percentage="weeklyPercentage"
 				)
 			.flex-none.text-right
-				.text-sm.font-light.text-gray-500
+				.text-sm.text-murdr-bone
 					template(v-if="hasWeeklyLimitSummary")
 						| {{ formatDollars(metrics.agent_weekly_credits_spent) }} / {{ formatDollarsCompact(metrics.agent_weekly_credits_limit) }} &middot; {{ (weeklyPercentage * 100).toFixed(2) }}% used
 					template(v-else-if="hasWeeklySpentSummary")
 						| {{ formatDollars(metrics.agent_weekly_credits_spent) }} spent &middot; no limit
 					template(v-else)
 						| {{ (weeklyPercentage * 100).toFixed(2) }}% used
-				.text-xs.font-light.text-gray-400(v-if="hasWeeklyLimitSummary")
+				.text-xs.font-mono.text-murdr-subtle(v-if="hasWeeklyLimitSummary")
 					| {{ formatCreditsCount(metrics.agent_weekly_credits_spent) }} / {{ formatCreditsCount(metrics.agent_weekly_credits_limit) }} credits
-				.text-xs.font-light.text-gray-400(v-else-if="hasWeeklySpentSummary")
+				.text-xs.font-mono.text-murdr-subtle(v-else-if="hasWeeklySpentSummary")
 					| {{ formatCreditsCount(metrics.agent_weekly_credits_spent) }} credits
 
 		//- 📝 Breakdown Weekly
 		.grid.gap-3(
 			class="grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
 		)
-			.p-3.rounded.border.flex.flex-col.bg-gray-50(
+			.p-3.rounded-xl.border.border-murdr-border.flex.flex-col.bg-murdr-night(
 				v-for="(featureSpendItem, index) in metrics?.agent_credits_by_feature_weekly"
 				:key="index"
 			)
-				.text-xs.font-medium
+				.text-xs.font-medium.text-murdr-muted
 					| {{ (featureSpendItem?.feature) === "openhands_agent" ? "Agent Tokens" : featureSpendItem?.feature }}
-				.flex.flex-col
-					.text-xl.font-bold
+				.flex.flex-col.mt-1
+					.text-xl.font-bold.text-murdr-bone
 						| {{ formatDollars(featureSpendItem?.credits) }}
-					.text-xs.font-light.text-gray-400
+					.text-xs.font-mono.text-murdr-subtle
 						| {{ formatCreditsCount(featureSpendItem?.credits) }} credits
 
 	.flex.flex-col.gap-y-4
@@ -93,27 +97,27 @@ template(v-if="metrics")
 			class="gap-x-4 md:gap-x-6 lg:gap-x-8"
 		)
 			.flex.flex-col
-				.flex-none.text-sm.w-48
+				.flex-none.text-sm.font-medium.text-murdr-bone.w-48
 					| Lifetime Usage
-			.flex-auto.text-sm.font-light.text-gray-500
+			.flex-auto.text-sm.text-murdr-bone
 				| Total: {{ formatDollars(lifetimeTotalCredits) }}
-				span.text-xs.text-gray-400.ml-1
+				span.text-xs.font-mono.text-murdr-subtle.ml-1
 					| ({{ formatCreditsCount(lifetimeTotalCredits) }} credits)
 
 		//- 📝 Breakdown Lifetime
 		.grid.gap-3(
 			class="grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
 		)
-			.p-3.rounded.border.flex.flex-col.bg-gray-50(
+			.p-3.rounded-xl.border.border-murdr-border.flex.flex-col.bg-murdr-night(
 				v-for="(featureSpendItem, index) in metrics?.agent_credits_by_feature_absolute"
 				:key="index"
 			)
-				.text-xs.font-medium
+				.text-xs.font-medium.text-murdr-muted
 					| {{ (featureSpendItem?.feature) === "openhands_agent" ? "Agent Tokens" : featureSpendItem?.feature }}
-				.flex.flex-col
-					.text-xl.font-bold
+				.flex.flex-col.mt-1
+					.text-xl.font-bold.text-murdr-bone
 						| {{ formatDollars(featureSpendItem?.credits) }}
-					.text-xs.font-light.text-gray-400
+					.text-xs.font-mono.text-murdr-subtle
 						| {{ formatCreditsCount(featureSpendItem?.credits) }} credits
 
 //- 📝 Skeleton shown until the first usage-metrics fetch resolves
@@ -126,20 +130,20 @@ template(v-else)
 			class="gap-x-4 md:gap-x-6 lg:gap-x-8"
 		)
 			.flex.flex-col.gap-y-2
-				.h-4.w-24.rounded.bg-gray-200
-				.h-3.w-32.rounded.bg-gray-100
-			.flex-auto.h-3.rounded-full.bg-gray-200
-			.flex-none.h-3.w-16.rounded.bg-gray-200
+				.h-4.w-24.rounded.bg-murdr-border
+				.h-3.w-32.rounded.bg-murdr-active
+			.flex-auto.rounded-full.bg-murdr-border(class="h-2.5")
+			.flex-none.h-3.w-16.rounded.bg-murdr-border
 
 		.grid.gap-3(
 			class="grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
 		)
-			.p-3.rounded.border.flex.flex-col.gap-y-2.bg-gray-50(
+			.p-3.rounded-xl.border.border-murdr-border.flex.flex-col.gap-y-2.bg-murdr-night(
 				v-for="i in 5"
 				:key="i"
 			)
-				.h-3.w-16.rounded.bg-gray-200
-				.h-5.w-12.rounded.bg-gray-200
+				.h-3.w-16.rounded.bg-murdr-border
+				.h-5.w-12.rounded.bg-murdr-border
 </template>
 
 <script>

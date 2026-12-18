@@ -164,7 +164,7 @@ func (recordingViews) Render(writer io.Writer, name string, binding interface{},
 	if name == "oauth_success" {
 		data, _ := binding.(fiber.Map)
 		destination, _ := data["returnUrl"].(string)
-		_, err := io.WriteString(writer, `<a id="oauth-success-return" href="`+html.EscapeString(destination)+`">Return to Tiga</a>`)
+		_, err := io.WriteString(writer, `<a id="oauth-success-return" href="`+html.EscapeString(destination)+`">Return to murdr.ai</a>`)
 		return err
 	}
 	payload := fiber.Map{"view": name}

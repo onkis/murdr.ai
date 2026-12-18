@@ -5,14 +5,14 @@ ModalWrapper(
 	panel-size-classes="my-8 w-full max-w-md"
 )
 	.flex.flex-col.gap-y-6.p-2
-		h2.text-lg.font-bold.text-gray-800 Custom recurrence
+		h2.font-display.text-lg.font-bold.text-murdr-bone Custom recurrence
 
 		.grid.items-center.gap-x-4.gap-y-4(
 			class="grid-cols-[5.75rem_minmax(0,1fr)]"
 		)
-			label.text-sm.text-gray-600 Repeat every
+			label.text-sm.text-murdr-muted Repeat every
 			.flex.items-center.gap-x-3
-				input.w-16.rounded-md.border-0.bg-gray-100.px-3.py-2.text-sm.text-gray-800(
+				input.w-16.rounded-lg.border.border-murdr-border.bg-murdr-night.px-3.py-2.text-sm.text-murdr-bone(
 					v-model.number="form.interval"
 					type="number"
 					min="1"
@@ -25,7 +25,7 @@ ModalWrapper(
 					:use-fixed="true"
 				)
 
-			label.self-start.pt-1.text-sm.text-gray-600(
+			label.self-start.pt-1.text-sm.text-murdr-muted(
 				v-if="form.custom_frequency === 'weekly'"
 			) Repeat on
 			.flex.items-center.justify-between(
@@ -40,7 +40,7 @@ ModalWrapper(
 					@click="toggleDay(day.value)"
 				) {{ day.short }}
 
-			label.text-sm.text-gray-600(
+			label.text-sm.text-murdr-muted(
 				v-if="form.custom_frequency === 'monthly'"
 			) Repeat on
 			SelectDropdown(
@@ -51,42 +51,42 @@ ModalWrapper(
 				:use-fixed="true"
 			)
 
-			label.self-start.pt-1.text-sm.text-gray-600 Ends
+			label.self-start.pt-1.text-sm.text-murdr-muted Ends
 			.flex.flex-col.gap-y-3
-				label.flex.items-center.gap-x-3.text-sm.text-gray-600
-					input.h-5.w-5.border-gray-500.text-blue-600(
+				label.flex.items-center.gap-x-3.text-sm.text-murdr-bone
+					input.h-5.w-5.border-murdr-border-strong.bg-murdr-night.text-murdr-violet(
 						type="radio"
 						value="never"
 						v-model="form.end_type"
 					)
 					span Never
-				label.flex.items-center.gap-x-3.text-sm.text-gray-600
-					input.h-5.w-5.border-gray-500.text-blue-600(
+				label.flex.items-center.gap-x-3.text-sm.text-murdr-bone
+					input.h-5.w-5.border-murdr-border-strong.bg-murdr-night.text-murdr-violet(
 						type="radio"
 						value="on_date"
 						v-model="form.end_type"
 					)
 					span.w-16 On
-					input.flex-auto.rounded-md.border-0.bg-gray-100.px-3.py-2.text-sm(
+					input.flex-auto.rounded-lg.border.border-murdr-border.bg-murdr-night.text-murdr-bone.px-3.py-2.text-sm(
 						type="date"
 						v-model="form.end_date"
 						:disabled="form.end_type !== 'on_date'"
 					)
-				label.flex.items-center.gap-x-3.text-sm.text-gray-600
-					input.h-5.w-5.border-gray-500.text-blue-600(
+				label.flex.items-center.gap-x-3.text-sm.text-murdr-bone
+					input.h-5.w-5.border-murdr-border-strong.bg-murdr-night.text-murdr-violet(
 						type="radio"
 						value="after_count"
 						v-model="form.end_type"
 					)
 					span.w-16 After
-					.flex.flex-auto.items-center.rounded-md.bg-gray-100
-						input.w-16.border-0.bg-transparent.px-3.py-2.text-sm(
+					.flex.flex-auto.items-center.rounded-lg.border.border-murdr-border.bg-murdr-night
+						input.w-16.border-0.bg-transparent.text-murdr-bone.px-3.py-2.text-sm(
 							type="number"
 							min="1"
 							v-model.number="form.occurrence_limit"
 							:disabled="form.end_type !== 'after_count'"
 						)
-						span.text-sm.text-gray-400 occurrences
+						span.text-sm.text-murdr-subtle occurrences
 
 		.flex.justify-end.gap-x-3.pt-1
 			TgButton(

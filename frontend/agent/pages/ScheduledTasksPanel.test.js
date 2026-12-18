@@ -130,7 +130,7 @@ describe("ScheduledTasksPanel", () => {
 		const status = wrapper.get(".scheduled-task-badges span:nth-child(2)")
 
 		expect(status.text()).toBe("Latest run: needs input")
-		expect(status.classes()).toContain("text-amber-700")
+		expect(status.classes()).toContain("text-murdr-amber-ink")
 	})
 
 	it("creates a custom weekly task with an explicit local start", async () => {

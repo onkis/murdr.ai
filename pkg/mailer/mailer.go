@@ -93,8 +93,8 @@ func SendHTMLEmail(ctx context.Context, Recipient, Subject, html string) error {
 
 // Email subjects.
 const (
-	LoginEmailSubject  = "tiga-bot login code"
-	InviteEmailSubject = "You're invited to tiga-bot"
+	LoginEmailSubject  = "murdr.ai login code"
+	InviteEmailSubject = "You're invited to murdr.ai"
 )
 
 func LoginEmailBody(loginCode string) (string, error) {
@@ -122,15 +122,15 @@ const LOGIN_EMAIL = `
 <head>
 </head>
 
-<body>
+<body style="margin: 0; padding: 24px; background: #0E0F13;">
 	<table width="100%" border="0" cellspacing="0" cellpadding="0" role="presentation">
 		<tr>
 			<td align="center">
-				<div style="width: 600px; padding: 24px; background: white; font-family: sans-serif; color: #101828;">
-					<div style="text-align: center; font-size: 20px; font-weight: 700; margin-bottom: 36px">tiga-bot</div>
-					<div style="text-align: center; font-size: 24px; font-weight: 600; line-height: 36px">Your tiga-bot login code:</div>
-					<div id="login-code" style="text-align: center; font-size: 24px; font-weight: 400; line-height: 36px">{{.code}}</div>
-					<div style="padding-top: 24px; text-align: center; color: #667085; font-size: 15px; line-height: 24px">It is valid for 5 minutes</div>
+				<div style="width: 600px; max-width: 100%; padding: 32px 24px; background: #1B1D24; border: 1px solid #2A2D38; border-radius: 16px; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #EDEBE6;">
+					<div style="text-align: center; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 28px; color: #B9B2FF;">murdr<span style="color: #3FB8AF;">.ai</span></div>
+					<div style="text-align: center; font-size: 20px; font-weight: 600; line-height: 30px; color: #EDEBE6;">Your murdr.ai login code:</div>
+					<div id="login-code" style="text-align: center; font-family: ui-monospace, Menlo, monospace; font-size: 28px; font-weight: 700; letter-spacing: 0.14em; line-height: 44px; margin-top: 16px; padding: 12px 16px; background: #0E0F13; border: 1px solid #2A2D38; border-radius: 10px; color: #EDEBE6;">{{.code}}</div>
+					<div style="padding-top: 20px; text-align: center; color: #A3A6B4; font-size: 14px; line-height: 22px;">It is valid for 5 minutes.</div>
 				</div>
 			</td>
 		</tr>
@@ -167,17 +167,18 @@ const INVITE_EMAIL = `
 <head>
 </head>
 
-<body>
+<body style="margin: 0; padding: 24px; background: #0E0F13;">
 	<table width="100%" border="0" cellspacing="0" cellpadding="0" role="presentation">
 		<tr>
 			<td align="center">
-				<div style="width: 600px; padding: 24px; background: white; font-family: sans-serif; color: #101828;">
-					<div style="text-align: center; font-size: 24px; font-weight: 600; line-height: 36px; margin-bottom: 24px">You're invited to tiga-bot</div>
-					<div style="text-align: center; font-size: 16px; line-height: 24px; margin-bottom: 24px">{{.inviter}} added you to their tiga-bot team. Sign in with this email address; we'll send you a one-time login code.</div>
+				<div style="width: 600px; max-width: 100%; padding: 32px 24px; background: #1B1D24; border: 1px solid #2A2D38; border-radius: 16px; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #EDEBE6;">
+					<div style="text-align: center; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 24px; color: #B9B2FF;">murdr<span style="color: #3FB8AF;">.ai</span></div>
+					<div style="text-align: center; font-size: 22px; font-weight: 600; line-height: 32px; margin-bottom: 16px; color: #EDEBE6;">You're invited to murdr.ai</div>
+					<div style="text-align: center; font-size: 15px; line-height: 24px; margin-bottom: 24px; color: #A3A6B4;">{{.inviter}} added you to their murdr.ai team. Sign in with this email address; we'll send you a one-time login code.</div>
 					<div style="text-align: center; margin-bottom: 24px">
-						<a href="{{.loginURL}}" style="display: inline-block; padding: 12px 24px; border-radius: 8px; background: #2563eb; color: white; font-weight: 600; text-decoration: none">Sign in</a>
+						<a href="{{.loginURL}}" style="display: inline-block; padding: 12px 24px; border-radius: 10px; background: #8B7DF5; color: #0E0F13; font-weight: 600; text-decoration: none;">Sign in</a>
 					</div>
-					<div style="text-align: center; color: #667085; font-size: 14px; line-height: 20px">Or open {{.loginURL}}</div>
+					<div style="text-align: center; color: #6B6F7B; font-size: 13px; line-height: 20px;">Or open {{.loginURL}}</div>
 				</div>
 			</td>
 		</tr>

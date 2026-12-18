@@ -18,7 +18,7 @@ export default {
 		},
 		trackClass: {
 			type: String,
-			default: "bg-slate-100"
+			default: "bg-murdr-border"
 		}
 	},
 	data () {

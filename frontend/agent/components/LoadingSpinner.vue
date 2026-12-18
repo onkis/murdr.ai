@@ -16,7 +16,7 @@ export default {
 		},
 		baseColor: {
 			type: String,
-			default: "#CFD8DC"
+			default: "rgb(var(--murdr-border))"
 		},
 		speed: {
 			type: String,
@@ -24,7 +24,7 @@ export default {
 		},
 		topColor: {
 			type: String,
-			default: "#13C296"
+			default: "rgb(var(--murdr-teal))"
 		}
 	}
 }

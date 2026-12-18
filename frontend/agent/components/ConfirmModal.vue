@@ -17,7 +17,7 @@ TransitionRoot(
 			leave-from="opacity-100"
 			leave-to="opacity-0"
 		)
-			.fixed.inset-0.bg-black.bg-opacity-30.transition-opacity
+			.fixed.inset-0.murdr-scrim.transition-opacity
 		.fixed.inset-0.z-10.w-screen.overflow-y-auto
 			.flex.min-h-full.items-end.justify-center.p-4.text-center(
 				class='sm:items-center lg:items-start lg:pt-5 sm:p-0'
@@ -32,7 +32,7 @@ TransitionRoot(
 					leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
 				)
 					DialogPanel(
-						class="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:w-full sm:max-w-lg sm:p-6"
+						class="relative transform overflow-hidden rounded-2xl bg-murdr-feather border border-murdr-border text-murdr-bone px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:w-full sm:max-w-lg sm:p-6"
 					)
 						div(class="sm:flex sm:items-start")
 							.mx-auto.flex.h-12.w-12.flex-shrink-0.items-center.justify-center.rounded-full(
@@ -45,9 +45,9 @@ TransitionRoot(
 									aria-hidden="true"
 								)
 							.mt-3.text-center(class="sm:ml-4 sm:mt-0 sm:text-left")
-								DialogTitle.text-base.font-semibold.leading-6.text-gray-900 {{ titleText ||  "Are you sure?"}}
+								DialogTitle.text-base.font-display.font-semibold.leading-6.text-murdr-bone {{ titleText ||  "Are you sure?"}}
 								.mt-2
-									p.text-sm.text-gray-500 {{ message || "Are you sure you want to do this?"}}
+									p.text-sm.text-murdr-muted {{ message || "Are you sure you want to do this?"}}
 
 						.mt-4.flex.justify-end.gap-x-2
 							tgButton(
@@ -106,15 +106,15 @@ export default {
 		iconStyle () {
 			return {
 				"h-6 w-6": true,
-				"text-red-600": this.style === "danger",
-				"text-fuchsia-600": this.style === "info"
+				"text-murdr-danger-ink": this.style === "danger",
+				"text-murdr-lavender": this.style === "info"
 			}
 		},
 
 		iconBackground () {
 			return {
-				"bg-red-100": this.style === "danger",
-				"bg-fuchsia-100": this.style === "info"
+				"bg-murdr-danger-wash": this.style === "danger",
+				"bg-murdr-violet-wash": this.style === "info"
 			}
 		}
 	},
