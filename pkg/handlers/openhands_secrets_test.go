@@ -10,10 +10,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/handlers"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/database"
+	"murdr/pkg/handlers"
+	"murdr/pkg/model"
+	"murdr/pkg/testhelper"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -178,6 +178,7 @@ func TestOpenHandsAgentSecrets(t *testing.T) {
 			body map[string]any
 		}{
 			{"lower_case", map[string]any{"value": secretsTestValue}},
+			{"MURDR_API_KEY", map[string]any{"value": secretsTestValue}},
 			{"TIGA_API_KEY", map[string]any{"value": secretsTestValue}},
 			{"NEW_KEY", map[string]any{"description": "no value"}},
 			// Values the LLM proxy cannot scrub never reach the sandbox.

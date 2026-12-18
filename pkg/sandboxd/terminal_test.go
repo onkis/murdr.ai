@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd/api"
 )
 
 // The tests type commands whose echo must not look like their output, so a

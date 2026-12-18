@@ -5,10 +5,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/handlers"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/database"
+	"murdr/pkg/handlers"
+	"murdr/pkg/model"
+	"murdr/pkg/testhelper"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -232,7 +232,7 @@ func TestListAgentContexts(t *testing.T) {
 		t.Helper()
 		req := httptest.NewRequest("GET", "/agent-context"+query, nil)
 		if filterHeader != "" {
-			req.Header.Set("Tiga-Filter", filterHeader)
+			req.Header.Set("Murdr-Filter", filterHeader)
 		}
 		res, testErr := app.Test(req)
 		require.NoError(t, testErr)
@@ -253,7 +253,7 @@ func TestListAgentContexts(t *testing.T) {
 
 	t.Run("includes owner_name", func(t *testing.T) {
 		req := httptest.NewRequest("GET", "/agent-context", nil)
-		req.Header.Set("Tiga-Filter", `{"search_term":"`+prefix+`-aaa-skill"}`)
+		req.Header.Set("Murdr-Filter", `{"search_term":"`+prefix+`-aaa-skill"}`)
 		res, testErr := app.Test(req)
 		require.NoError(t, testErr)
 		defer res.Body.Close()
@@ -278,7 +278,7 @@ func TestListAgentContexts(t *testing.T) {
 		}).Error)
 
 		req := httptest.NewRequest("GET", "/agent-context", nil)
-		req.Header.Set("Tiga-Filter", `{"search_term":"`+prefix+`-assigned"}`)
+		req.Header.Set("Murdr-Filter", `{"search_term":"`+prefix+`-assigned"}`)
 		res, testErr := app.Test(req)
 		require.NoError(t, testErr)
 		defer res.Body.Close()
@@ -312,7 +312,7 @@ func TestListAgentContexts(t *testing.T) {
 
 	t.Run("invalid Tiga-Filter header is 400", func(t *testing.T) {
 		req := httptest.NewRequest("GET", "/agent-context", nil)
-		req.Header.Set("Tiga-Filter", `not-json`)
+		req.Header.Set("Murdr-Filter", `not-json`)
 		res, testErr := app.Test(req)
 		require.NoError(t, testErr)
 		defer res.Body.Close()

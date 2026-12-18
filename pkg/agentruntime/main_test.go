@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/testhelper"
 
 	"github.com/google/uuid"
 )

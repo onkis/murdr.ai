@@ -29,7 +29,7 @@
 // A terminal is an interactive shell on a pseudo-terminal. It keeps running
 // with nobody attached and ends when its shell exits; a terminal that exists
 // is a running one. Attach is an HTTP upgrade: the request carries
-// "Connection: Upgrade" and "Upgrade: tiga-terminal", the reply is 101, and
+// "Connection: Upgrade" and "Upgrade: murdr-terminal", the reply is 101, and
 // from then on the connection carries raw bytes, the terminal's output one way
 // and its input the other. The output starts with the scrollback the daemon
 // kept; the X-Terminal-Replay-Bytes header of the reply says how many bytes
@@ -50,7 +50,7 @@ const (
 	// ImageLabel is the label an agent image carries when sandboxd is its
 	// daemon; the value is the API version. Containers inherit image labels,
 	// so the server reads it from a sandbox too.
-	ImageLabel = "tiga.sandboxd.api"
+	ImageLabel = "murdr.sandboxd.api"
 	// Port is the port sandboxd listens on inside a sandbox.
 	Port = "8080"
 )
@@ -121,7 +121,7 @@ const MaxOutputReplyBytes = 4 << 20
 
 const (
 	// TerminalUpgradeProtocol is the Upgrade header value of an attach request.
-	TerminalUpgradeProtocol = "tiga-terminal"
+	TerminalUpgradeProtocol = "murdr-terminal"
 	// TerminalReplayHeader is the header of an attach reply that says how many
 	// of the first bytes are scrollback.
 	TerminalReplayHeader = "X-Terminal-Replay-Bytes"

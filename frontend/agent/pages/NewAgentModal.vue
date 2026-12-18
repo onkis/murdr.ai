@@ -14,12 +14,12 @@ ModalWrapper(
 		)
 
 		.mt-1.flex.justify-end.gap-x-2
-			TgButton(
+			AppButton(
 				type="standard"
 				@click="close"
 			)
 				span Cancel
-			TgButton(
+			AppButton(
 				type="primary"
 				@click="handleCreate"
 				:disabled="submitting"

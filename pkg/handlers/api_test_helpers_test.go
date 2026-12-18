@@ -1,9 +1,9 @@
 package handlers_test
 
 import (
-	"tiga-bot/pkg/handlers"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/handlers"
+	"murdr/pkg/middleware"
+	"murdr/pkg/testhelper"
 
 	"github.com/gofiber/fiber/v3"
 )

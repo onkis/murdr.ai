@@ -143,7 +143,7 @@ import {
 } from "@heroicons/vue/24/outline"
 
 import { formatSize } from "./fileSize.js"
-import TextAreaAutoGrow from "../components/tg_base/TextAreaAutoGrow.vue"
+import TextAreaAutoGrow from "../components/base/TextAreaAutoGrow.vue"
 
 // MAX_ATTACHMENT_BYTES caps the size of a single dropped file. Oversized
 // files are rejected client-side rather than added as an attachment.

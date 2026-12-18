@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 // TestBuildAgentsDotMDIsGeneric checks the default instructions: the agent API
@@ -12,7 +12,7 @@ import (
 func TestBuildAgentsDotMDIsGeneric(t *testing.T) {
 	t.Setenv("HOST", "https://agents.example.com")
 	context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, false)
-	for _, want := range []string{"https://agents.example.com", "$TIGA_API_KEY", "$TIGA_BASE", "/api/v1/agent/scheduled-tasks", "## Memory"} {
+	for _, want := range []string{"https://agents.example.com", "$MURDR_API_KEY", "$MURDR_BASE", "/api/v1/agent/scheduled-tasks", "## Memory"} {
 		if !strings.Contains(context, want) {
 			t.Errorf("AGENTS.md missing %q", want)
 		}
@@ -26,12 +26,12 @@ func TestBuildAgentsDotMDIsGeneric(t *testing.T) {
 }
 
 // TestBuildAgentsDotMDWebSearchSectionFollowsFlag keeps AGENTS.md in step with
-// prepareSandboxEnv: the agent is told about tiga_websearch only when it has the tool.
+// prepareSandboxEnv: the agent is told about murdr_websearch only when it has the tool.
 func TestBuildAgentsDotMDWebSearchSectionFollowsFlag(t *testing.T) {
-	if context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, false); strings.Contains(context, "tiga_websearch") {
-		t.Error("AGENTS.md describes tiga_websearch when the agent does not have the tool")
+	if context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, false); strings.Contains(context, "murdr_websearch") {
+		t.Error("AGENTS.md describes murdr_websearch when the agent does not have the tool")
 	}
-	if context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, true); !strings.Contains(context, "## Web search") || !strings.Contains(context, `"tiga_websearch"`) {
+	if context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, true); !strings.Contains(context, "## Web search") || !strings.Contains(context, `"murdr_websearch"`) {
 		t.Error("AGENTS.md omits the Web search section when the agent has the tool")
 	}
 }
@@ -60,29 +60,29 @@ func TestBuildAgentsDotMDAppendsCoreInstructions(t *testing.T) {
 
 func TestTigaBaseTrimsHost(t *testing.T) {
 	t.Setenv("HOST", "  https://bot.example.com/// ")
-	if got := tigaBase(); got != "https://bot.example.com" {
+	if got := murdrBase(); got != "https://bot.example.com" {
 		t.Errorf("got %q, want normalized base URL", got)
 	}
 	t.Setenv("HOST", "")
-	if got := tigaBase(); got != "" {
+	if got := murdrBase(); got != "" {
 		t.Errorf("empty HOST: got %q, want empty", got)
 	}
 }
 
 func TestRunProcessEnvIncludesTigaBase(t *testing.T) {
 	env := runProcessEnv("prompt", "secret-key", "https://bot.example.com", "thread-123", nil, piEnv("anthropic/model", "thread-123"))
-	if env["TIGA_BASE"] != "https://bot.example.com" {
-		t.Errorf("TIGA_BASE: got %q", env["TIGA_BASE"])
+	if env["MURDR_BASE"] != "https://bot.example.com" {
+		t.Errorf("MURDR_BASE: got %q", env["MURDR_BASE"])
 	}
-	if env["TIGA_API_KEY"] != "secret-key" {
-		t.Error("TIGA_API_KEY missing from process environment")
+	if env["MURDR_API_KEY"] != "secret-key" {
+		t.Error("MURDR_API_KEY missing from process environment")
 	}
 	if env["PI_MODEL"] != "anthropic/model" || env["PI_SESSION_ID"] != "thread-123" {
 		t.Errorf("pi variables missing from process environment: %v", env)
 	}
-	t.Setenv("HOST", env["TIGA_BASE"])
+	t.Setenv("HOST", env["MURDR_BASE"])
 	context := buildAgentsDotMD(model.AgentConfig{}, nil, nil, false)
-	if strings.Contains(context, env["TIGA_API_KEY"]) {
+	if strings.Contains(context, env["MURDR_API_KEY"]) {
 		t.Error("Tiga API key leaked into AGENTS.md context")
 	}
 }
@@ -90,9 +90,9 @@ func TestRunProcessEnvIncludesTigaBase(t *testing.T) {
 // A user secret must never replace a variable the run itself sets.
 func TestRunProcessEnvBuiltInsWinOverSecretsAndHarnessVars(t *testing.T) {
 	env := runProcessEnv("prompt", "real-key", "https://x", "thread", map[string]string{
-		"TIGA_API_KEY": "from-secret", "PI_MODEL": "from-secret", "MY_TOKEN": "kept",
+		"MURDR_API_KEY": "from-secret", "PI_MODEL": "from-secret", "MY_TOKEN": "kept",
 	}, piEnv("openai/gpt-5.5", "thread"))
-	if env["TIGA_API_KEY"] != "real-key" || env["PI_MODEL"] != "openai/gpt-5.5" {
+	if env["MURDR_API_KEY"] != "real-key" || env["PI_MODEL"] != "openai/gpt-5.5" {
 		t.Errorf("a secret replaced a built-in variable: %v", env)
 	}
 	if env["MY_TOKEN"] != "kept" {

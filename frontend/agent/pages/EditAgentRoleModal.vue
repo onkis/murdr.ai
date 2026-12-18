@@ -31,9 +31,9 @@ ModalWrapper(
 				| {{ roleDescription.length }} / {{ DESCRIPTION_MAX }}
 
 		.flex.gap-x-2
-			TgButton.flex-1(type="standard" @click="close")
+			AppButton.flex-1(type="standard" @click="close")
 				span Cancel
-			TgButton.flex-1(
+			AppButton.flex-1(
 				type="primary"
 				:disabled="tooLong"
 				@click="$emit('confirmed', { role_name: roleName.trim(), role_description: roleDescription.trim() })"
@@ -44,15 +44,15 @@ ModalWrapper(
 <script>
 import ModalWrapper from "../components/ModalWrapper.vue"
 import FormInput from "../components/FormInput.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
-import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import AppButton from "../components/base/AppButton.vue"
+import XCircleClose from "../components/base/XCircleClose.vue"
 
 // Mirror model.AgentRoleNameMaxLen / AgentRoleDescriptionMaxLen.
 const NAME_MAX = 60
 const DESCRIPTION_MAX = 1000
 
 export default {
-	components: { ModalWrapper, FormInput, TgButton, XCircleClose },
+	components: { ModalWrapper, FormInput, AppButton, XCircleClose },
 	props: {
 		member: { type: Object, required: true }
 	},

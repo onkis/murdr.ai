@@ -58,8 +58,8 @@ describe("agents app routes", () => {
 describe("nav history", () => {
 	beforeEach(() => localStorage.clear())
 
-	it("records the page left under TIGA_BOT_NAV_HISTORY", () => {
-		expect(NAV_HISTORY_KEY).toBe("TIGA_BOT_NAV_HISTORY")
+	it("records the page left under MURDR_NAV_HISTORY", () => {
+		expect(NAV_HISTORY_KEY).toBe("MURDR_NAV_HISTORY")
 		recordNavigation(
 			{ fullPath: "/settings" },
 			{ path: "/agents", fullPath: "/agents", name: "Agents", meta: { pageKey: "Agents", backToLabel: "Agents" }, matched: [], query: {} }

@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"tiga-bot/pkg/ai"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/mailer"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/queue"
+	"murdr/pkg/ai"
+	"murdr/pkg/database"
+	"murdr/pkg/mailer"
+	"murdr/pkg/model"
+	"murdr/pkg/queue"
 
 	"github.com/google/uuid"
 	"github.com/sashabaranov/go-openai"

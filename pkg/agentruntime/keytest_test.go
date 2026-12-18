@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 func TestProviderKey_Request(t *testing.T) {

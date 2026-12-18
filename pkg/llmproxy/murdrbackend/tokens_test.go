@@ -1,4 +1,4 @@
-package tigabackend
+package murdrbackend
 
 import (
 	"bytes"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 
 	"github.com/google/uuid"
 )

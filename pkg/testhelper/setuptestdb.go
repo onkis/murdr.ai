@@ -5,10 +5,10 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"tiga-bot/pkg/cache"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/cache"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/util"
 
 	"gorm.io/gorm"
 )
@@ -24,7 +24,7 @@ func InitializeTestDatabase() (*gorm.DB, error) {
 		log.Fatal("⛔️ Cannot run tests in production")
 	}
 
-	dir, err := os.MkdirTemp("", "tiga-bot-test-")
+	dir, err := os.MkdirTemp("", "murdr-test-")
 	if err != nil {
 		return nil, fmt.Errorf("create test database directory: %w", err)
 	}

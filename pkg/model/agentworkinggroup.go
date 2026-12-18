@@ -3,7 +3,7 @@ package model
 import (
 	"errors"
 	"strings"
-	"tiga-bot/pkg/database"
+	"murdr/pkg/database"
 	"time"
 	"unicode/utf8"
 

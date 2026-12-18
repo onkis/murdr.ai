@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 )
 
 // piTranscript is what one `pi --mode json` run writes for a prompt that makes

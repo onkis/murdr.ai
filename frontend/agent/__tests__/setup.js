@@ -52,7 +52,7 @@ config.global.mocks = {
 // mount pages without pulling real implementations. Individual tests can
 // extend/override via `mount(Comp, { global: { stubs: {...} } })`.
 config.global.stubs = {
-	TgButton: {
+	AppButton: {
 		props: ["type", "disabled"],
 		emits: ["click"],
 		template: "<button :disabled=\"disabled\" @click=\"$emit('click', $event)\"><slot /></button>"

@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"tiga-bot/pkg/agentruntime"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/agentruntime"
+	"murdr/pkg/database"
+	"murdr/pkg/middleware"
+	"murdr/pkg/model"
+	"murdr/pkg/sandboxd/api"
 
 	"github.com/fasthttp/websocket"
 	"github.com/gofiber/fiber/v3"

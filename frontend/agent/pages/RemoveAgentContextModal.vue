@@ -63,12 +63,12 @@ ModalWrapper(
 				| {{ summary }}
 
 		.mt-1.flex.items-center.gap-x-2
-			TgButton.w-full(
+			AppButton.w-full(
 				type="standard"
 				@click="close"
 			)
 				span Cancel
-			TgButton.w-full(
+			AppButton.w-full(
 				type="danger"
 				@click="handleConfirm"
 				:disabled="submitting || markedIds.length === 0"
@@ -80,8 +80,8 @@ ModalWrapper(
 import { DocumentIcon, MinusCircleIcon, ExclamationTriangleIcon } from "@heroicons/vue/20/solid"
 
 import ModalWrapper from "../components/ModalWrapper.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
-import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import AppButton from "../components/base/AppButton.vue"
+import XCircleClose from "../components/base/XCircleClose.vue"
 
 const aw = window.aw
 
@@ -107,7 +107,7 @@ export default {
 		MinusCircleIcon,
 		ExclamationTriangleIcon,
 		ModalWrapper,
-		TgButton,
+		AppButton,
 		XCircleClose
 	},
 	props: {

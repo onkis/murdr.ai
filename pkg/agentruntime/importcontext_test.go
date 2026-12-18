@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 )
 
 // importedThreadWith imports one conversation into a new agent and returns

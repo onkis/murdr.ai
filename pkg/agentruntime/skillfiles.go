@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 
 	"gorm.io/gorm"
 )

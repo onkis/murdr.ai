@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"log"
 	"strings"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/scrapingbee"
+	"murdr/pkg/database"
+	"murdr/pkg/middleware"
+	"murdr/pkg/model"
+	"murdr/pkg/scrapingbee"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -29,7 +29,7 @@ const webSearchNotConfigured = "web search is not configured. A team admin can a
 
 // HandleWebSearch handles POST /api/v1/web-search.
 // It runs a web search and records the credit use for the org and agent.
-// The tiga_websearch tool in each agent sandbox calls this endpoint.
+// The murdr_websearch tool in each agent sandbox calls this endpoint.
 // Web search is optional: it uses the ScrapingBee key the org's admin saved in
 // Settings, and without one it answers 503 and records nothing.
 func HandleWebSearch(ctx fiber.Ctx) error {

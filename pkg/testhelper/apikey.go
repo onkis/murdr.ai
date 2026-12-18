@@ -5,8 +5,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -88,7 +88,7 @@ func CreateAgentApiKey(orgID, userID uuid.UUID) (model.AgentConfig, model.ApiKey
 	return cfg, key, nil
 }
 
-// MakeApiRequest builds an HTTP request with the X-Tiga-Auth header and calls app.Test().
+// MakeApiRequest builds an HTTP request with the X-Murdr-Auth header and calls app.Test().
 func MakeApiRequest(app *fiber.App, method, path, apiKey string, body io.Reader) (*http.Response, error) {
 	return MakeApiRequestWithHeaders(app, method, path, apiKey, body, nil)
 }
@@ -96,7 +96,7 @@ func MakeApiRequest(app *fiber.App, method, path, apiKey string, body io.Reader)
 func MakeApiRequestWithHeaders(app *fiber.App, method, path, apiKey string, body io.Reader, headers map[string]string) (*http.Response, error) {
 	req := httptest.NewRequest(method, path, body)
 	if apiKey != "" {
-		req.Header.Set("X-Tiga-Auth", apiKey)
+		req.Header.Set("X-Murdr-Auth", apiKey)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")

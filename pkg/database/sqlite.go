@@ -27,28 +27,44 @@ const maxOpenConns = 8
 var busyTimeoutMS = 10000
 
 // DataDir returns the directory that holds everything the server stores,
-// $TIGA_DATA_DIR (./data by default), without creating anything.
+// $MURDR_DATA_DIR (falling back to legacy $TIGA_DATA_DIR, or ./data by
+// default), without creating anything.
 func DataDir() string {
-	dir := strings.TrimSpace(os.Getenv("TIGA_DATA_DIR"))
+	dir := strings.TrimSpace(os.Getenv("MURDR_DATA_DIR"))
+	if dir == "" {
+		dir = strings.TrimSpace(os.Getenv("TIGA_DATA_DIR"))
+	}
 	if dir == "" {
 		dir = "data"
 	}
 	return dir
 }
 
-// DataFilePath returns the path of the database file, $TIGA_DATA_DIR/tiga.db
-// (./data by default), without creating anything.
+// DataFilePath returns the path of the database file, $MURDR_DATA_DIR/murdr.db
+// (./data by default), without creating anything. For migration safety, if
+// murdr.db does not exist yet and legacy tiga.db is present in DataDir(),
+// DataFilePath returns the existing tiga.db path so upgrades keep their data.
 func DataFilePath() string {
-	return filepath.Join(DataDir(), "tiga.db")
+	dir := DataDir()
+	primary := filepath.Join(dir, "murdr.db")
+	if _, err := os.Stat(primary); err == nil {
+		return primary
+	}
+	legacy := filepath.Join(dir, "tiga.db")
+	if _, err := os.Stat(legacy); err == nil {
+		return legacy
+	}
+	return primary
 }
 
 // DataFile returns DataFilePath after creating its directory if needed.
 func DataFile() (string, error) {
-	dir := filepath.Dir(DataFilePath())
+	path := DataFilePath()
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("create data directory %q: %w", dir, err)
 	}
-	return filepath.Join(dir, "tiga.db"), nil
+	return path, nil
 }
 
 // OpenSQLite opens (creating if needed) the database file at path.

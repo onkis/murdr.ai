@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"tiga-bot/pkg/middleware"
+	"murdr/pkg/middleware"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/encryptcookie"

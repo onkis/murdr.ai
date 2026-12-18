@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 
 	"github.com/tidwall/gjson"
 )
@@ -37,10 +37,15 @@ const (
 	piExtensionsDir = piAgentDir + "/extensions/"
 
 	piMemoryToolPath    = piExtensionsDir + "memory.ts"
-	piWebSearchToolPath = piExtensionsDir + "tiga_websearch.ts"
-	piBoardPostToolPath = piExtensionsDir + "tiga_board_post.ts"
-	piBoardReadToolPath = piExtensionsDir + "tiga_board_read.ts"
-	piDelegateToolPath  = piExtensionsDir + "tiga_delegate_task.ts"
+	piWebSearchToolPath = piExtensionsDir + "murdr_websearch.ts"
+	piBoardPostToolPath = piExtensionsDir + "murdr_board_post.ts"
+	piBoardReadToolPath = piExtensionsDir + "murdr_board_read.ts"
+	piDelegateToolPath  = piExtensionsDir + "murdr_delegate_task.ts"
+
+	legacyWebSearchToolPath = piExtensionsDir + "tiga_websearch.ts"
+	legacyBoardPostToolPath = piExtensionsDir + "tiga_board_post.ts"
+	legacyBoardReadToolPath = piExtensionsDir + "tiga_board_read.ts"
+	legacyDelegateToolPath  = piExtensionsDir + "tiga_delegate_task.ts"
 
 	// sandboxSkillsDir is where library skills (AgentContext, see skills.go)
 	// are written. pi does not look there by itself, so the command names it.
@@ -147,6 +152,11 @@ func writePiFiles(ctx context.Context, bx *SandboxClient, sandbox string, in san
 		toolFile(piBoardPostToolPath, boardPostToolSource, in.Tools.Board),
 		toolFile(piBoardReadToolPath, boardReadToolSource, in.Tools.Board),
 		toolFile(piDelegateToolPath, delegateToolSource, in.Tools.Delegate),
+		// Clean up legacy extension filenames from before the murdr.ai rename.
+		{path: legacyWebSearchToolPath, remove: true},
+		{path: legacyBoardPostToolPath, remove: true},
+		{path: legacyBoardReadToolPath, remove: true},
+		{path: legacyDelegateToolPath, remove: true},
 	})
 }
 
@@ -165,9 +175,9 @@ func piToolTitle(tool string, args gjson.Result) string {
 		title = args.Get("path").String()
 	case "memory":
 		title = strings.TrimSpace(args.Get("command").String() + " " + args.Get("path").String())
-	case "tiga_websearch":
+	case "murdr_websearch", "tiga_websearch":
 		title = args.Get("query").String()
-	case "tiga_delegate_task":
+	case "murdr_delegate_task", "tiga_delegate_task":
 		title = args.Get("agent").String()
 	}
 	title = strings.Join(strings.Fields(title), " ")

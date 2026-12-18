@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 
 	"github.com/google/uuid"
 	"gorm.io/datatypes"
@@ -358,7 +358,7 @@ func leadResultPrompt(task model.AgentDelegationTask, specName, specRole, status
 	} else {
 		fmt.Fprintf(&b, "Error: %s\n", errText)
 	}
-	fmt.Fprintf(&b, "Specialist thread: %s/agents/%s?thread=%s\n", tigaBase(), task.SpecialistAgentId, task.SpecialistThreadId)
+	fmt.Fprintf(&b, "Specialist thread: %s/agents/%s?thread=%s\n", murdrBase(), task.SpecialistAgentId, task.SpecialistThreadId)
 	b.WriteString("Continue with your plan: use this result, delegate follow-up work, or report back to the user.")
 	return b.String()
 }

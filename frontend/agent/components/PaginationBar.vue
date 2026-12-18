@@ -1,5 +1,5 @@
 <template lang="pug">
-.tiga-pagination.w-fit.flex.justify-start(
+.murdr-pagination.w-fit.flex.justify-start(
 	:class=`[
 		disabled && "select-none cursor-not-allowed opacity-50"
 	]`

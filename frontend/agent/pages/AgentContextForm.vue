@@ -37,7 +37,7 @@
 
 <script>
 import FormInput from "../components/FormInput.vue"
-import TextAreaAutoGrow from "../components/tg_base/TextAreaAutoGrow.vue"
+import TextAreaAutoGrow from "../components/base/TextAreaAutoGrow.vue"
 
 const aw = window.aw
 

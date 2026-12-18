@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	"tiga-bot/pkg/agentruntime"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/agentruntime"
+	"murdr/pkg/database"
+	"murdr/pkg/middleware"
+	"murdr/pkg/model"
+	"murdr/pkg/util"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -198,7 +198,7 @@ type agentConfigWithOwner struct {
 }
 
 // openHandsAgentSortColumns maps the sort_by values ListOpenHandsAgents
-// accepts (via the Tiga-Pagination header) to the actual SQL each sorts by.
+// accepts (via the Murdr-Pagination header) to the actual SQL each sorts by.
 // Keeping this as an allowlist — rather than interpolating sort_by directly
 // into the ORDER BY clause — is what makes it safe to build that clause with
 // fmt.Sprintf below.
@@ -235,20 +235,20 @@ func ListOpenHandsAgents(c fiber.Ctx) error {
 	canSeeAllAgents := isAgentAdmin
 
 	/* Parse Request Headers */
-	filterHeaderStr := c.Get("Tiga-Filter")
-	paginationHeaderStr := c.Get("Tiga-Pagination")
-	filterHeader := TigaFilterHeader{}
-	paginationHeader := TigaPaginationHeader{}
+	filterHeaderStr := getFilterHeader(c)
+	paginationHeaderStr := getPaginationHeader(c)
+	filterHeader := FilterHeader{}
+	paginationHeader := PaginationHeader{}
 
 	if filterHeaderStr != "" {
 		if filterParseErr := json.Unmarshal([]byte(filterHeaderStr), &filterHeader); filterParseErr != nil {
-			return c.Status(fiber.StatusBadRequest).SendString("Tiga-Filter header is invalid")
+			return c.Status(fiber.StatusBadRequest).SendString("Murdr-Filter header is invalid")
 		}
 	}
 
 	if paginationHeaderStr != "" {
 		if paginationParseErr := json.Unmarshal([]byte(paginationHeaderStr), &paginationHeader); paginationParseErr != nil {
-			return c.Status(fiber.StatusBadRequest).SendString("Tiga-Pagination header is invalid")
+			return c.Status(fiber.StatusBadRequest).SendString("Murdr-Pagination header is invalid")
 		}
 	}
 

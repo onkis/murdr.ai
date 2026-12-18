@@ -9,9 +9,9 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"tiga-bot/pkg/ai"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/ai"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 	"time"
 
 	"github.com/go-resty/resty/v2"

@@ -3,7 +3,7 @@
 	//- Memory list sidebar
 	.w-56.flex-none.border-r.border-murdr-border.bg-murdr-night.flex.flex-col.min-h-0
 		.py-5.pl-5.pr-4.border-b.border-murdr-border.flex.items-center.gap-x-2
-			TgButton.flex-auto(
+			AppButton.flex-auto(
 				type="primaryOutline"
 				@click="handleNewMemory"
 
@@ -61,13 +61,13 @@
 				ArrowPathIcon.w-5.h-5.flex-none.text-murdr-teal.animate-spin(
 					v-if="togglingId === selectedMemory.id"
 				)
-				TigaLabsToggle.flex-none(
+				ToggleSwitch.flex-none(
 					v-else
 					:model-value="selectedMemory.is_enabled"
 					:is-enabled="!togglingId"
 					@toggle-changed="handleToggleEnabled(selectedMemory, $event)"
 				)
-			TgButton.flex-none(
+			AppButton.flex-none(
 				type="primary"
 				:disabled="!canSave"
 				@click="handleSave"
@@ -90,7 +90,7 @@
 <script>
 import { ArrowPathIcon } from "@heroicons/vue/24/outline"
 import { PlusIcon } from "@heroicons/vue/20/solid"
-import TigaLabsToggle from "../components/TigaLabsToggle.vue"
+import ToggleSwitch from "../components/ToggleSwitch.vue"
 
 const { $confirm } = window
 
@@ -121,7 +121,7 @@ export default {
 	components: {
 		ArrowPathIcon,
 		PlusIcon,
-		TigaLabsToggle
+		ToggleSwitch
 	},
 
 	props: {

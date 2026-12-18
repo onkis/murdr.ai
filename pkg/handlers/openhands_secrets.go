@@ -3,10 +3,10 @@ package handlers
 import (
 	"errors"
 	"log"
-	"tiga-bot/pkg/agentruntime"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/llmproxy"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/agentruntime"
+	"murdr/pkg/database"
+	"murdr/pkg/llmproxy"
+	"murdr/pkg/model"
 
 	"github.com/gofiber/fiber/v3"
 )

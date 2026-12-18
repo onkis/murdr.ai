@@ -8,8 +8,8 @@ import (
 	"os"
 	"testing"
 
-	"tiga-bot/pkg/handlers"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/handlers"
+	"murdr/pkg/testhelper"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

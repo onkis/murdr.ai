@@ -7,9 +7,9 @@ import (
 	"os"
 	"testing"
 
-	"tiga-bot/pkg/ai"
-	"tiga-bot/pkg/testhelper"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/ai"
+	"murdr/pkg/testhelper"
+	"murdr/pkg/util"
 
 	gopenai "github.com/openai/openai-go"
 	"github.com/openai/openai-go/option"

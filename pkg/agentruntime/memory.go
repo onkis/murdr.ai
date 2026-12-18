@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 // MemoryRoot is the sandbox directory where the memory tool stores agent memory files.

@@ -468,7 +468,7 @@ func TestProxy_XAIStreaming_CoalescesToolCallsEndToEnd(t *testing.T) {
 
 func TestProxy_XAIStreaming_ScrubsRequestAndRestoresSplitPlaceholder(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	stream := "data: " + string(contentDelta("key="+ph[:10])) + "\n\n" +
 		"data: " + string(contentDelta(ph[10:]+" ok")) + "\n\n" +
 		"data: " + string(chatChunk(`{}`, "stop")) + "\n\n" +
@@ -482,7 +482,7 @@ func TestProxy_XAIStreaming_ScrubsRequestAndRestoresSplitPlaceholder(t *testing.
 	fb.secrets = secs
 
 	req := httptest.NewRequest("POST", "/llm-proxy/xai/v1/chat/completions",
-		strings.NewReader(`{"model":"xai/grok-4.6","stream":true,"messages":[{"role":"user","content":"TIGA_API_KEY=`+testTigaValue+`"}]}`))
+		strings.NewReader(`{"model":"xai/grok-4.6","stream":true,"messages":[{"role":"user","content":"MURDR_API_KEY=`+testTigaValue+`"}]}`))
 	req.Header.Set("Authorization", "Bearer tgp_live_x.x")
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := app.Test(req, fiber.TestConfig{Timeout: 0, FailOnTimeout: false})

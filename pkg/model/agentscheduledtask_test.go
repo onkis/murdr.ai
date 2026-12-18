@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 
 	"github.com/stretchr/testify/require"
 )

@@ -138,7 +138,7 @@ RUN mkdir -p /root/.claude/skills
 # The label tells the server which API the image's daemon speaks
 # (pkg/sandboxd/api ImageLabel); the server refuses an image without it.
 COPY --from=sandboxd --chmod=755 /sandboxd /usr/local/bin/sandboxd
-LABEL tiga.sandboxd.api="1"
+LABEL murdr.sandboxd.api="1"
 COPY --chmod=755 infra/agent-base.entrypoint.sh /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"tiga-bot/pkg/creditusage"
+	"murdr/pkg/creditusage"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"

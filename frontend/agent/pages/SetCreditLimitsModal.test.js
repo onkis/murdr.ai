@@ -4,7 +4,7 @@ import SetCreditLimitsModal from "./SetCreditLimitsModal.vue"
 
 const STUBS = {
 	ModalWrapper: { template: "<div><slot /></div>" },
-	TgToggle: {
+	BaseToggle: {
 		props: ["modelValue"],
 		emits: ["changed"],
 		template: "<button type=\"button\" role=\"switch\" :aria-checked=\"modelValue\" @click=\"$emit('changed', !modelValue)\" />"

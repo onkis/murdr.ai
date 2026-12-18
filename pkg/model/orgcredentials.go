@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"tiga-bot/pkg/util"
+	"murdr/pkg/util"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -18,13 +18,13 @@ const MaxProviderCredentialBytes = 1 << 10
 // OrgProviderCredentials are the provider keys a team admin enters on the
 // Settings page. The LLM proxy uses the model-provider keys for every model
 // call the org's agents make (see
-// llmproxy/tigabackend.Backend.ProviderCredentials), and the web search
+// llmproxy/murdrbackend.Backend.ProviderCredentials), and the web search
 // endpoint uses the ScrapingBee key (see handlers.HandleWebSearch); there is
 // no server-wide fallback.
 //
 // The AWS keys are for Bedrock, which serves the Claude and Grok models. The
 // OpenRouter key is for the openrouter/ models. The ScrapingBee key is for the
-// agents' tiga_websearch tool. The secret values are stored only in encrypted
+// agents' murdr_websearch tool. The secret values are stored only in encrypted
 // form (util.EncryptString), and the API returns View, never the values.
 type OrgProviderCredentials struct {
 	AWSAccessKeyID        string     `json:"aws_access_key_id,omitempty"`

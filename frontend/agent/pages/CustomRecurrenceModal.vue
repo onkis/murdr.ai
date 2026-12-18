@@ -31,7 +31,7 @@ ModalWrapper(
 			.flex.items-center.justify-between(
 				v-if="form.custom_frequency === 'weekly'"
 			)
-				TgButton.h-7.w-7(
+				AppButton.h-7.w-7(
 					v-for="day in days"
 					:key="day.value"
 					:type="form.days_of_week.includes(day.value) ? 'primary' : 'standard'"
@@ -89,11 +89,11 @@ ModalWrapper(
 						span.text-sm.text-murdr-subtle occurrences
 
 		.flex.justify-end.gap-x-3.pt-1
-			TgButton(
+			AppButton(
 				type="standard"
 				@click="close"
 			) Cancel
-			TgButton(
+			AppButton(
 				type="primary"
 				:disabled="!isValid"
 				@click="apply"
@@ -103,7 +103,7 @@ ModalWrapper(
 <script>
 import ModalWrapper from "../components/ModalWrapper.vue"
 import SelectDropdown from "../components/SelectDropdown.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
+import AppButton from "../components/base/AppButton.vue"
 
 const DAYS = [
 	{ value: 0, short: "S", long: "Sunday" },
@@ -116,7 +116,7 @@ const DAYS = [
 ]
 
 export default {
-	components: { ModalWrapper, SelectDropdown, TgButton },
+	components: { ModalWrapper, SelectDropdown, AppButton },
 	props: {
 		recurrence: {
 			type: Object,

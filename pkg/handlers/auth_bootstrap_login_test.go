@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/handlers"
-	"tiga-bot/pkg/middleware"
-	instancesetup "tiga-bot/pkg/setup"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/database"
+	"murdr/pkg/handlers"
+	"murdr/pkg/middleware"
+	instancesetup "murdr/pkg/setup"
+	"murdr/pkg/testhelper"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/session"

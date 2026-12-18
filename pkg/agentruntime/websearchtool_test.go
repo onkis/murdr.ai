@@ -8,41 +8,41 @@ import (
 	"sync"
 	"testing"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// TestWebSearchToolSourceEmbed checks that each sandbox receives the unchanged tiga_websearch tool.
+// TestWebSearchToolSourceEmbed checks that each sandbox receives the unchanged murdr_websearch tool.
 // The test protects required asset content from edits that break deployment.
 func TestWebSearchToolSourceEmbed(t *testing.T) {
 	if strings.TrimSpace(webSearchToolSource) == "" {
-		t.Fatal("webSearchToolSource is empty; go:embed of assets/tiga_websearch.ts failed")
+		t.Fatal("webSearchToolSource is empty; go:embed of assets/murdr_websearch.ts failed")
 	}
 	for _, want := range []string{
 		`"@earendil-works/pi-coding-agent"`, // This imports pi's extension API.
 		`/api/v1/web-search`,                // This is the Tiga endpoint that the tool calls.
-		`process.env.TIGA_BASE`,             // The base URL comes from the process environment.
-		`process.env.TIGA_API_KEY`,          // The key comes from the process environment.
-		`"X-Tiga-Auth"`,                     // This is the Tiga API auth header.
-		`name: "tiga_websearch"`,            // The tool name the instructions refer to.
+		`process.env.MURDR_BASE`,             // The base URL comes from the process environment.
+		`process.env.MURDR_API_KEY`,          // The key comes from the process environment.
+		`"X-Murdr-Auth"`,                     // This is the Tiga API auth header.
+		`name: "murdr_websearch"`,            // The tool name the instructions refer to.
 	} {
 		if !strings.Contains(webSearchToolSource, want) {
-			t.Errorf("tiga_websearch.ts missing %q", want)
+			t.Errorf("murdr_websearch.ts missing %q", want)
 		}
 	}
 	// The file must register one tool only.
 	if strings.Count(webSearchToolSource, "pi.registerTool(") != 1 {
-		t.Error("tiga_websearch.ts must register exactly one tool")
+		t.Error("murdr_websearch.ts must register exactly one tool")
 	}
 	// The tool text must not name the search provider.
 	lower := strings.ToLower(webSearchToolSource)
 	for _, banned := range []string{"google", "scrapingbee", "scraping bee"} {
 		if strings.Contains(lower, banned) {
-			t.Errorf("tiga_websearch.ts mentions %q; the provider must not appear in agent-facing text", banned)
+			t.Errorf("murdr_websearch.ts mentions %q; the provider must not appear in agent-facing text", banned)
 		}
 	}
 }
@@ -131,9 +131,9 @@ func TestPrepareSandboxEnv_NoScrapingBeeKey_OmitsWebSearchTool(t *testing.T) {
 	require.NoError(t, err)
 
 	_, written := fs.file(piWebSearchToolPath)
-	assert.False(t, written, "tiga_websearch tool must not be written for an org with no ScrapingBee key")
+	assert.False(t, written, "murdr_websearch tool must not be written for an org with no ScrapingBee key")
 	md, _ := fs.file(piAgentsPath)
-	assert.NotContains(t, md, "tiga_websearch", "the instructions must not name a tool the agent lacks")
+	assert.NotContains(t, md, "murdr_websearch", "the instructions must not name a tool the agent lacks")
 }
 
 func TestPrepareSandboxEnv_WithScrapingBeeKey_WritesWebSearchTool(t *testing.T) {
@@ -145,10 +145,10 @@ func TestPrepareSandboxEnv_WithScrapingBeeKey_WritesWebSearchTool(t *testing.T) 
 	require.NoError(t, err)
 
 	got, written := fs.file(piWebSearchToolPath)
-	require.True(t, written, "tiga_websearch tool not written")
+	require.True(t, written, "murdr_websearch tool not written")
 	assert.Equal(t, webSearchToolSource, got)
 	md, _ := fs.file(piAgentsPath)
-	assert.Contains(t, md, "tiga_websearch")
+	assert.Contains(t, md, "murdr_websearch")
 }
 
 // pi has no permission list: a tool exists exactly when its file does. Sandboxes

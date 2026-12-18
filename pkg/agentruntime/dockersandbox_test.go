@@ -21,7 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd/api"
 )
 
 // fakeEngine is an in-memory Docker engine for the calls the sandbox code makes.
@@ -356,13 +356,13 @@ func TestCreateSandbox_Networked(t *testing.T) {
 	assert.EqualValues(t, 1<<30, c.host.ShmSize)
 	assert.EqualValues(t, "always", c.host.RestartPolicy.Name)
 	assert.Empty(t, c.host.PortBindings, "a networked sandbox publishes nothing")
-	assert.Equal(t, []string{"tiga-server:10.201.0.2"}, c.host.ExtraHosts)
+	assert.Equal(t, []string{"murdr-server:10.201.0.2"}, c.host.ExtraHosts)
 	assert.Contains(t, c.cfg.Env, "SANDBOX_DNS=1.1.1.1")
 	assert.Equal(t, "oh-one", c.cfg.Labels[sandboxLabel])
 	assert.Equal(t, "inst-a", c.cfg.Labels[sandboxInstanceLabel])
-	assert.Equal(t, "10.201.0.4", c.net.EndpointsConfig["tiga-sbx-oh-one"].IPAMConfig.IPv4Address)
+	assert.Equal(t, "10.201.0.4", c.net.EndpointsConfig["murdr-sbx-oh-one"].IPAMConfig.IPv4Address)
 
-	n := eng.networks["tiga-sbx-oh-one"]
+	n := eng.networks["murdr-sbx-oh-one"]
 	require.NotNil(t, n)
 	assert.Equal(t, "10.201.0.0/28", n.subnet)
 	assert.ElementsMatch(t, []fakeConnect{
@@ -372,8 +372,8 @@ func TestCreateSandbox_Networked(t *testing.T) {
 
 	// A second sandbox gets the next subnet and its own server address.
 	require.NoError(t, b.CreateSandbox(ctx, "oh-two", "agent:test", 4096))
-	assert.Equal(t, "10.201.0.16/28", eng.networks["tiga-sbx-oh-two"].subnet)
-	assert.Equal(t, []string{"tiga-server:10.201.0.18"}, eng.containers["oh-two"].host.ExtraHosts)
+	assert.Equal(t, "10.201.0.16/28", eng.networks["murdr-sbx-oh-two"].subnet)
+	assert.Equal(t, []string{"murdr-server:10.201.0.18"}, eng.containers["oh-two"].host.ExtraHosts)
 
 	// Creating an existing sandbox is a no-op.
 	before := len(eng.connects)
@@ -430,7 +430,7 @@ func TestDeleteSandbox_RemovesContainerAndNetwork(t *testing.T) {
 
 	require.NoError(t, b.DeleteSandbox(ctx, "oh-del"))
 	assert.NotContains(t, eng.containers, "oh-del")
-	assert.NotContains(t, eng.networks, "tiga-sbx-oh-del", "peers must be detached so the network can go")
+	assert.NotContains(t, eng.networks, "murdr-sbx-oh-del", "peers must be detached so the network can go")
 
 	require.NoError(t, b.DeleteSandbox(ctx, "oh-del"), "deleting a missing sandbox is not an error")
 }
@@ -441,7 +441,7 @@ func TestReconcilePeers_JoinsOwnInstanceNetworksOnly(t *testing.T) {
 	require.NoError(t, b.CreateSandbox(ctx, "oh-a", "agent:test", 4096))
 	require.NoError(t, b.CreateSandbox(ctx, "oh-b", "agent:test", 4096))
 	// Another instance's sandbox network on the same engine.
-	eng.networks["tiga-sbx-oh-other"] = &fakeNetwork{id: "net-other", subnet: "10.201.9.0/28", members: map[string]bool{},
+	eng.networks["murdr-sbx-oh-other"] = &fakeNetwork{id: "net-other", subnet: "10.201.9.0/28", members: map[string]bool{},
 		labels: map[string]string{sandboxLabel: "oh-other", sandboxInstanceLabel: "inst-b"}}
 
 	// A replaced server container starts with no attachments.
@@ -455,8 +455,8 @@ func TestReconcilePeers_JoinsOwnInstanceNetworksOnly(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, joined)
 	assert.ElementsMatch(t, []fakeConnect{
-		{network: "net-tiga-sbx-oh-a", container: newServer, ip: "10.201.0.2"},
-		{network: "net-tiga-sbx-oh-b", container: newServer, ip: "10.201.0.18"},
+		{network: "net-murdr-sbx-oh-a", container: newServer, ip: "10.201.0.2"},
+		{network: "net-murdr-sbx-oh-b", container: newServer, ip: "10.201.0.18"},
 	}, eng.connects)
 
 	// Running it again changes nothing and is not an error.
@@ -477,7 +477,7 @@ func TestReapOrphans(t *testing.T) {
 		eng.containers[name].created = old
 	}
 	// A leftover network whose container is already gone.
-	eng.networks["tiga-sbx-oh-netonly"] = &fakeNetwork{id: "net-only", subnet: "10.201.8.0/28", created: old, members: map[string]bool{},
+	eng.networks["murdr-sbx-oh-netonly"] = &fakeNetwork{id: "net-only", subnet: "10.201.8.0/28", created: old, members: map[string]bool{},
 		labels: map[string]string{sandboxLabel: "oh-netonly", sandboxInstanceLabel: "inst-a"}}
 	// Another instance's old sandbox must be left alone.
 	eng.containers["oh-foreign"] = &fakeContainer{id: "id-foreign", state: "running", created: old,
@@ -491,8 +491,8 @@ func TestReapOrphans(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, n)
 	assert.NotContains(t, eng.containers, "oh-orphan")
-	assert.NotContains(t, eng.networks, "tiga-sbx-oh-orphan")
-	assert.NotContains(t, eng.networks, "tiga-sbx-oh-netonly")
+	assert.NotContains(t, eng.networks, "murdr-sbx-oh-orphan")
+	assert.NotContains(t, eng.networks, "murdr-sbx-oh-netonly")
 	for _, kept := range []string{"oh-agent", "oh-pool", "oh-new", "oh-foreign"} {
 		assert.Contains(t, eng.containers, kept)
 	}

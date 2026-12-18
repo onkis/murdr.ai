@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/oidcauth"
+	"murdr/pkg/database"
+	"murdr/pkg/middleware"
+	"murdr/pkg/model"
+	"murdr/pkg/oidcauth"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"

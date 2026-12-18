@@ -15,7 +15,7 @@
 			.text-sm.text-murdr-muted
 				| {{ orgName }} · {{ statCounts.total }} agents · {{ statCounts.owners }} owners
 			.flex-1
-			TgButton(
+			AppButton(
 				type="primary"
 				@click="openCreateModal"
 			)
@@ -182,7 +182,7 @@
 								| {{ item.name }}
 							span.text-sm.text-murdr-bone(v-else)
 								| {{ item.name }}
-			TigaLabsSearchInput(
+			SearchInput(
 				v-model="search"
 				class="sm:w-80 lg:w-96"
 				placeholder="Search agents, owners, models"
@@ -209,25 +209,25 @@
 					class="px-1.5 py-0.5 hover:bg-murdr-violet-wash transition-colors duration-100"
 				) Select All
 
-				TgButton(
+				AppButton(
 					v-if="totalSelectedDisplay"
 					type="standard"
 					@click="openBulkSetModelModal"
 				) Set Model
 
-				TgButton(
+				AppButton(
 					v-if="totalSelectedDisplay"
 					type="standard"
 					@click="openCreditLimitsModal()"
 				) Spending Limits
 
-				TgButton(
+				AppButton(
 					v-if="totalSelectedDisplay"
 					type="standard"
 					@click="openAssignOwnerModal()"
 				) Assign Owner
 
-				TgButton(
+				AppButton(
 					v-if="totalSelectedDisplay"
 					type="dangerOutline"
 					@click="deleteBulk"
@@ -416,7 +416,7 @@
 			)
 				.text-xs.text-murdr-muted
 					| Showing {{ pageStart }} – {{ pageEnd }} of {{ agents.length }} agents
-				TigaLabsPagination(
+				PaginationBar(
 					@page-changed="page = $event"
 
 					:current-page="page"
@@ -438,11 +438,11 @@ import {
 	LockOpenIcon
 } from "@heroicons/vue/20/solid"
 
-import TgButton from "../components/tg_base/TgButton.vue"
-import TigaLabsSearchInput from "../components/TigaLabsSearchInput.vue"
+import AppButton from "../components/base/AppButton.vue"
+import SearchInput from "../components/SearchInput.vue"
 import SelectDropdown from "../components/SelectDropdown.vue"
-import GridTable from "../components/tg_base/GridTable.vue"
-import TigaLabsPagination from "../components/TigaLabsPagination.vue"
+import GridTable from "../components/base/GridTable.vue"
+import PaginationBar from "../components/PaginationBar.vue"
 import AnimatedIncrementingNumber from "./AnimatedIncrementingNumber.vue"
 import AnimatedProgressBar from "./AnimatedProgressBar.vue"
 import NewAgentModal from "./NewAgentModal.vue"
@@ -509,11 +509,11 @@ export default {
 		BanknotesIcon,
 		LockClosedIcon,
 		LockOpenIcon,
-		TgButton,
-		TigaLabsSearchInput,
+		AppButton,
+		SearchInput,
 		SelectDropdown,
 		GridTable,
-		TigaLabsPagination,
+		PaginationBar,
 		AnimatedIncrementingNumber,
 		AnimatedProgressBar,
 		AssignOwnerModal,
@@ -632,7 +632,7 @@ export default {
 		pageEnd () {
 			return Math.min(this.page * PAGE_SIZE, this.agents.length)
 		},
-		// Sorting happens server-side (see _getAgents' Tiga-Pagination header) —
+		// Sorting happens server-side (see _getAgents' Murdr-Pagination header) —
 		// agents already arrive in sortBy/sortOrder order, so this only paginates.
 		pagedAgents () {
 			return this.agents.slice((this.page - 1) * PAGE_SIZE, this.page * PAGE_SIZE)
@@ -655,7 +655,7 @@ export default {
 			}
 		},
 		search () {
-			// TigaLabsSearchInput already debounces before updating this value,
+			// SearchInput already debounces before updating this value,
 			// so no extra debounce is needed here.
 			this.page = 1
 			this._getAgents()
@@ -701,8 +701,8 @@ export default {
 					...(this.selectedStatus !== null ? { status: this.selectedStatus } : {})
 				},
 				headers: {
-					"Tiga-Filter": JSON.stringify(filterHeader),
-					"Tiga-Pagination": JSON.stringify(paginationHeader)
+					"Murdr-Filter": JSON.stringify(filterHeader),
+					"Murdr-Pagination": JSON.stringify(paginationHeader)
 				},
 				loading: 250
 			}

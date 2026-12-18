@@ -1,9 +1,9 @@
 package handlers
 
 import (
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/middleware"
+	"murdr/pkg/model"
 	"time"
 
 	"github.com/gofiber/fiber/v3"

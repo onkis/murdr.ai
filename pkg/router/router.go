@@ -1,10 +1,10 @@
 package router
 
 import (
-	"tiga-bot/pkg/handlers"
-	"tiga-bot/pkg/llmproxy"
-	"tiga-bot/pkg/llmproxy/tigabackend"
-	"tiga-bot/pkg/middleware"
+	"murdr/pkg/handlers"
+	"murdr/pkg/llmproxy"
+	"murdr/pkg/llmproxy/murdrbackend"
+	"murdr/pkg/middleware"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -13,7 +13,7 @@ func Initialize(app *fiber.App) {
 	MiddlewareConfig(app)
 
 	// Register LLM proxy routes (no /api prefix, uses per-request token auth)
-	llmproxy.Register(app, tigabackend.New())
+	llmproxy.Register(app, murdrbackend.New())
 
 	/* ROUTES */
 
@@ -104,7 +104,7 @@ func Initialize(app *fiber.App) {
 	app.Delete("/api/openhands/working-groups/:id/board/:postId/pin", middleware.RequiresUser, handlers.UnpinAgentGroupBoardPost)
 	app.Delete("/api/openhands/working-groups/:id/board/:postId", middleware.RequiresUser, handlers.DeleteAgentGroupBoardPost)
 
-	/* Web search; the tiga_websearch tool calls this. Charges credits. */
+	/* Web search; the murdr_websearch tool calls this. Charges credits. */
 	app.Post("/api/v1/web-search", middleware.RequireApiKey, middleware.AgentMustHaveCredits, handlers.HandleWebSearch)
 
 	/* Agent API (sandboxes call back with their per-agent API key) */

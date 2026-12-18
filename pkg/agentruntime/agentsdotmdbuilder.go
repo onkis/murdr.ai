@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 //go:embed assets/agentsmd/memory.md
@@ -39,7 +39,7 @@ func buildAgentsDotMD(cfg model.AgentConfig, coreInstructions []string, board *m
 		webSearchSection = agentsMDWebSearch
 	}
 	sections := []string{
-		fmt.Sprintf(agentsMDMain, sandboxTigaBase()),
+		fmt.Sprintf(agentsMDMain, sandboxMurdrBase()),
 		webSearchSection,
 		agentsMDMemory,
 		boardSection(board),

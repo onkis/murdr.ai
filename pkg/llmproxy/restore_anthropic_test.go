@@ -10,7 +10,7 @@ import (
 
 func TestRestoreAnthropicBody_RestoresTextAndToolUseOnly(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	thinking := `{"type":"thinking","thinking":"I will use ` + ph + ` here","signature":"sig123"}`
 	body := []byte(`{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[` +
 		thinking + `,` +
@@ -118,7 +118,7 @@ func deltaField(t *testing.T, payload []byte, key string) string {
 
 func TestAnthropicStreamRestorer_TextSplitAcrossDeltas(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	unchanged := textDelta(0, "hello ")
 	chunks := [][]byte{
 		blockStart(0, "text"),
@@ -157,7 +157,7 @@ func TestAnthropicStreamRestorer_TextSplitAcrossDeltas(t *testing.T) {
 
 func TestAnthropicStreamRestorer_PartialAtStop(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	out := runAnthropicRestorer(newAnthropicStreamRestorer(secs),
 		blockStart(0, "text"),
 		textDelta(0, "x "+ph[:11]),
@@ -217,7 +217,7 @@ func TestAnthropicStreamRestorer_ToolUsePartialJSON(t *testing.T) {
 
 func TestAnthropicStreamRestorer_ThinkingUntouched(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	start := blockStart(0, "thinking")
 	delta := thinkingDelta(0, "use "+ph+" now")
 	stop := blockStop(0)
@@ -243,7 +243,7 @@ func TestAnthropicStreamRestorer_PassthroughEvents(t *testing.T) {
 }
 
 func TestAnthropicStreamRestorer_NoSecretsPassthrough(t *testing.T) {
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	d := textDelta(0, ph)
 	out := runAnthropicRestorer(newAnthropicStreamRestorer(nil), blockStart(0, "text"), d, blockStop(0))
 	if len(out) != 3 || &out[1][0] != &d[0] {

@@ -1,8 +1,8 @@
-// Package tigabackend implements llmproxy.Backend against the tiga-bot
+// Package murdrbackend implements llmproxy.Backend against the murdr.ai
 // database stack: HMAC agent tokens, org and agent credit limits,
 // per-org provider keys, per-agent Tiga API key scrubbing, and TokenUseTrack
 // usage accounting.
-package tigabackend
+package murdrbackend
 
 import (
 	"context"
@@ -12,15 +12,15 @@ import (
 	"log"
 	"sort"
 	"strings"
-	"tiga-bot/pkg/cache"
+	"murdr/pkg/cache"
 	"time"
 
-	"tiga-bot/pkg/ai"
-	"tiga-bot/pkg/creditusage"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/llmproxy"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/ai"
+	"murdr/pkg/creditusage"
+	"murdr/pkg/database"
+	"murdr/pkg/llmproxy"
+	"murdr/pkg/model"
+	"murdr/pkg/util"
 
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/google/uuid"
@@ -233,11 +233,11 @@ func (b *Backend) LoadSecrets(ctx context.Context, ac llmproxy.AgentCtx, bearer 
 		key, err := cfg.Settings.TigaAPIKey(orgDB)
 		switch {
 		case err == nil:
-			add("TIGA_API_KEY", key)
+			add("MURDR_API_KEY", key)
 		case errors.Is(err, gorm.ErrRecordNotFound):
-			log.Printf("llmproxy: tiga api key row missing (agent=%s); not scrubbing it", ac.AgentID)
+			log.Printf("llmproxy: agent api key row missing (agent=%s); not scrubbing it", ac.AgentID)
 		default:
-			return nil, fmt.Errorf("load tiga key: %w", err)
+			return nil, fmt.Errorf("load agent api key: %w", err)
 		}
 	}
 	// The user secrets of the agent (Customize > Secrets). The USER_ prefix

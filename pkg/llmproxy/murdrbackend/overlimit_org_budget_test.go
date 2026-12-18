@@ -1,15 +1,15 @@
-package tigabackend
+package murdrbackend
 
 import (
 	"context"
 	"testing"
 
-	"tiga-bot/pkg/cache"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/llmproxy"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/testhelper"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/cache"
+	"murdr/pkg/database"
+	"murdr/pkg/llmproxy"
+	"murdr/pkg/model"
+	"murdr/pkg/testhelper"
+	"murdr/pkg/util"
 
 	"github.com/stretchr/testify/require"
 )

@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"

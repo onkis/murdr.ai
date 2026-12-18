@@ -3,9 +3,9 @@ package handlers
 import (
 	"errors"
 	"log"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/middleware"
+	"murdr/pkg/model"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"

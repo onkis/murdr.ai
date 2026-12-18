@@ -6,10 +6,10 @@ import router from "./router.js"
 import globalMixin from "./mixin.js"
 import { aw } from "./util.js"
 
-import BackToButton from "./components/tg_base/BackToButton.vue"
+import BackToButton from "./components/base/BackToButton.vue"
 import LoadingSpinner from "./components/LoadingSpinner.vue"
-import TgButton from "./components/tg_base/TgButton.vue"
-import XCircleClose from "./components/tg_base/XCircleClose.vue"
+import AppButton from "./components/base/AppButton.vue"
+import XCircleClose from "./components/base/XCircleClose.vue"
 
 // An expired session sends the browser back to the login page. Other errors
 // (403 for non-admins, 402 credit limits) are left to the caller.
@@ -33,5 +33,5 @@ Vue.createApp(App)
 	.component("LoadingSpinner", LoadingSpinner)
 	.component("XCircleClose", XCircleClose)
 	.component("BackToButton", BackToButton)
-	.component("TgButton", TgButton)
+	.component("AppButton", AppButton)
 	.mount("#app")

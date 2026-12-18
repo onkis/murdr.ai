@@ -1,5 +1,5 @@
 // The models an agent can run on, as provider/model identifiers. pi takes the
-// identifier as it is (pkg/agentruntime/pirun.go). In Tiga (proxy) mode the
+// identifier as it is (pkg/agentruntime/pirun.go). In murdr.ai (proxy) mode the
 // provider segment picks the route: /llm-proxy/anthropic, /llm-proxy/openai,
 // /llm-proxy/xai or /llm-proxy/openrouter.
 //

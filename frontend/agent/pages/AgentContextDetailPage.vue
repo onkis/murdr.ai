@@ -23,17 +23,17 @@
 			)
 				| Installed by agent
 			.flex-1
-			TgButton(
+			AppButton(
 				v-if="context.is_agent_owned"
 				type="primary"
 				@click="addToLibrary"
 			) Add to Library
-			TgButton(
+			AppButton(
 				v-else
 				type="standard"
 				@click="openEditModal"
 			) Edit
-			TgButton(
+			AppButton(
 				type="dangerOutline"
 				@click="deleteContext"
 			) Delete
@@ -146,7 +146,7 @@
 import { inject } from "vue"
 import { DocumentIcon } from "@heroicons/vue/20/solid"
 
-import TgButton from "../components/tg_base/TgButton.vue"
+import AppButton from "../components/base/AppButton.vue"
 import EditAgentContextModal from "./EditAgentContextModal.vue"
 import AssignAgentContextModal from "./AssignAgentContextModal.vue"
 import RemoveAgentContextModal from "./RemoveAgentContextModal.vue"
@@ -192,7 +192,7 @@ const STATUS_KEY_BY_CODE = ["notfound", "starting", "running", "errored", "delet
 export default {
 	components: {
 		DocumentIcon,
-		TgButton
+		AppButton
 	},
 	setup () {
 		const modalManager = inject("modalManager")

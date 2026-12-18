@@ -44,7 +44,7 @@ async function mountPage ({ isAdmin = true } = {}) {
 				WorkingGroupFormModal: true,
 				AddWorkingGroupMemberModal: true,
 				EditAgentRoleModal: true,
-				TigaLabsToggle: {
+				ToggleSwitch: {
 					props: ["modelValue", "isEnabled"],
 					emits: ["toggle-changed"],
 					template: "<button data-test='member-toggle' @click='$emit(\"toggle-changed\", !modelValue)'>toggle</button>"

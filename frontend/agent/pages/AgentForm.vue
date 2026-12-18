@@ -13,7 +13,7 @@
 			id="modelProvider"
 			v-model="form.modelProvider"
 		)
-			option(value="tiga") murdr.ai
+			option(value="murdr") murdr.ai
 			option(value="api_key") API Key
 
 	.flex.flex-col.gap-y-1
@@ -80,7 +80,7 @@ export default {
 			form: {
 				name: init.name || "",
 				model,
-				modelProvider: init.modelProvider || "tiga",
+				modelProvider: init.modelProvider || "murdr",
 				// Edit modal never receives the existing key — see EditAgentModal
 				// for why. Create modal starts blank.
 				apiKey,

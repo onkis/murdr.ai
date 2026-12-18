@@ -6,7 +6,7 @@ import (
 	"sort"
 )
 
-// Secret scrubbing: the sandbox holds real credentials (the agent's Tiga API
+// Secret scrubbing: the sandbox holds real credentials (the agent's murdr.ai API
 // key and its proxy bearer token). When those values show up in a prompt —
 // tool output from `env`, a cat of models.json, an echoed header — the proxy
 // swaps them for a placeholder before the provider sees them, and swaps the
@@ -18,7 +18,7 @@ import (
 // calls, and after a key rotation old placeholders in history still restore
 // to the current key.
 
-const placeholderPrefix = "TIGABOT_SECRET_"
+const placeholderPrefix = "MURDR_SECRET_"
 
 // minSecretLen guards against scrubbing values so short that replacing them
 // would mangle unrelated text.

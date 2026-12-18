@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"tiga-bot/pkg/creditusage"
+	"murdr/pkg/creditusage"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"

@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"tiga-bot/pkg/agentruntime"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/agentruntime"
+	"murdr/pkg/database"
+	"murdr/pkg/middleware"
+	"murdr/pkg/model"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -22,7 +22,7 @@ import (
 )
 
 // agentContextSortColumns maps the sort_by values ListAgentContexts accepts
-// (via the Tiga-Pagination header) to the actual SQL each sorts by. Kept as
+// (via the Murdr-Pagination header) to the actual SQL each sorts by. Kept as
 // an allowlist rather than interpolating sort_by directly into ORDER BY.
 var agentContextSortColumns = map[string]string{
 	"name":       "agent_contexts.name",
@@ -144,19 +144,19 @@ func ListAgentContexts(c fiber.Ctx) error {
 	}
 	orgId := middleware.GetOrgIdFromSessionAsUUID(c)
 
-	filterHeaderStr := c.Get("Tiga-Filter")
-	paginationHeaderStr := c.Get("Tiga-Pagination")
-	filterHeader := TigaFilterHeader{}
-	paginationHeader := TigaPaginationHeader{}
+	filterHeaderStr := getFilterHeader(c)
+	paginationHeaderStr := getPaginationHeader(c)
+	filterHeader := FilterHeader{}
+	paginationHeader := PaginationHeader{}
 
 	if filterHeaderStr != "" {
 		if err := json.Unmarshal([]byte(filterHeaderStr), &filterHeader); err != nil {
-			return c.Status(fiber.StatusBadRequest).SendString("Tiga-Filter header is invalid")
+			return c.Status(fiber.StatusBadRequest).SendString("Murdr-Filter header is invalid")
 		}
 	}
 	if paginationHeaderStr != "" {
 		if err := json.Unmarshal([]byte(paginationHeaderStr), &paginationHeader); err != nil {
-			return c.Status(fiber.StatusBadRequest).SendString("Tiga-Pagination header is invalid")
+			return c.Status(fiber.StatusBadRequest).SendString("Murdr-Pagination header is invalid")
 		}
 	}
 

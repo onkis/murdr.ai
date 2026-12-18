@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd/api"
 )
 
 func TestStatParent(t *testing.T) {

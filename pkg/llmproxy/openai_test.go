@@ -102,7 +102,7 @@ func openaiProxyRequest(t *testing.T, fb *fakeBackend, path, body string) []byte
 func TestProxy_OpenAIChat_Streaming_RestoresSplitPlaceholder(t *testing.T) {
 	fb := &fakeBackend{}
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	fb.secrets = secs
 
 	_, got := fakeOpenAIUpstream(t, "text/event-stream",
@@ -114,7 +114,7 @@ func TestProxy_OpenAIChat_Streaming_RestoresSplitPlaceholder(t *testing.T) {
 	)
 
 	body := openaiProxyRequest(t, fb, "/llm-proxy/openai/v1/chat/completions",
-		`{"model":"gpt-4o-mini","stream":true,"messages":[{"role":"user","content":"TIGA_API_KEY=`+testTigaValue+`"}]}`)
+		`{"model":"gpt-4o-mini","stream":true,"messages":[{"role":"user","content":"MURDR_API_KEY=`+testTigaValue+`"}]}`)
 
 	if bytes.Contains(*got, []byte(testTigaValue)) || !bytes.Contains(*got, []byte(ph)) {
 		t.Errorf("upstream body not scrubbed: %s", *got)
@@ -209,7 +209,7 @@ func TestProxy_OpenAIResponses_Streaming_KeepsEventLines(t *testing.T) {
 func TestProxy_OpenAI_NonStreaming_Restores(t *testing.T) {
 	fb := &fakeBackend{}
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	fb.secrets = secs
 
 	upstream := `{"id":"cc1","object":"chat.completion","model":"gpt-4o-mini","choices":[{"index":0,"message":{"role":"assistant","content":"key ` + ph + `","tool_calls":[{"id":"call_1","type":"function","function":{"name":"bash","arguments":"{\"cmd\":\"curl -H 'X: ` + ph + `'\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`
@@ -234,12 +234,12 @@ func TestProxy_OpenAI_NonStreaming_Restores(t *testing.T) {
 
 func TestProxy_OpenAIChat_ScrubsUnicodeEscapedSecret(t *testing.T) {
 	fb := &fakeBackend{secrets: testSecrets(t)}
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 
 	upstream := `{"id":"cc1","object":"chat.completion","model":"gpt-4o-mini","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`
 	_, got := fakeOpenAIUpstream(t, "application/json", upstream)
 
-	toolOut := `{"stdout":"TIGA_API_KEY=` + escapeOne(testTigaValue, 'A', true) + `"}`
+	toolOut := `{"stdout":"MURDR_API_KEY=` + escapeOne(testTigaValue, 'A', true) + `"}`
 	openaiProxyRequest(t, fb, "/llm-proxy/openai/v1/chat/completions",
 		`{"model":"gpt-4o-mini","messages":[{"role":"user","content":"env is `+escapeAll(testTigaValue)+`"},{"role":"tool","tool_call_id":"c1","content":`+jsonString(t, toolOut)+`}]}`)
 

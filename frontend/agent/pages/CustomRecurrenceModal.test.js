@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import CustomRecurrenceModal from "./CustomRecurrenceModal.vue"
 import SelectDropdown from "../components/SelectDropdown.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
+import AppButton from "../components/base/AppButton.vue"
 
 function mountModal (recurrence = {}) {
 	return mount(CustomRecurrenceModal, {
@@ -33,7 +33,7 @@ describe("CustomRecurrenceModal", () => {
 		expect(wrapper.text()).toContain("After")
 		expect(wrapper.vm.form.days_of_week).toEqual([1])
 		expect(wrapper.findAllComponents(SelectDropdown)).toHaveLength(1)
-		expect(wrapper.findAllComponents(TgButton).length).toBeGreaterThanOrEqual(9)
+		expect(wrapper.findAllComponents(AppButton).length).toBeGreaterThanOrEqual(9)
 	})
 
 	it("toggles weekdays and applies an isolated recurrence value", async () => {

@@ -10,9 +10,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/keylock"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/keylock"
+	"murdr/pkg/model"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"

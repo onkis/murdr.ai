@@ -3,7 +3,7 @@ package handlers_test
 import (
 	"os"
 	"testing"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/testhelper"
 )
 
 func TestMain(m *testing.M) {

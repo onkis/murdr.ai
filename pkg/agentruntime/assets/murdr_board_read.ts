@@ -25,10 +25,10 @@ function line(p: Post): string {
 }
 
 async function read(args: { before?: string; limit?: number; q?: string }): Promise<string> {
-  const base = (process.env.TIGA_BASE ?? "").replace(/\/+$/, "")
-  const key = process.env.TIGA_API_KEY ?? ""
-  if (!base) return "Error: TIGA_BASE is not set in this sandbox"
-  if (!key) return "Error: TIGA_API_KEY is not set in this sandbox"
+  const base = (process.env.MURDR_BASE ?? "").replace(/\/+$/, "")
+  const key = process.env.MURDR_API_KEY ?? ""
+  if (!base) return "Error: MURDR_BASE is not set in this sandbox"
+  if (!key) return "Error: MURDR_API_KEY is not set in this sandbox"
 
   const params = new URLSearchParams()
   if (args.before) params.set("before", args.before)
@@ -36,7 +36,7 @@ async function read(args: { before?: string; limit?: number; q?: string }): Prom
   if (args.q) params.set("q", args.q)
   const qs = params.toString()
   const res = await fetch(`${base}/api/v1/agent/board${qs ? `?${qs}` : ""}`, {
-    headers: { "X-Tiga-Auth": key },
+    headers: { "X-Murdr-Auth": key },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (res.status === 403) {
@@ -49,7 +49,7 @@ async function read(args: { before?: string; limit?: number; q?: string }): Prom
   const data = (await res.json()) as { posts: Post[]; next_before: string | null }
   if (data.posts.length === 0) return args.q ? `No board posts match "${args.q}".` : "No board posts."
   const out = [`${data.posts.length} board posts, newest first:`, ...data.posts.map(line)]
-  if (data.next_before) out.push(`Older posts exist: call tiga_board_read with before="${data.next_before}".`)
+  if (data.next_before) out.push(`Older posts exist: call murdr_board_read with before="${data.next_before}".`)
   return out.join("\n")
 }
 
@@ -69,7 +69,7 @@ async function text(run: () => Promise<string> | string) {
 
 export default function (pi: ExtensionAPI) {
   pi.registerTool({
-    name: "tiga_board_read",
+    name: "murdr_board_read",
     label: "Board read",
     description: `Read your working group's shared board, newest first. Recent posts are already in your instructions; use this for older posts or to search (for example, everything mentioning an account before you contact it).`,
     parameters: Type.Object({

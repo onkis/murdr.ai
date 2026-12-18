@@ -12,7 +12,7 @@ ModalWrapper(
 				@click="close"
 			)
 
-		TigaLabsSearchInput(
+		SearchInput(
 			v-model="search"
 			placeholder="Search agents, owners, models"
 		)
@@ -44,12 +44,12 @@ ModalWrapper(
 							| {{ agent.owner_name || "Unassigned" }}
 
 		.mt-1.flex.items-center.gap-x-2
-			TgButton.w-full(
+			AppButton.w-full(
 				type="standard"
 				@click="close"
 			)
 				span Cancel
-			TgButton.w-full(
+			AppButton.w-full(
 				type="primary"
 				@click="handleConfirm"
 				:disabled="submitting || !hasChanges"
@@ -61,9 +61,9 @@ ModalWrapper(
 import { CheckCircleIcon } from "@heroicons/vue/20/solid"
 
 import ModalWrapper from "../components/ModalWrapper.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
-import TigaLabsSearchInput from "../components/TigaLabsSearchInput.vue"
-import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import AppButton from "../components/base/AppButton.vue"
+import SearchInput from "../components/SearchInput.vue"
+import XCircleClose from "../components/base/XCircleClose.vue"
 
 const aw = window.aw
 
@@ -71,8 +71,8 @@ export default {
 	components: {
 		CheckCircleIcon,
 		ModalWrapper,
-		TgButton,
-		TigaLabsSearchInput,
+		AppButton,
+		SearchInput,
 		XCircleClose
 	},
 	props: {
@@ -104,7 +104,7 @@ export default {
 	},
 	watch: {
 		search () {
-			// TigaLabsSearchInput already debounces before updating this value.
+			// SearchInput already debounces before updating this value.
 			this._getAgents()
 		}
 	},
@@ -116,7 +116,7 @@ export default {
 			this.loading = true
 			const filterHeader = { search_term: this.search.trim() }
 			const config = {
-				headers: { "Tiga-Filter": JSON.stringify(filterHeader) }
+				headers: { "Murdr-Filter": JSON.stringify(filterHeader) }
 			}
 			const [err, res] = await aw(this.$http.get("/api/openhands/agents", config))
 			this.loading = false

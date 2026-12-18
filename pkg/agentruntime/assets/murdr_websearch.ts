@@ -1,4 +1,4 @@
-// This websearch tool for pi runs a web search through the Tiga API
+// This websearch tool for pi runs a web search through the murdr.ai API
 // (POST /api/v1/web-search), which records the credit use for the agent.
 // writePiFiles (pirun.go) deploys it to the sandbox.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
@@ -112,10 +112,10 @@ async function search(args: {
   num_results?: number
   page?: number
 }): Promise<string> {
-  const base = (process.env.TIGA_BASE ?? "").replace(/\/+$/, "")
-  const key = process.env.TIGA_API_KEY ?? ""
-  if (!base) return "Error: TIGA_BASE is not set in this sandbox"
-  if (!key) return "Error: TIGA_API_KEY is not set in this sandbox"
+  const base = (process.env.MURDR_BASE ?? "").replace(/\/+$/, "")
+  const key = process.env.MURDR_API_KEY ?? ""
+  if (!base) return "Error: MURDR_BASE is not set in this sandbox"
+  if (!key) return "Error: MURDR_API_KEY is not set in this sandbox"
 
   const query = clean(args.query)
   if (!query) return "Error: `query` is required"
@@ -125,7 +125,7 @@ async function search(args: {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-Tiga-Auth": key,
+      "X-Murdr-Auth": key,
     },
     body: JSON.stringify({
       query,
@@ -163,11 +163,11 @@ async function text(run: () => Promise<string> | string) {
 
 export default function (pi: ExtensionAPI) {
   pi.registerTool({
-    name: "tiga_websearch",
+    name: "murdr_websearch",
     label: "Web search",
     description: `Search the web and return the top results (title, URL, snippet).
 
-Each call uses Tiga credits, so write one specific query instead of several vague ones, and keep num_results small. Use search_type "news" for recent news and "maps" for local businesses. To read a result page, fetch its URL with curl in the bash tool.`,
+Each call uses murdr.ai credits, so write one specific query instead of several vague ones, and keep num_results small. Use search_type "news" for recent news and "maps" for local businesses. To read a result page, fetch its URL with curl in the bash tool.`,
     parameters: Type.Object({
       query: Type.String({ description: "The search query" }),
       search_type: Type.Optional(StringEnum(["search", "news", "maps"], { description: 'Kind of search: "search" (default), "news", or "maps"' })),

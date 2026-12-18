@@ -13,7 +13,7 @@
 			.text-sm.text-murdr-muted
 				| {{ totalContexts }} {{ totalContexts === 1 ? "entry" : "entries" }}
 			.flex-1
-			TgButton(
+			AppButton(
 				type="standard"
 				:disabled="scanning"
 				@click="scanAgents"
@@ -22,7 +22,7 @@
 					ArrowPathIcon.w-4.h-4(:class="{ 'animate-spin': scanning }")
 					span.select-none
 						| {{ scanning ? "Scanning…" : "Scan Agents for Skills" }}
-			TgButton(
+			AppButton(
 				type="primary"
 				@click="openCreateModal"
 			)
@@ -33,7 +33,7 @@
 
 	.flex-auto.min-h-0.px-8.flex.flex-col.gap-y-3
 		.flex.justify-end
-			TigaLabsSearchInput(
+			SearchInput(
 				v-model="search"
 				class="sm:w-80 lg:w-96"
 				placeholder="Search by name or content"
@@ -60,25 +60,25 @@
 					class="px-1.5 py-0.5 hover:bg-murdr-violet-wash transition-colors duration-100"
 				) Select All
 
-				TgButton(
+				AppButton(
 					v-if="singleSelectedContext && !singleSelectedContext.isAgentOwned"
 					type="standard"
 					@click="openAssignModal(singleSelectedContext)"
 				) Add to Agent(s)
 
-				TgButton(
+				AppButton(
 					v-if="singleSelectedContext && singleSelectedContext.isAgentOwned"
 					type="standard"
 					@click="addToLibrary(singleSelectedContext)"
 				) Add to Library
 
-				TgButton(
+				AppButton(
 					v-if="singleSelectedContext && !singleSelectedContext.isAgentOwned && singleSelectedContext.assignedAgents.length > 0"
 					type="dangerOutline"
 					@click="openRemoveModal(singleSelectedContext)"
 				) Remove from Agent(s)
 
-				TgButton(
+				AppButton(
 					v-if="totalSelectedDisplay"
 					type="dangerOutline"
 					@click="deleteBulk"
@@ -259,7 +259,7 @@
 			)
 				.text-xs.text-murdr-muted
 					| Showing {{ pageStart }} – {{ pageEnd }} of {{ contexts.length }} entries
-				TigaLabsPagination(
+				PaginationBar(
 					@page-changed="page = $event"
 
 					:current-page="page"
@@ -272,10 +272,10 @@
 import { inject } from "vue"
 import { PlusIcon, DocumentIcon, CommandLineIcon, EllipsisVerticalIcon, PencilSquareIcon, TrashIcon, CloudArrowUpIcon, MinusCircleIcon, LockClosedIcon, ArrowPathIcon } from "@heroicons/vue/20/solid"
 
-import TgButton from "../components/tg_base/TgButton.vue"
-import TigaLabsSearchInput from "../components/TigaLabsSearchInput.vue"
-import GridTable from "../components/tg_base/GridTable.vue"
-import TigaLabsPagination from "../components/TigaLabsPagination.vue"
+import AppButton from "../components/base/AppButton.vue"
+import SearchInput from "../components/SearchInput.vue"
+import GridTable from "../components/base/GridTable.vue"
+import PaginationBar from "../components/PaginationBar.vue"
 import NewAgentContextModal from "./NewAgentContextModal.vue"
 import EditAgentContextModal from "./EditAgentContextModal.vue"
 import AssignAgentContextModal from "./AssignAgentContextModal.vue"
@@ -319,10 +319,10 @@ export default {
 		MinusCircleIcon,
 		LockClosedIcon,
 		ArrowPathIcon,
-		TgButton,
-		TigaLabsSearchInput,
+		AppButton,
+		SearchInput,
 		GridTable,
-		TigaLabsPagination
+		PaginationBar
 	},
 	setup () {
 		const modalManager = inject("modalManager")
@@ -376,7 +376,7 @@ export default {
 		pageEnd () {
 			return Math.min(this.page * PAGE_SIZE, this.contexts.length)
 		},
-		// Sorting happens server-side (see _getContexts' Tiga-Pagination header) —
+		// Sorting happens server-side (see _getContexts' Murdr-Pagination header) —
 		// contexts already arrive in sortBy/sortOrder order, so this only paginates.
 		pagedContexts () {
 			return this.contexts.slice((this.page - 1) * PAGE_SIZE, this.page * PAGE_SIZE)
@@ -408,7 +408,7 @@ export default {
 			}
 		},
 		search () {
-			// TigaLabsSearchInput already debounces before updating this value,
+			// SearchInput already debounces before updating this value,
 			// so no extra debounce is needed here.
 			this.page = 1
 			this._getContexts()
@@ -445,8 +445,8 @@ export default {
 			}
 			const config = {
 				headers: {
-					"Tiga-Filter": JSON.stringify(filterHeader),
-					"Tiga-Pagination": JSON.stringify(paginationHeader)
+					"Murdr-Filter": JSON.stringify(filterHeader),
+					"Murdr-Pagination": JSON.stringify(paginationHeader)
 				},
 				loading: 250
 			}

@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"os"
 	"sync"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/oidcauth"
+	"murdr/pkg/database"
+	"murdr/pkg/oidcauth"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -17,8 +17,8 @@ import (
 const (
 	// The __Host- prefix prevents sibling subdomains from fixing or shadowing
 	// the production browser-binding cookie with a Domain cookie.
-	OIDCBrowserBindingCookieName = "__Host-tiga_oidc_binding"
-	oidcDevelopmentBindingCookie = "tiga_oidc_binding_dev"
+	OIDCBrowserBindingCookieName = "__Host-murdr_oidc_binding"
+	oidcDevelopmentBindingCookie = "murdr_oidc_binding_dev"
 )
 
 type OIDCFlowService interface {

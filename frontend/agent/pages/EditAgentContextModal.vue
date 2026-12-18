@@ -21,12 +21,12 @@ ModalWrapper(
 		)
 
 		.flex.items-center.gap-x-2
-			TgButton.w-full(
+			AppButton.w-full(
 				type="standard"
 				@click="close"
 			)
 				span Cancel
-			TgButton.w-full(
+			AppButton.w-full(
 				type="primary"
 				@click="handleSave"
 				:disabled="submitting"
@@ -36,8 +36,8 @@ ModalWrapper(
 
 <script>
 import ModalWrapper from "../components/ModalWrapper.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
-import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import AppButton from "../components/base/AppButton.vue"
+import XCircleClose from "../components/base/XCircleClose.vue"
 import AgentContextForm from "./AgentContextForm.vue"
 
 const aw = window.aw
@@ -45,7 +45,7 @@ const aw = window.aw
 export default {
 	components: {
 		ModalWrapper,
-		TgButton,
+		AppButton,
 		XCircleClose,
 		AgentContextForm
 	},

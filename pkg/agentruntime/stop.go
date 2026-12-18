@@ -7,8 +7,8 @@ import (
 	"log"
 	"time"
 
-	"tiga-bot/pkg/keylock"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/keylock"
+	"murdr/pkg/model"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd/api"
 )
 
 func (s *Server) startTerminal(w http.ResponseWriter, r *http.Request) {

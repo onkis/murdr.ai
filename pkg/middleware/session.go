@@ -19,9 +19,26 @@ var SessionStore *session.Store
 var LaxSessionStore *session.Store //Deprecated
 
 const (
-	SessionCookieName    = "tiga_bot_session"
-	LaxSessionCookieName = "chrome_ext_token" //Deprecated
+	SessionCookieName       = "murdr_session"
+	LegacySessionCookieName = "tiga_bot_session"
+	LaxSessionCookieName    = "chrome_ext_token" //Deprecated
 )
+
+func sessionCookieExtractor() extractors.Extractor {
+	return extractors.Extractor{
+		Source: extractors.SourceCookie,
+		Key:    SessionCookieName,
+		Extract: func(c fiber.Ctx) (string, error) {
+			if v := c.Cookies(SessionCookieName); v != "" {
+				return v, nil
+			}
+			if v := c.Cookies(LegacySessionCookieName); v != "" {
+				return v, nil
+			}
+			return "", extractors.ErrNotFound
+		},
+	}
+}
 
 // InitSession builds the two session stores on the sessions table of db.
 func InitSession(db *gorm.DB) {
@@ -32,7 +49,7 @@ func InitSession(db *gorm.DB) {
 
 	var sessionConfig session.Config = session.Config{
 		IdleTimeout:    sessionExpiration,
-		Extractor:      extractors.FromCookie(SessionCookieName),
+		Extractor:      sessionCookieExtractor(),
 		CookieHTTPOnly: true,
 		Storage:        storage,
 		CookieSameSite: "Strict",
@@ -100,8 +117,12 @@ type PreviousSessionIDs struct {
 func CapturePreviousSessionIDs(c fiber.Ctx) PreviousSessionIDs {
 	// Cloned: c.Cookies returns a view of the request header, and Reset()
 	// deletes the session cookie from that header before Invalidate runs.
+	strict := c.Cookies(SessionCookieName)
+	if strict == "" {
+		strict = c.Cookies(LegacySessionCookieName)
+	}
 	return PreviousSessionIDs{
-		Strict: strings.Clone(c.Cookies(SessionCookieName)),
+		Strict: strings.Clone(strict),
 		Lax:    strings.Clone(c.Cookies(LaxSessionCookieName)),
 	}
 }

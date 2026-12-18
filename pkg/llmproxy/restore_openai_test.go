@@ -68,7 +68,7 @@ func runOpenAIRestorer(r *openaiStreamRestorer, in ...sseEvent) (out []sseEvent,
 
 func TestOpenAIStreamRestorer_ChatContentSplit(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	unchanged := contentDelta("hi ")
 	in := []sseEvent{
 		{Data: chatChunk(`{"role":"assistant","content":""}`, "")},
@@ -123,7 +123,7 @@ func TestOpenAIStreamRestorer_ChatToolCallArgsFlushAtFinish(t *testing.T) {
 		{Data: toolArgsDelta(0, full[cut:cut+4])},
 		{Data: toolArgsDelta(0, full[cut+4:])},
 		// a second tool call whose arguments end in a partial placeholder
-		{Data: toolArgsDelta(1, `{"x":"TIGABOT_SE`)},
+		{Data: toolArgsDelta(1, `{"x":"MURDR_SE`)},
 		{Data: chatChunk(`{}`, "tool_calls")},
 	}
 	out, _ := runOpenAIRestorer(newOpenAIStreamRestorer(secs), in...)
@@ -143,7 +143,7 @@ func TestOpenAIStreamRestorer_ChatToolCallArgsFlushAtFinish(t *testing.T) {
 			// the partial for tool 1 must be folded into this chunk
 			var found bool
 			for _, tc := range p.Choices[0].Delta.ToolCalls {
-				if tc.Index == 1 && tc.Function.Arguments == "TIGABOT_SE" {
+				if tc.Index == 1 && tc.Function.Arguments == "MURDR_SE" {
 					found = true
 				}
 			}
@@ -164,7 +164,7 @@ func TestOpenAIStreamRestorer_ChatToolCallArgsFlushAtFinish(t *testing.T) {
 	if !strings.Contains(parsed.Cmd, "Bearer "+testTokenValue+"'") {
 		t.Errorf("tool 0 args not restored: %q", parsed.Cmd)
 	}
-	if args[1].String() != `{"x":"TIGABOT_SE` {
+	if args[1].String() != `{"x":"MURDR_SE` {
 		t.Errorf("tool 1 args: got %q", args[1].String())
 	}
 }
@@ -177,13 +177,13 @@ func respEvent(name string, fields map[string]any) sseEvent {
 
 func TestOpenAIStreamRestorer_ResponsesDeltaAndDone(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
-	full := "key=" + ph + " then TIGAB"
+	ph := placeholderFor("MURDR_API_KEY")
+	full := "key=" + ph + " then MURDR"
 	in := []sseEvent{
 		respEvent("response.created", map[string]any{"sequence_number": 0, "response": map[string]any{"id": "resp_1"}}),
 		respEvent("response.output_text.delta", map[string]any{"sequence_number": 1, "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": "key=" + ph[:7]}),
 		respEvent("response.output_text.delta", map[string]any{"sequence_number": 2, "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": ph[7:]}),
-		respEvent("response.output_text.delta", map[string]any{"sequence_number": 3, "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": " then TIGAB"}),
+		respEvent("response.output_text.delta", map[string]any{"sequence_number": 3, "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": " then MURDR"}),
 		respEvent("response.output_text.done", map[string]any{"sequence_number": 4, "item_id": "msg_1", "output_index": 0, "content_index": 0, "text": full}),
 		respEvent("response.content_part.done", map[string]any{"sequence_number": 5, "item_id": "msg_1", "part": map[string]any{"type": "output_text", "text": full}}),
 		respEvent("response.output_item.done", map[string]any{"sequence_number": 6, "item": map[string]any{"id": "msg_1", "type": "message", "content": []map[string]any{{"type": "output_text", "text": full}}}}),
@@ -193,7 +193,7 @@ func TestOpenAIStreamRestorer_ResponsesDeltaAndDone(t *testing.T) {
 	if changed[0] {
 		t.Error("response.created must pass through")
 	}
-	want := "key=" + testTigaValue + " then TIGAB"
+	want := "key=" + testTigaValue + " then MURDR"
 	var text strings.Builder
 	for i, ev := range out {
 		if ev.Name == "" {
@@ -217,9 +217,9 @@ func TestOpenAIStreamRestorer_ResponsesDeltaAndDone(t *testing.T) {
 			}
 		}
 		if ev.Name == "response.output_text.done" {
-			// the event just before must be the synthetic delta carrying "TIGAB"
+			// the event just before must be the synthetic delta carrying "MURDR"
 			prev := out[i-1]
-			if prev.Name != "response.output_text.delta" || !bytes.Contains(prev.Data, []byte(`"delta":"TIGAB"`)) {
+			if prev.Name != "response.output_text.delta" || !bytes.Contains(prev.Data, []byte(`"delta":"MURDR"`)) {
 				t.Errorf("expected synthetic delta before .done, got %s %s", prev.Name, prev.Data)
 			}
 			if _, has := top["sequence_number"]; !has {
@@ -271,7 +271,7 @@ func TestOpenAIStreamRestorer_ResponsesFunctionArgs(t *testing.T) {
 }
 
 func TestOpenAIStreamRestorer_NoSecretsIsPassthrough(t *testing.T) {
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	r := newOpenAIStreamRestorer(nil)
 	for _, ev := range []sseEvent{
 		{Data: contentDelta(ph)},

@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/ai"
-	"tiga-bot/pkg/cache"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/testhelper"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/ai"
+	"murdr/pkg/cache"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/testhelper"
+	"murdr/pkg/util"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"

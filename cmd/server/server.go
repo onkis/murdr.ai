@@ -1,4 +1,4 @@
-// Command server is the whole tiga-bot instance in one process: the web
+// Command server is the whole murdr.ai instance in one process: the web
 // server, the LLM proxy, the agent workers, the scheduled-task runner and the
 // cron jobs.
 //
@@ -17,17 +17,17 @@ import (
 	"syscall"
 	"time"
 
-	"tiga-bot/pkg/agentruntime"
-	"tiga-bot/pkg/agentscheduler"
-	"tiga-bot/pkg/cronjobs"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/queue"
-	"tiga-bot/pkg/router"
-	"tiga-bot/pkg/setup"
-	"tiga-bot/pkg/util"
-	"tiga-bot/pkg/views"
+	"murdr/pkg/agentruntime"
+	"murdr/pkg/agentscheduler"
+	"murdr/pkg/cronjobs"
+	"murdr/pkg/database"
+	"murdr/pkg/middleware"
+	"murdr/pkg/model"
+	"murdr/pkg/queue"
+	"murdr/pkg/router"
+	"murdr/pkg/setup"
+	"murdr/pkg/util"
+	"murdr/pkg/views"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -172,7 +172,7 @@ func main() {
 
 	listenErr := make(chan error, 1)
 	go func() {
-		log.Printf("tiga-bot-server %s starting up...", version)
+		log.Printf("murdr-server %s starting up...", version)
 		listenErr <- app.Listen(os.Getenv("PORT"))
 	}()
 

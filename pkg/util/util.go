@@ -8,8 +8,8 @@ import (
 	"log"
 	"math/rand"
 	"strconv"
-	"tiga-bot/pkg/cache"
-	"tiga-bot/pkg/creditusage"
+	"murdr/pkg/cache"
+	"murdr/pkg/creditusage"
 	"time"
 
 	"github.com/google/uuid"

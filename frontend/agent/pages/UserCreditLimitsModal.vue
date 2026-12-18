@@ -41,7 +41,7 @@ ModalWrapper(
 						:class="row.enabled ? 'text-murdr-muted' : 'text-murdr-subtle'"
 					)
 						| {{ row.label }}
-					TgToggle(
+					BaseToggle(
 						:model-value="row.enabled"
 						@changed="toggleField(row.field, $event)"
 					)
@@ -74,12 +74,12 @@ ModalWrapper(
 					| Not enforced &middot; Unlimited
 
 		.flex.gap-x-2.border-t.border-murdr-border.pt-3
-			TgButton.flex-1(
+			AppButton.flex-1(
 				type="standard"
 				@click="close"
 			)
 				span Cancel
-			TgButton.flex-1(
+			AppButton.flex-1(
 				type="primary"
 				@click="handleSave"
 				:disabled="submitting"
@@ -93,9 +93,9 @@ import utc from "dayjs/plugin/utc"
 import timezone from "dayjs/plugin/timezone"
 
 import ModalWrapper from "../components/ModalWrapper.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
-import TgToggle from "../components/tg_base/TgToggle.vue"
-import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import AppButton from "../components/base/AppButton.vue"
+import BaseToggle from "../components/base/BaseToggle.vue"
+import XCircleClose from "../components/base/XCircleClose.vue"
 import {
 	formatCreditsCount,
 	formatDollarInput,
@@ -116,8 +116,8 @@ const CREDIT_WINDOW_TIMEZONE = "America/New_York"
 export default {
 	components: {
 		ModalWrapper,
-		TgButton,
-		TgToggle,
+		AppButton,
+		BaseToggle,
 		XCircleClose
 	},
 	props: {
@@ -278,7 +278,7 @@ export default {
 	font-variant-numeric: tabular-nums;
 }
 
-/* TgToggle's headlessui Switch shows a blue focus ring on click by default. */
+/* BaseToggle's headlessui Switch shows a blue focus ring on click by default. */
 :deep(button[role="switch"]) {
 	--tw-ring-shadow: 0 0 #0000 !important;
 }

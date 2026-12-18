@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"os"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/setup"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/setup"
+	"murdr/pkg/util"
 )
 
 // Instance administration commands:
@@ -93,7 +93,7 @@ func runBackup(args []string) error {
 	util.LoadENV()
 	// Opening would create an empty database here and "back up" nothing.
 	if _, err := os.Stat(database.DataFilePath()); err != nil {
-		return fmt.Errorf("no database at %s (is TIGA_DATA_DIR set?)", database.DataFilePath())
+		return fmt.Errorf("no database at %s (is MURDR_DATA_DIR set?)", database.DataFilePath())
 	}
 	database.ConnectDB()
 	defer database.Close()

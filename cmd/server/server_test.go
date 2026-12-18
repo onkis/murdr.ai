@@ -110,10 +110,11 @@ func TestServerStartupOrder(t *testing.T) {
 }
 
 // A backup run against a data directory with no database (wrong directory,
-// TIGA_DATA_DIR not set) must fail, not create an empty database and copy it.
+// MURDR_DATA_DIR not set) must fail, not create an empty database and copy it.
 func TestBackupRefusesWhenThereIsNoDatabase(t *testing.T) {
 	dataDir := filepath.Join(t.TempDir(), "data")
-	t.Setenv("TIGA_DATA_DIR", dataDir)
+	t.Setenv("MURDR_DATA_DIR", dataDir)
+	t.Setenv("TIGA_DATA_DIR", "")
 	dest := filepath.Join(t.TempDir(), "copy.db")
 
 	err := runBackup([]string{dest})
@@ -121,7 +122,7 @@ func TestBackupRefusesWhenThereIsNoDatabase(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "no database") {
 		t.Fatalf("expected a \"no database\" error, got %v", err)
 	}
-	if _, statErr := os.Stat(filepath.Join(dataDir, "tiga.db")); statErr == nil {
+	if _, statErr := os.Stat(filepath.Join(dataDir, "murdr.db")); statErr == nil {
 		t.Fatal("backup created a database file")
 	}
 	if _, statErr := os.Stat(dest); statErr == nil {

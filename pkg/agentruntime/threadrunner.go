@@ -6,8 +6,8 @@ import (
 	"log"
 	"time"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 
 	"github.com/google/uuid"
 	"gorm.io/datatypes"

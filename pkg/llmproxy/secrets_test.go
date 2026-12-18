@@ -14,7 +14,7 @@ const (
 
 func testSecrets(t *testing.T) []Secret {
 	t.Helper()
-	tiga, ok := NewSecret("TIGA_API_KEY", testTigaValue)
+	tiga, ok := NewSecret("MURDR_API_KEY", testTigaValue)
 	if !ok {
 		t.Fatal("tiga test value should be scrubbable")
 	}
@@ -28,12 +28,12 @@ func testSecrets(t *testing.T) []Secret {
 }
 
 func TestPlaceholderFor_DeterministicAndNeutral(t *testing.T) {
-	a := placeholderFor("TIGA_API_KEY")
-	b := placeholderFor("TIGA_API_KEY")
+	a := placeholderFor("MURDR_API_KEY")
+	b := placeholderFor("MURDR_API_KEY")
 	if a != b {
 		t.Fatalf("placeholder not deterministic: %q vs %q", a, b)
 	}
-	if a != "TIGABOT_SECRET_TIGA_API_KEY" {
+	if a != "MURDR_SECRET_MURDR_API_KEY" {
 		t.Errorf("placeholder: got %q", a)
 	}
 	for _, r := range a {
@@ -78,14 +78,14 @@ func TestNewSecret_Guard(t *testing.T) {
 
 func TestScrubRequest_AndRestoreBytes_RoundTrip(t *testing.T) {
 	secs := testSecrets(t)
-	body := []byte(`{"messages":[{"role":"user","content":"TIGA_API_KEY=` + testTigaValue +
+	body := []byte(`{"messages":[{"role":"user","content":"MURDR_API_KEY=` + testTigaValue +
 		`\n{\"apiKey\":\"` + testTokenValue + `\"}"}]}`)
 
 	scrubbed := scrubRequest(body, secs)
 	if bytes.Contains(scrubbed, []byte(testTigaValue)) || bytes.Contains(scrubbed, []byte(testTokenValue)) {
 		t.Fatalf("scrubbed body still contains a secret: %s", scrubbed)
 	}
-	if !bytes.Contains(scrubbed, []byte("TIGABOT_SECRET_TIGA_API_KEY")) || !bytes.Contains(scrubbed, []byte("TIGABOT_SECRET_PROXY_TOKEN")) {
+	if !bytes.Contains(scrubbed, []byte("MURDR_SECRET_MURDR_API_KEY")) || !bytes.Contains(scrubbed, []byte("MURDR_SECRET_PROXY_TOKEN")) {
 		t.Fatalf("scrubbed body missing placeholders: %s", scrubbed)
 	}
 	if got := restoreBytes(scrubbed, secs); !bytes.Equal(got, body) {
@@ -160,7 +160,7 @@ func drive(r *streamReplacer, s string, cuts ...int) string {
 
 func TestStreamReplacer_SplitAtEveryBoundary(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	in := "use " + ph + " now"
 	want := "use " + testTigaValue + " now"
 	for i := 0; i <= len(in); i++ {
@@ -177,7 +177,7 @@ func TestStreamReplacer_SplitAtEveryBoundary(t *testing.T) {
 
 func TestStreamReplacer_SharedPrefixTwoPlaceholders(t *testing.T) {
 	secs := testSecrets(t)
-	in := "a=" + placeholderFor("TIGA_API_KEY") + " b=" + placeholderFor("PROXY_TOKEN") + "!"
+	in := "a=" + placeholderFor("MURDR_API_KEY") + " b=" + placeholderFor("PROXY_TOKEN") + "!"
 	want := "a=" + testTigaValue + " b=" + testTokenValue + "!"
 	// split inside the shared prefix of each placeholder
 	if got := drive(newStreamReplacer(secs), in, 5, 12, len(in)-8); got != want {
@@ -188,20 +188,20 @@ func TestStreamReplacer_SharedPrefixTwoPlaceholders(t *testing.T) {
 func TestStreamReplacer_FalseStartReleased(t *testing.T) {
 	secs := testSecrets(t)
 	r := newStreamReplacer(secs)
-	if got := r.Write("TIGABOT_SECRET_NOPE"); got != "TIGABOT_SECRET_NOPE" {
+	if got := r.Write("MURDR_SECRET_NOPE"); got != "MURDR_SECRET_NOPE" {
 		t.Errorf("false start not released: %q", got)
 	}
 	if r.Held() {
 		t.Error("nothing should be held after a definite mismatch")
 	}
 	r = newStreamReplacer(secs)
-	if got := r.Write("go T"); got != "go " {
-		t.Errorf("expected 'T' held, got %q", got)
+	if got := r.Write("go M"); got != "go " {
+		t.Errorf("expected 'M' held, got %q", got)
 	}
 	if !r.Held() {
 		t.Error("expected Held()")
 	}
-	if got := r.Write("o"); got != "To" {
+	if got := r.Write("o"); got != "Mo" {
 		t.Errorf("expected release on mismatch, got %q", got)
 	}
 }
@@ -209,7 +209,7 @@ func TestStreamReplacer_FalseStartReleased(t *testing.T) {
 func TestStreamReplacer_FlushEmitsPartialRaw(t *testing.T) {
 	secs := testSecrets(t)
 	r := newStreamReplacer(secs)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	if got := r.Write(ph[:10]); got != "" {
 		t.Errorf("partial should be held, got %q", got)
 	}
@@ -238,7 +238,7 @@ func TestStreamReplacer_NoRescanOfReplacedOutput(t *testing.T) {
 
 func TestStreamReplacer_NoSecretsIsIdentity(t *testing.T) {
 	r := newStreamReplacer(nil)
-	if got := r.Write("TIGABOT_SECRET_TIGA_API_KEY"); got != "TIGABOT_SECRET_TIGA_API_KEY" {
+	if got := r.Write("MURDR_SECRET_MURDR_API_KEY"); got != "MURDR_SECRET_MURDR_API_KEY" {
 		t.Errorf("got %q", got)
 	}
 	if r.Held() {

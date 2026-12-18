@@ -1,4 +1,4 @@
-package tigabackend
+package murdrbackend
 
 import (
 	"context"
@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/llmproxy"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/database"
+	"murdr/pkg/llmproxy"
+	"murdr/pkg/model"
+	"murdr/pkg/testhelper"
 
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -37,7 +37,7 @@ func TestLoadSecrets_CrossOrgTigaKeyNotLoaded(t *testing.T) {
 	foreign := model.ApiKey{OrgId: orgB.Org.ID, UserId: orgB.Users[0].ID}
 	require.NoError(t, db.Create(&foreign).Error)
 	foreignKey := foreign.Key
-	_, scrubbable := llmproxy.NewSecret("TIGA_API_KEY", foreignKey)
+	_, scrubbable := llmproxy.NewSecret("MURDR_API_KEY", foreignKey)
 	require.True(t, scrubbable, "fixture key must be scrubbable so a leak would be visible")
 
 	/* Org A's agent is (mis)configured to point at org B's key. */
@@ -58,7 +58,7 @@ func TestLoadSecrets_CrossOrgTigaKeyNotLoaded(t *testing.T) {
 		require.Len(t, secrets, 1)
 		require.Equal(t, "PROXY_TOKEN", secrets[0].Name)
 		for _, s := range secrets {
-			require.NotEqual(t, "TIGA_API_KEY", s.Name)
+			require.NotEqual(t, "MURDR_API_KEY", s.Name)
 			require.NotEqual(t, foreignKey, s.Value)
 		}
 	})
@@ -81,7 +81,7 @@ func TestLoadSecrets_CrossOrgTigaKeyNotLoaded(t *testing.T) {
 		require.Len(t, secrets, 2)
 		var got string
 		for _, s := range secrets {
-			if s.Name == "TIGA_API_KEY" {
+			if s.Name == "MURDR_API_KEY" {
 				got = s.Value
 			}
 		}
@@ -117,7 +117,7 @@ func TestLoadSecrets_UserSecrets(t *testing.T) {
 	}
 	require.NotNil(t, found, "user secret not loaded: %+v", secrets)
 	require.Equal(t, value, found.Value)
-	require.Equal(t, "TIGABOT_SECRET_USER_GITHUB_TOKEN", found.Placeholder)
+	require.Equal(t, "MURDR_SECRET_USER_GITHUB_TOKEN", found.Placeholder)
 
 	cfg.Settings.Secrets = append(cfg.Settings.Secrets, model.AgentSecret{Name: "BROKEN", ValueEnc: "enc:not-base64!"})
 	require.NoError(t, db.Model(&cfg).Update("settings", cfg.Settings).Error)

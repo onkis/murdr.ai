@@ -6,10 +6,10 @@ import (
 	"io"
 	"testing"
 
-	"tiga-bot/pkg/agentruntime"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/agentruntime"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/testhelper"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"

@@ -45,7 +45,7 @@
 							@keydown="onDollarKeydown"
 							@input="onBudgetInput"
 						)
-				TgButton(
+				AppButton(
 					type="primary"
 					:disabled="savingBudget || !budgetChanged"
 					@click="saveBudget"
@@ -79,12 +79,12 @@
 						.flex.items-center.gap-x-3(v-if="isConfigured(p.name)")
 							span.text-sm.text-murdr-muted.font-mono {{ providerHint(p.name) }}
 							template(v-if="!editing[p.name]")
-								TgButton(
+								AppButton(
 									:id="`replace${p.id}${p.noun}`"
 									type="standard"
 									@click="startEditing(p.name)"
 								) Replace
-								TgButton(
+								AppButton(
 									:id="`remove${p.id}${p.noun}`"
 									type="dangerOutline"
 									:disabled="savingProvider === p.name"
@@ -120,13 +120,13 @@
 								autocomplete="new-password"
 								v-model="apiKeyForms[p.name]"
 							)
-						TgButton(
+						AppButton(
 							:id="`save${p.id}${p.noun}`"
 							type="primary"
 							:disabled="savingProvider === p.name || !formComplete(p.name)"
 							@click="saveProvider(p.name)"
 						) {{ savingProvider === p.name ? "Saving…" : "Save" }}
-						TgButton(
+						AppButton(
 							v-if="editing[p.name]"
 							:id="`cancel${p.id}${p.noun}`"
 							type="standard"
@@ -148,7 +148,7 @@
 					div
 						.text-sm.font-medium.text-murdr-bone {{ job.label }}
 						.text-xs.text-murdr-muted {{ job.description }}
-					TgButton(
+					AppButton(
 						type="standard"
 						:disabled="runningJob === job.path"
 						@click="runJob(job)"

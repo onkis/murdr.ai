@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd/api"
 )
 
 const (

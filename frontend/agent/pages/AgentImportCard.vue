@@ -18,7 +18,7 @@
 			multiple
 			@change="handleFilesChosen"
 		)
-		TgButton(
+		AppButton(
 			type="primaryOutline"
 			:disabled="reading || importing"
 			@click="$refs.fileInput.click()"
@@ -26,7 +26,7 @@
 			span {{ reading ? "Reading…" : "Choose export file" }}
 		template(v-if="summary && !finished")
 			.import-summary.text-sm.text-murdr-muted {{ summaryLabel }}
-			TgButton(
+			AppButton(
 				type="primary"
 				:disabled="importing || !summary.conversations"
 				@click="handleImport"

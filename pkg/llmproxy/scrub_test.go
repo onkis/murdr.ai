@@ -83,7 +83,7 @@ func assertNoDecodedSecret(t *testing.T, body []byte, secret string) {
 
 func TestScrubRequest_UnicodeEscapedSecret(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	cases := []struct {
 		name string
 		enc  string
@@ -94,10 +94,10 @@ func TestScrubRequest_UnicodeEscapedSecret(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			body := []byte(`{"messages":[{"role":"user","content":"TIGA_API_KEY=` + tc.enc + `"}]}`)
+			body := []byte(`{"messages":[{"role":"user","content":"MURDR_API_KEY=` + tc.enc + `"}]}`)
 			got := scrubRequest(body, secs)
 			assertNoDecodedSecret(t, got, testTigaValue)
-			want := `{"messages":[{"role":"user","content":"TIGA_API_KEY=` + ph + `"}]}`
+			want := `{"messages":[{"role":"user","content":"MURDR_API_KEY=` + ph + `"}]}`
 			if string(got) != want {
 				t.Errorf("got  %s\nwant %s", got, want)
 			}
@@ -107,7 +107,7 @@ func TestScrubRequest_UnicodeEscapedSecret(t *testing.T) {
 
 func TestScrubRequest_LiteralAndEscapedInOneString(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	body := []byte(`{"content":"a=` + testTigaValue + ` b=` + escapeOne(testTigaValue, 'K', false) + `"}`)
 	got := scrubRequest(body, secs)
 	assertNoDecodedSecret(t, got, testTigaValue)
@@ -118,10 +118,10 @@ func TestScrubRequest_LiteralAndEscapedInOneString(t *testing.T) {
 
 func TestScrubRequest_NestedSerializedToolOutput(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 
 	t.Run("escaped inside a serialized tool result", func(t *testing.T) {
-		inner := `{"stdout":"TIGA_API_KEY=` + escapeOne(testTigaValue, 'A', false) + `","exit":0}`
+		inner := `{"stdout":"MURDR_API_KEY=` + escapeOne(testTigaValue, 'A', false) + `","exit":0}`
 		body := []byte(`{"messages":[{"role":"tool","content":` + jsonString(t, inner) + `}]}`)
 		got := scrubRequest(body, secs)
 		assertNoDecodedSecret(t, got, testTigaValue)
@@ -141,7 +141,7 @@ func TestScrubRequest_NestedSerializedToolOutput(t *testing.T) {
 		if err := json.Unmarshal([]byte(msg.Messages[0].Content), &tool); err != nil {
 			t.Fatalf("inner tool output no longer valid JSON: %v\n%s", err, msg.Messages[0].Content)
 		}
-		if tool.Stdout != "TIGA_API_KEY="+ph || tool.Exit != 0 {
+		if tool.Stdout != "MURDR_API_KEY="+ph || tool.Exit != 0 {
 			t.Errorf("inner tool output: %+v", tool)
 		}
 	})
@@ -195,7 +195,7 @@ func TestScrubRequest_NestedSerializedToolOutput(t *testing.T) {
 
 func TestScrubRequest_OnlyTheMatchingTokenChanges(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	prefix := `{"model":"claude-sonnet-4-6","thinking":{"type":"enabled","budget_tokens":1024,"block_binding":{"id":"b\/1"}},` +
 		`"messages":[{"role":"assistant","content":[{"type":"thinking","thinking":"caf\u00e9 \/ plan","signature":"c2ln\/bmF0dXJl=="},` +
 		`{"type":"text","text":"id 12345678901234567890 caf\u00e9 \/ ok"}]},{"role":"user","content":`
@@ -211,7 +211,7 @@ func TestScrubRequest_OnlyTheMatchingTokenChanges(t *testing.T) {
 
 func TestScrubRequest_OpaqueFieldsUntouched(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	esc := escapeOne(testTigaValue, 'A', false)
 	check := func(t *testing.T, body, want string) {
 		t.Helper()
@@ -263,7 +263,7 @@ func TestScrubRequest_OpaqueFieldsUntouched(t *testing.T) {
 // agent produced and must be scrubbed.
 func TestScrubRequest_ProtocolShapesOutsideProtocolPathsAreScrubbed(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	esc := escapeOne(testTigaValue, 'A', false)
 	check := func(t *testing.T, body, want string) {
 		t.Helper()
@@ -354,7 +354,7 @@ func TestScrubRequest_ProtocolShapesOutsideProtocolPathsAreScrubbed(t *testing.T
 // "data", "signature" and friends, and it must be scanned like any other text.
 func TestScrubRequest_ToolOutputScannedRegardlessOfFieldNames(t *testing.T) {
 	const raw = "TESTSECRET123"
-	sec, ok := NewSecret("TIGA_API_KEY", raw)
+	sec, ok := NewSecret("MURDR_API_KEY", raw)
 	if !ok {
 		t.Fatal("test secret should be scrubbable")
 	}
@@ -426,7 +426,7 @@ func TestScrubRequest_ToolOutputScannedRegardlessOfFieldNames(t *testing.T) {
 // as a property name is scrubbed whether it appears literally or escaped.
 func TestScrubRequest_EscapedKeysScrubbed(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	esc := escapeOne(testTigaValue, 'A', false)
 	check := func(t *testing.T, body, want string) {
 		t.Helper()

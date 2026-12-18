@@ -9,17 +9,17 @@ const MAX_BODY_CHARS = 2000
 type Kind = "update" | "decision" | "claim" | "warning"
 
 async function post(args: { kind: Kind; body: string }): Promise<string> {
-  const base = (process.env.TIGA_BASE ?? "").replace(/\/+$/, "")
-  const key = process.env.TIGA_API_KEY ?? ""
-  if (!base) return "Error: TIGA_BASE is not set in this sandbox"
-  if (!key) return "Error: TIGA_API_KEY is not set in this sandbox"
+  const base = (process.env.MURDR_BASE ?? "").replace(/\/+$/, "")
+  const key = process.env.MURDR_API_KEY ?? ""
+  if (!base) return "Error: MURDR_BASE is not set in this sandbox"
+  if (!key) return "Error: MURDR_API_KEY is not set in this sandbox"
   const body = (args.body ?? "").trim()
   if (!body) return "Error: `body` is required"
   if (body.length > MAX_BODY_CHARS) return `Error: \`body\` must be at most ${MAX_BODY_CHARS} characters`
 
   const res = await fetch(`${base}/api/v1/agent/board`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Tiga-Auth": key },
+    headers: { "Content-Type": "application/json", "X-Murdr-Auth": key },
     body: JSON.stringify({ kind: args.kind, body }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
@@ -50,7 +50,7 @@ async function text(run: () => Promise<string> | string) {
 
 export default function (pi: ExtensionAPI) {
   pi.registerTool({
-    name: "tiga_board_post",
+    name: "murdr_board_post",
     label: "Board post",
     description: `Post a short update to your working group's shared board. Every member sees recent posts at the start of each run.
 

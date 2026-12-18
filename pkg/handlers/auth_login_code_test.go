@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/handlers"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/database"
+	"murdr/pkg/handlers"
+	"murdr/pkg/middleware"
+	"murdr/pkg/model"
+	"murdr/pkg/testhelper"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/extractors"

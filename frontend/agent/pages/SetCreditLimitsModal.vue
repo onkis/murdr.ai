@@ -31,7 +31,7 @@ ModalWrapper(
 						| Toggle to lock or unlock spending limits for all selected agents
 					template(v-else)
 						| Only agent admins can change these limits while locked
-			TgToggle(
+			BaseToggle(
 				:model-value="locked"
 				@changed="toggleLocked($event)"
 			)
@@ -48,7 +48,7 @@ ModalWrapper(
 						:style="{ color: row.labelColor }"
 					)
 						| {{ row.label }}
-					TgToggle(
+					BaseToggle(
 						:model-value="row.enabled"
 						@changed="toggleField(row.field, $event)"
 					)
@@ -86,12 +86,12 @@ ModalWrapper(
 					| {{ row.belowText }}
 
 		.flex.gap-x-2.border-t.border-murdr-border.pt-3
-			TgButton.flex-1(
+			AppButton.flex-1(
 				type="standard"
 				@click="close"
 			)
 				span Cancel
-			TgButton.flex-1(
+			AppButton.flex-1(
 				type="primary"
 				@click="handleSave"
 				:disabled="!canSave || submitting"
@@ -105,9 +105,9 @@ import utc from "dayjs/plugin/utc"
 import timezone from "dayjs/plugin/timezone"
 
 import ModalWrapper from "../components/ModalWrapper.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
-import TgToggle from "../components/tg_base/TgToggle.vue"
-import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import AppButton from "../components/base/AppButton.vue"
+import BaseToggle from "../components/base/BaseToggle.vue"
+import XCircleClose from "../components/base/XCircleClose.vue"
 import {
 	formatCreditsCount,
 	formatDollarInput,
@@ -151,8 +151,8 @@ function initField (stored, enabledStored, fallbackWhenOff, isBulk) {
 export default {
 	components: {
 		ModalWrapper,
-		TgButton,
-		TgToggle,
+		AppButton,
+		BaseToggle,
 		XCircleClose
 	},
 	props: {
@@ -397,7 +397,7 @@ export default {
 	font-variant-numeric: tabular-nums;
 }
 
-/* TgToggle's headlessui Switch shows a blue focus ring on click by default —
+/* BaseToggle's headlessui Switch shows a blue focus ring on click by default —
    drop it here rather than in the shared component, which other pages may
    still want it on. */
 :deep(button[role="switch"]) {

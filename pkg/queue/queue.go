@@ -9,9 +9,9 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/util"
 	"time"
 
 	"github.com/google/uuid"

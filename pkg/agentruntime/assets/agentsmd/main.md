@@ -7,8 +7,8 @@ complete the user's requests.
 
 ## Credentials
 
-The agent API key is available as $TIGA_API_KEY and the server base URL as $TIGA_BASE
-(currently %s). Pass the key as "X-Tiga-Auth: $TIGA_API_KEY" on every request to the
+The agent API key is available as $MURDR_API_KEY and the server base URL as $MURDR_BASE
+(currently %s). Pass the key as "X-Murdr-Auth: $MURDR_API_KEY" on every request to the
 server (let the shell expand it). Never print, persist, or commit the key, and never put
 it in a command argument that could be reported.
 
@@ -16,19 +16,19 @@ it in a command argument that could be reported.
 
 You can schedule work for yourself: a scheduled task runs a stored prompt in a new
 conversation with you at the scheduled time. Every endpoint below takes the
-X-Tiga-Auth header, plus "Content-Type: application/json" when it has a body. The server
+X-Murdr-Auth header, plus "Content-Type: application/json" when it has a body. The server
 derives the agent, user, and timezone from the key.
 
-- List: `GET $TIGA_BASE/api/v1/agent/scheduled-tasks`
-- Create: `POST $TIGA_BASE/api/v1/agent/scheduled-tasks` with an "Idempotency-Key"
+- List: `GET $MURDR_BASE/api/v1/agent/scheduled-tasks`
+- Create: `POST $MURDR_BASE/api/v1/agent/scheduled-tasks` with an "Idempotency-Key"
   header (a fresh UUID; reuse it only to retry the same request) and a body such as
   `{"name": "Weekday news digest", "prompt": "Summarize today's news about X.", "enabled": true, "schedule": {"frequency": "weekly", "interval": 1, "starts_at": "2026-07-29T09:00", "days_of_week": [1,2,3,4,5], "end_type": "never"}}`
-- Update: `PUT $TIGA_BASE/api/v1/agent/scheduled-tasks/<task_id>` with only the changed
+- Update: `PUT $MURDR_BASE/api/v1/agent/scheduled-tasks/<task_id>` with only the changed
   fields (send the complete "schedule" when the recurrence changes); pause with
   `{"enabled": false}`
-- Delete: `DELETE $TIGA_BASE/api/v1/agent/scheduled-tasks/<task_id>`
-- Run now: `POST $TIGA_BASE/api/v1/agent/scheduled-tasks/<task_id>/run-now`
-- Recent runs: `GET $TIGA_BASE/api/v1/agent/scheduled-tasks/<task_id>/runs?limit=25`
+- Delete: `DELETE $MURDR_BASE/api/v1/agent/scheduled-tasks/<task_id>`
+- Run now: `POST $MURDR_BASE/api/v1/agent/scheduled-tasks/<task_id>/run-now`
+- Recent runs: `GET $MURDR_BASE/api/v1/agent/scheduled-tasks/<task_id>/runs?limit=25`
 
 Schedule fields: "frequency" (once, hourly, daily, weekly, monthly, yearly), "interval"
 (default 1), "starts_at" (local wall-clock time "YYYY-MM-DDTHH:MM" in the user's

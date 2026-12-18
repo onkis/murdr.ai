@@ -84,12 +84,12 @@ ModalWrapper(
 				)
 
 		.flex.gap-x-2
-			TgButton.flex-1(
+			AppButton.flex-1(
 				type="standard"
 				@click="close"
 			)
 				span Cancel
-			TgButton.flex-1(
+			AppButton.flex-1(
 				type="primary"
 				@click="handleApply"
 				:disabled="!selectedModel || submitting"
@@ -102,15 +102,15 @@ import { ChevronRightIcon } from "@heroicons/vue/20/solid"
 
 import ModalWrapper from "../components/ModalWrapper.vue"
 import FormInput from "../components/FormInput.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
-import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import AppButton from "../components/base/AppButton.vue"
+import XCircleClose from "../components/base/XCircleClose.vue"
 import { AGENT_MODELS, DEFAULT_MODEL, groupModelsByProvider } from "./models.js"
 
 export default {
 	components: {
 		ModalWrapper,
 		FormInput,
-		TgButton,
+		AppButton,
 		XCircleClose,
 		ChevronRightIcon
 	},

@@ -133,13 +133,13 @@ func TestProxy_OpenRouterResponses_RecordsCostFromCompletedEvent(t *testing.T) {
 
 func TestProxy_OpenRouter_ScrubsSecretsAndRestoresThem(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	up := newFakeOpenRouter(t, "application/json",
 		`{"id":"gen-1","model":"x/y","choices":[{"message":{"role":"assistant","content":"key=`+ph+`"}}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2,"cost":0.001}}`)
 	fb := &fakeBackend{secrets: secs}
 
 	status, body := proxyPost(t, fb, "/llm-proxy/openrouter/v1/chat/completions",
-		`{"model":"x/y","messages":[{"role":"user","content":"TIGA_API_KEY=`+testTigaValue+`"}]}`)
+		`{"model":"x/y","messages":[{"role":"user","content":"MURDR_API_KEY=`+testTigaValue+`"}]}`)
 	if status != 200 {
 		t.Fatalf("status %d: %s", status, body)
 	}

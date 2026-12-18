@@ -6,10 +6,10 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"tiga-bot/pkg/cache"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/cache"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/util"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -35,10 +35,14 @@ func setApiKeyLocals(c fiber.Ctx, user model.User, role model.Role, agentId uuid
 }
 
 // RequireApiKey authenticates a sandbox calling back with its agent's key
-// (X-Tiga-Auth). Only keys bound to an agent are accepted (401 otherwise),
-// and only on the fixed agent scope in agentkeyscope.go (403 otherwise).
+// (X-Murdr-Auth, with legacy X-Tiga-Auth fallback). Only keys bound to an agent
+// are accepted (401 otherwise), and only on the fixed agent scope in
+// agentkeyscope.go (403 otherwise).
 func RequireApiKey(c fiber.Ctx) error {
-	authToken := c.Get("X-Tiga-Auth")
+	authToken := c.Get("X-Murdr-Auth")
+	if authToken == "" {
+		authToken = c.Get("X-Tiga-Auth")
+	}
 	if authToken == "" {
 		return c.SendStatus(401)
 	}

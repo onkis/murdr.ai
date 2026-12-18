@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"tiga-bot/pkg/oidcauth"
+	"murdr/pkg/oidcauth"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"

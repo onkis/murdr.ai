@@ -5,16 +5,16 @@ const REQUEST_TIMEOUT_MS = 30_000
 const MAX_ERROR_BODY_CHARS = 800
 
 async function delegate(args: { agent: string; task: string; expected_output?: string }): Promise<string> {
-  const base = (process.env.TIGA_BASE ?? "").replace(/\/+$/, "")
-  const key = process.env.TIGA_API_KEY ?? ""
-  const threadId = process.env.TIGA_THREAD_ID ?? ""
-  if (!base) return "Error: TIGA_BASE is not set in this sandbox"
-  if (!key) return "Error: TIGA_API_KEY is not set in this sandbox"
-  if (!threadId) return "Error: TIGA_THREAD_ID is not set in this sandbox"
+  const base = (process.env.MURDR_BASE ?? "").replace(/\/+$/, "")
+  const key = process.env.MURDR_API_KEY ?? ""
+  const threadId = process.env.MURDR_THREAD_ID ?? ""
+  if (!base) return "Error: MURDR_BASE is not set in this sandbox"
+  if (!key) return "Error: MURDR_API_KEY is not set in this sandbox"
+  if (!threadId) return "Error: MURDR_THREAD_ID is not set in this sandbox"
 
   const res = await fetch(`${base}/api/v1/agent/delegations`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Tiga-Auth": key },
+    headers: { "Content-Type": "application/json", "X-Murdr-Auth": key },
     body: JSON.stringify({
       agent: args.agent,
       task: args.task,
@@ -54,7 +54,7 @@ async function text(run: () => Promise<string> | string) {
 
 export default function (pi: ExtensionAPI) {
   pi.registerTool({
-    name: "tiga_delegate_task",
+    name: "murdr_delegate_task",
     label: "Delegate task",
     description: `Hand a task to a specialist in your working group. The specialist works on it in its own sandbox with its own tools; the result comes back to you later as a new message in this conversation.
 

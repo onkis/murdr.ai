@@ -9,12 +9,12 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"tiga-bot/pkg/cache"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/scrapingbee"
-	"tiga-bot/pkg/testhelper"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/cache"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/scrapingbee"
+	"murdr/pkg/testhelper"
+	"murdr/pkg/util"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"

@@ -24,9 +24,9 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"gorm.io/gorm"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/sandboxd/api"
 )
 
 // A sandbox is one container on its own network, created through the Docker
@@ -63,20 +63,20 @@ const (
 	sandboxSELinuxDisableEnvVar = "SANDBOX_SELINUX_DISABLE"
 
 	// sandboxLabel marks a sandbox's container and network; the value is the sandbox name.
-	sandboxLabel = "tiga.sandbox"
-	// sandboxPeerLabel marks the tiga-bot containers that talk to sandboxes; the
+	sandboxLabel = "murdr.sandbox"
+	// sandboxPeerLabel marks the murdr.ai containers that talk to sandboxes; the
 	// value is the peer's role. docker-compose.yml sets it.
-	sandboxPeerLabel = "tiga.sandbox-peer"
-	// sandboxInstanceLabel names the tiga-bot instance a sandbox belongs to.
+	sandboxPeerLabel = "murdr.sandbox-peer"
+	// sandboxInstanceLabel names the murdr.ai instance a sandbox belongs to.
 	// Two instances can share one engine (a compose stack and a test run, say);
 	// the reaper and the network reconcile only touch their own instance's sandboxes.
-	sandboxInstanceLabel = "tiga.instance"
+	sandboxInstanceLabel = "murdr.instance"
 	peerRoleServer       = "server"
 
 	// sandboxServerAlias is the name a sandbox uses for the server.
-	sandboxServerAlias = "tiga-server"
+	sandboxServerAlias = "murdr-server"
 	sandboxAPIPort     = api.Port
-	sandboxNetPrefix   = "tiga-sbx-"
+	sandboxNetPrefix   = "murdr-sbx-"
 
 	// Each sandbox network is a /28. Host numbers inside it:
 	sandboxSubnetBits = 28

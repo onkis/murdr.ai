@@ -4,14 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"tiga-bot/pkg/creditusage"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/creditusage"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 
 	"log"
 	"math"
 	"strings"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/util"
 
 	"github.com/google/uuid"
 	"github.com/sashabaranov/go-openai"

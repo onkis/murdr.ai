@@ -24,7 +24,7 @@
 					.flex.items-start.justify-between.gap-x-3
 						.text-sm.font-semibold.text-murdr-bone.truncate.min-w-0 {{ task.name }}
 						.scheduled-task-actions.flex-none.flex.items-center.gap-x-2
-							TigaLabsToggle(
+							ToggleSwitch(
 								size="small"
 								:model-value="task.enabled"
 								:is-enabled="!savingTaskId"
@@ -148,14 +148,14 @@
 				)
 			.flex.items-center.justify-between
 				label.text-xs.font-medium.text-murdr-muted Enabled
-				TigaLabsToggle(
+				ToggleSwitch(
 					size="small"
 					v-model="form.enabled"
 				)
 			.rounded-xl.border.border-murdr-border.p-3.flex.flex-col.gap-y-3(class="bg-murdr-feather/60")
 				.flex.items-center.justify-between
 					label.text-xs.font-medium.text-murdr-muted Notify me when complete
-					TigaLabsToggle(
+					ToggleSwitch(
 						size="small"
 						v-model="form.notification.enabled"
 					)
@@ -188,7 +188,7 @@
 						:no-min-width="true"
 						:use-fixed="true"
 					)
-			TgButton.w-full(
+			AppButton.w-full(
 				v-if="form.schedule.repeat === 'custom'"
 				type="primaryOutline"
 				@click.prevent="openCustomRecurrence"
@@ -219,12 +219,12 @@
 						min="1"
 					)
 			.flex.items-center.justify-end.gap-x-2
-				TgButton(
+				AppButton(
 					type="standard"
 					@click.prevent="resetForm"
 				)
 					span Reset
-				TgButton(
+				AppButton(
 					type="primary"
 					:disabled="saving"
 					@click.prevent="saveTask"
@@ -242,8 +242,8 @@ import {
 } from "@heroicons/vue/24/outline"
 import { inject } from "vue"
 import SelectDropdown from "../components/SelectDropdown.vue"
-import TigaLabsToggle from "../components/TigaLabsToggle.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
+import ToggleSwitch from "../components/ToggleSwitch.vue"
+import AppButton from "../components/base/AppButton.vue"
 import CustomRecurrenceModal from "./CustomRecurrenceModal.vue"
 
 export const SCHEDULE_POLL_INTERVAL_MS = 5000
@@ -438,8 +438,8 @@ export default {
 		PencilSquareIcon,
 		PlayIcon,
 		SelectDropdown,
-		TigaLabsToggle,
-		TgButton,
+		ToggleSwitch,
+		AppButton,
 		TrashIcon
 	},
 	props: {

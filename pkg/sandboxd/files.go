@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"syscall"
 
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd/api"
 )
 
 // defaultFileMode is the mode of a written file when the request names none.

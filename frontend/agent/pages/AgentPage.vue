@@ -45,7 +45,7 @@
 			)
 				//- Typing here swaps the conversation for the threads that match.
 				.agent-thread-search.w-64(@keydown.esc="clearThreadSearch")
-					TigaLabsSearchInput(
+					SearchInput(
 						ref="threadSearchInput"
 						v-model="threadSearch"
 						input-id="agent-thread-search"
@@ -53,19 +53,19 @@
 						:debounce-delay="300"
 						:should-justify-right="false"
 					)
-				TgButton(
+				AppButton(
 					type="standard"
 					:disabled="isDraft"
 					@click="handleClearHistory"
 				)
 					span Clear History
-				TgButton(
+				AppButton(
 					v-if="_canManage(agent)"
 					type="standard"
 					@click="openEditModal(agent)"
 				)
 					span Edit Agent
-				TgButton(
+				AppButton(
 					v-if="_canManage(agent)"
 					type="dangerOutline"
 					@click="handleDestroyAgent(agent.id)"
@@ -125,7 +125,7 @@
 		.text-center
 			.font-display.text-3xl.font-bold.text-murdr-bone No agents yet
 			.text-sm.text-murdr-muted.mt-2 Create your first agent to start a conversation.
-			TgButton.mt-5(type="primary" @click="openCreateModal")
+			AppButton.mt-5(type="primary" @click="openCreateModal")
 				span New Agent
 
 	.flex-auto.ml-72.min-h-0.overflow-hidden.flex.flex-col(
@@ -462,13 +462,13 @@
 							v-if="deletingSecret === secret.name"
 						)
 						template(v-else)
-							TgButton(
+							AppButton(
 								type="primaryOutline"
 								:disabled="!canEditSecrets"
 								@click="startReplaceSecret(secret)"
 							)
 								span Replace
-							TgButton(
+							AppButton(
 								type="dangerOutline"
 								:disabled="!canEditSecrets"
 								@click="handleDeleteSecret(secret)"
@@ -519,13 +519,13 @@
 							class="py-1.5 focus:border-murdr-violet focus:ring-murdr-violet"
 						)
 					.flex.items-center.gap-x-2
-						TgButton(
+						AppButton(
 							type="primary"
 							:disabled="!canSubmitSecret"
 							@click="handleSaveSecret"
 						)
 							span {{ savingSecret ? "Saving…" : (secretFormIsReplace ? "Save" : "Add Secret") }}
-						TgButton(
+						AppButton(
 							v-if="secretFormIsReplace"
 							type="secondary"
 							:disabled="savingSecret"
@@ -588,7 +588,7 @@ import AttachmentTextarea from "./AttachmentTextarea.vue"
 import AgentThreadSidebar from "./AgentThreadSidebar.vue"
 import AgentThreadSearchResults from "./AgentThreadSearchResults.vue"
 import AgentImportCard from "./AgentImportCard.vue"
-import TigaLabsSearchInput from "../components/TigaLabsSearchInput.vue"
+import SearchInput from "../components/SearchInput.vue"
 import EditAgentModal from "./EditAgentModal.vue"
 import { formatSize } from "./fileSize.js"
 import NewAgentModal from "./NewAgentModal.vue"
@@ -1052,7 +1052,7 @@ export default {
 		AgentThreadSidebar,
 		AgentThreadSearchResults,
 		AgentImportCard,
-		TigaLabsSearchInput,
+		SearchInput,
 		UsageMetrics,
 		ScheduledTasksPanel,
 

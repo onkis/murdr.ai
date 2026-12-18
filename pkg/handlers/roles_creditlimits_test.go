@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/cache"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/handlers"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/cache"
+	"murdr/pkg/database"
+	"murdr/pkg/handlers"
+	"murdr/pkg/model"
+	"murdr/pkg/testhelper"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"

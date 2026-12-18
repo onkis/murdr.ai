@@ -1,8 +1,8 @@
 package testhelper
 
 import (
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 )
 
 type SetupOrgAndUsersForTestingResult struct {

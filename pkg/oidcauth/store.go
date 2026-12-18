@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"

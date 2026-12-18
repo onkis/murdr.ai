@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd/api"
 )
 
 // ErrTerminalUnsupported means the sandbox runs a sandboxd from before the

@@ -8,10 +8,10 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/sandboxd/api"
-	"tiga-bot/pkg/util"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/sandboxd/api"
+	"murdr/pkg/util"
 	"time"
 
 	"github.com/google/uuid"
@@ -161,7 +161,7 @@ func RunAgentMessage(ctx context.Context, db *gorm.DB, agentID, threadID, parent
 	// pi keeps the conversation of the thread in a session named after the
 	// thread, so the process sends only the newest message.
 	procName := runProcPrefix + RunnerPi + "-" + uuid.NewString()[:8]
-	env := runProcessEnv(prompt, tigaKey, sandboxTigaBase(), threadID.String(), userSecrets,
+	env := runProcessEnv(prompt, tigaKey, sandboxMurdrBase(), threadID.String(), userSecrets,
 		piEnv(cfg.Settings.Model, threadID.String()))
 	req := runProcessRequest(procName, piRunCmd, env, cfg.Settings.WorkDir, o.processTimeout)
 	// Store the process name BEFORE starting the process, and refuse to
@@ -591,20 +591,20 @@ func insertRunErrorRow(ctx context.Context, db *gorm.DB, cfg *model.AgentConfig,
 	PublishEvent(ctx, threadID, errRow.ID)
 }
 
-// tigaBase returns the public origin from $HOST, normalized by util.PublicHost.
+// murdrBase returns the public origin from $HOST, normalized by util.PublicHost.
 // Use it for links a person opens in a browser.
-func tigaBase() string {
+func murdrBase() string {
 	return util.PublicHost()
 }
 
-// sandboxTigaBase returns the Tiga API base URL a sandbox calls: TIGA_BASE in
+// sandboxMurdrBase returns the murdr.ai API base URL a sandbox calls: MURDR_BASE in
 // the process environment and in AGENTS.md. A sandbox on a network the server
 // has joined calls the server directly; otherwise it uses the public origin.
-func sandboxTigaBase() string {
+func sandboxMurdrBase() string {
 	if base, direct := sandboxServerBase(); direct {
 		return base
 	}
-	return tigaBase()
+	return murdrBase()
 }
 
 // sandboxProxyRoot returns the origin a sandbox uses for the LLM proxy, which
@@ -628,7 +628,7 @@ type toolFlags struct {
 // They go in first, so a built-in variable always wins. Name validation
 // already rejects the built-in names; this order is a second safeguard.
 // harnessEnv holds the variables of the harness itself (see harness.env).
-func runProcessEnv(prompt, tigaKey, tigaBase, threadID string, secrets, harnessEnv map[string]string) map[string]string {
+func runProcessEnv(prompt, agentKey, baseURL, threadID string, secrets, harnessEnv map[string]string) map[string]string {
 	env := make(map[string]string, len(secrets)+len(harnessEnv)+5)
 	for name, value := range secrets {
 		env[name] = value
@@ -637,12 +637,12 @@ func runProcessEnv(prompt, tigaKey, tigaBase, threadID string, secrets, harnessE
 		env[k] = v
 	}
 	for k, v := range map[string]string{
-		"AGENT_PROMPT": prompt,
-		"IS_SANDBOX":   "1",
-		"TIGA_API_KEY": tigaKey,
-		"TIGA_BASE":    tigaBase,
+		"AGENT_PROMPT":  prompt,
+		"IS_SANDBOX":    "1",
+		"MURDR_API_KEY": agentKey,
+		"MURDR_BASE":    baseURL,
 		// The delegate tool reports which conversation its result returns to.
-		"TIGA_THREAD_ID": threadID,
+		"MURDR_THREAD_ID": threadID,
 	} {
 		env[k] = v
 	}
@@ -651,8 +651,8 @@ func runProcessEnv(prompt, tigaKey, tigaBase, threadID string, secrets, harnessE
 
 // prepareSandboxEnv works out what the run needs (credentials, optional tools,
 // instructions), has the harness write its files into the sandbox, and returns
-// the Tiga API key for the process environment.
-func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentConfig) (tigaKey string, err error) {
+// the agent API key for the process environment.
+func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentConfig) (agentKey string, err error) {
 	// Active working-group members get the board tools and digest. A lookup
 	// failure runs the agent as a non-member rather than failing the message.
 	board, berr := model.LoadBoardDigestForAgent(database.DB, cfg.ID)
@@ -686,9 +686,9 @@ func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentC
 		in.ProxyRoot = root
 	}
 
-	// The caller adds tigaKey to the process environment as $TIGA_API_KEY.
+	// The caller adds agentKey to the process environment as $MURDR_API_KEY.
 	// AGENTS.md refers only to the variable and does not contain the key.
-	tigaKey, err = cfg.Settings.TigaAPIKey(database.DB.
+	agentKey, err = cfg.Settings.TigaAPIKey(database.DB.
 		Where("org_id = ?", cfg.OrgId))
 	if err != nil {
 		return "", err
@@ -704,7 +704,7 @@ func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentC
 	if err := writePiFiles(ctx, bx, cfg.Settings.SandboxName, in); err != nil {
 		return "", err
 	}
-	return tigaKey, nil
+	return agentKey, nil
 }
 
 // sandboxFile is one file a harness keeps in step with the run.

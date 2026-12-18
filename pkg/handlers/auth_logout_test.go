@@ -5,8 +5,8 @@ import (
 	"net/url"
 	"testing"
 
-	"tiga-bot/pkg/handlers"
-	"tiga-bot/pkg/middleware"
+	"murdr/pkg/handlers"
+	"murdr/pkg/middleware"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/session"

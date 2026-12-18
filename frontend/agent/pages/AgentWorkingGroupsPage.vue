@@ -11,7 +11,7 @@
 			)
 				| Org admin
 			.flex-auto
-			TgButton(type="primary" @click="openGroupModal(null)")
+			AppButton(type="primary" @click="openGroupModal(null)")
 				.flex.items-center(class="gap-x-1.5 py-0.5")
 					PlusIcon.w-4.h-4
 					span New Group
@@ -33,17 +33,17 @@
 							:class="toneClasses[groupStatus(group).tone]"
 						) {{ groupStatus(group).label }}
 					.text-sm.text-murdr-muted(v-if="group.description") {{ group.description }}
-				TgButton(type="standard" @click="$router.push({ name: 'AgentGroupBoard', params: { id: group.id } })")
+				AppButton(type="standard" @click="$router.push({ name: 'AgentGroupBoard', params: { id: group.id } })")
 					.flex.items-center.gap-x-1
 						ChatBubbleLeftRightIcon.w-4.h-4
 						span Board
-				TgButton(type="standard" @click="openMemberModal(group)")
+				AppButton(type="standard" @click="openMemberModal(group)")
 					.flex.items-center.gap-x-1
 						UserPlusIcon.w-4.h-4
 						span Add Agent
-				TgButton(type="standard" @click="openGroupModal(group)")
+				AppButton(type="standard" @click="openGroupModal(group)")
 					PencilSquareIcon.w-4.h-4
-				TgButton(type="dangerOutline" @click="deleteGroup(group)")
+				AppButton(type="dangerOutline" @click="deleteGroup(group)")
 					TrashIcon.w-4.h-4
 
 			.flex.flex-col.rounded-xl.border.border-murdr-border.divide-y.divide-murdr-border.overflow-hidden
@@ -77,7 +77,7 @@
 						class="hover:underline"
 						@click="demote(group, member)"
 					) Make specialist
-					TigaLabsToggle.flex-none(
+					ToggleSwitch.flex-none(
 						:model-value="member.is_active"
 						:is-enabled="busyMemberId !== member.id"
 						@toggle-changed="toggleActive(group, member, $event)"
@@ -111,8 +111,8 @@
 
 <script>
 import { ChatBubbleLeftRightIcon, PencilSquareIcon, PlusIcon, TrashIcon, UserPlusIcon, XMarkIcon } from "@heroicons/vue/20/solid"
-import TgButton from "../components/tg_base/TgButton.vue"
-import TigaLabsToggle from "../components/TigaLabsToggle.vue"
+import AppButton from "../components/base/AppButton.vue"
+import ToggleSwitch from "../components/ToggleSwitch.vue"
 import WorkingGroupFormModal from "./WorkingGroupFormModal.vue"
 import AddWorkingGroupMemberModal from "./AddWorkingGroupMemberModal.vue"
 import EditAgentRoleModal from "./EditAgentRoleModal.vue"
@@ -133,8 +133,8 @@ export default {
 		TrashIcon,
 		UserPlusIcon,
 		XMarkIcon,
-		TgButton,
-		TigaLabsToggle,
+		AppButton,
+		ToggleSwitch,
 		WorkingGroupFormModal,
 		AddWorkingGroupMemberModal,
 		EditAgentRoleModal

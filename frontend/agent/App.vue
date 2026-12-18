@@ -1,6 +1,6 @@
 <template lang="pug">
 ModalProvider
-	#TigaBot.flex.overflow-hidden.bg-murdr-canvas.text-murdr-bone
+	#MurdrApp.flex.overflow-hidden.bg-murdr-canvas.text-murdr-bone
 
 		//- SIDE BAR
 		#SideMenu.bg-murdr-night.relative.flex-none.h-screen.px-4.py-7.box-border.flex.flex-col.border-r.border-murdr-border(

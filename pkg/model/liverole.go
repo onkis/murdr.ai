@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"tiga-bot/pkg/cache"
+	"murdr/pkg/cache"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"

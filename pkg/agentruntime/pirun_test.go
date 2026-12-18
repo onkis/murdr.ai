@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -202,17 +202,17 @@ func TestBuildPiModels_Proxy(t *testing.T) {
 		return buildPiModels(in)["providers"].(map[string]any)
 	}
 
-	anth := providers(sandboxInputs{Model: "anthropic/claude-sonnet-5-5", Provider: "anthropic", APIKey: "tok", ProxyRoot: "http://tiga-server:3000/"})
+	anth := providers(sandboxInputs{Model: "anthropic/claude-sonnet-5-5", Provider: "anthropic", APIKey: "tok", ProxyRoot: "http://murdr-server:3000/"})
 	a := anth["anthropic"].(map[string]any)
-	assert.Equal(t, "http://tiga-server:3000/llm-proxy/anthropic", a["baseUrl"], "pi's Anthropic client adds /v1 itself")
+	assert.Equal(t, "http://murdr-server:3000/llm-proxy/anthropic", a["baseUrl"], "pi's Anthropic client adds /v1 itself")
 	assert.Equal(t, "tok", a["apiKey"])
 	body, _ := json.Marshal(a["modelOverrides"])
 	assert.JSONEq(t, `{"claude-sonnet-5-5":{"compat":{"supportsMidConvoEffort":false}}}`, string(body))
 	assert.Len(t, anth, 1, "only the agent's provider is configured")
 
 	for _, p := range []string{"openai", "xai", "openrouter"} {
-		got := providers(sandboxInputs{Model: p + "/m", Provider: p, APIKey: "tok", ProxyRoot: "http://tiga-server:3000"})[p].(map[string]any)
-		assert.Equal(t, "http://tiga-server:3000/llm-proxy/"+p+"/v1", got["baseUrl"])
+		got := providers(sandboxInputs{Model: p + "/m", Provider: p, APIKey: "tok", ProxyRoot: "http://murdr-server:3000"})[p].(map[string]any)
+		assert.Equal(t, "http://murdr-server:3000/llm-proxy/"+p+"/v1", got["baseUrl"])
 		assert.NotContains(t, got, "modelOverrides")
 	}
 }
@@ -237,7 +237,7 @@ func TestBuildPiModels_BYOK(t *testing.T) {
 func TestAgentsMD_DoesNotNameAToolPiLacks(t *testing.T) {
 	assert.NotContains(t, agentsMDWebSearch, "webfetch")
 	assert.Contains(t, agentsMDWebSearch, "curl")
-	assert.Contains(t, agentsMDWebSearch, "tiga_websearch")
+	assert.Contains(t, agentsMDWebSearch, "murdr_websearch")
 }
 
 func TestPrepareSandboxEnv_Pi_WritesModelsInstructionsAndTools(t *testing.T) {
@@ -271,9 +271,9 @@ func TestPrepareSandboxEnv_Pi_WritesModelsInstructionsAndTools(t *testing.T) {
 
 func TestTools_ArePiExtensions(t *testing.T) {
 	for name, src := range map[string]string{
-		"memory": memoryToolSource, "tiga_websearch": webSearchToolSource,
-		"tiga_board_post": boardPostToolSource, "tiga_board_read": boardReadToolSource,
-		"tiga_delegate_task": delegateToolSource,
+		"memory": memoryToolSource, "murdr_websearch": webSearchToolSource,
+		"murdr_board_post": boardPostToolSource, "murdr_board_read": boardReadToolSource,
+		"murdr_delegate_task": delegateToolSource,
 	} {
 		assert.Contains(t, src, `name: "`+name+`"`, name)
 		assert.Contains(t, src, "pi.registerTool(", name)

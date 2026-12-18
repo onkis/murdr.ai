@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/queue"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/queue"
 
 	"github.com/google/uuid"
 )

@@ -45,11 +45,11 @@ ModalWrapper(
                 | {{ user.name }}
 
     .flex.flex-items.gap-x-2
-      TgButton.w-full.text-center(
+      AppButton.w-full.text-center(
         @click="close"
         type="standard"
       ) Cancel
-      TgButton.w-full.text-center(
+      AppButton.w-full.text-center(
         @click="handleAssignClick"
         :disabled="!selectedUserId"
         type="primary"
@@ -57,7 +57,7 @@ ModalWrapper(
 </template>
 <script>
 import ModalWrapper from "./ModalWrapper.vue"
-import TgButton from "./tg_base/TgButton.vue"
+import AppButton from "./base/AppButton.vue"
 import {
 	CheckIcon,
 	UsersIcon
@@ -67,7 +67,7 @@ const { aw } = window
 export default {
 	components: {
 		ModalWrapper,
-		TgButton,
+		AppButton,
 
 		// Outline Icons
 		CheckIcon,

@@ -3,7 +3,7 @@ package agentruntime
 import (
 	"testing"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 // TestMapSandboxStatus fixes the mapping from a container state to an agent status.

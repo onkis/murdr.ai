@@ -19,7 +19,7 @@ import (
 	"os"
 	"time"
 
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd/api"
 )
 
 // maxStartBody bounds a start request; the environment can carry a long prompt.

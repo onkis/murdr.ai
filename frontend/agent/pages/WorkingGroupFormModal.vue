@@ -25,9 +25,9 @@ ModalWrapper(
 			)
 
 		.flex.gap-x-2
-			TgButton.flex-1(type="standard" @click="close")
+			AppButton.flex-1(type="standard" @click="close")
 				span Cancel
-			TgButton.flex-1(
+			AppButton.flex-1(
 				type="primary"
 				:disabled="!name.trim()"
 				@click="confirm"
@@ -38,11 +38,11 @@ ModalWrapper(
 <script>
 import ModalWrapper from "../components/ModalWrapper.vue"
 import FormInput from "../components/FormInput.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
-import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import AppButton from "../components/base/AppButton.vue"
+import XCircleClose from "../components/base/XCircleClose.vue"
 
 export default {
-	components: { ModalWrapper, FormInput, TgButton, XCircleClose },
+	components: { ModalWrapper, FormInput, AppButton, XCircleClose },
 	props: {
 		// null when creating a new group.
 		group: { type: Object, default: null }

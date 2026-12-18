@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"tiga-bot/pkg/views"
+	"murdr/pkg/views"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"

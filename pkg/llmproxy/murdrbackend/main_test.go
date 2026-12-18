@@ -1,11 +1,11 @@
-package tigabackend
+package murdrbackend
 
 import (
 	"log"
 	"os"
 	"testing"
 
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/testhelper"
 )
 
 // TestMain opens a test database for tests that use the database

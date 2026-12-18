@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 
 	"github.com/go-resty/resty/v2"
 )

@@ -18,7 +18,7 @@
 			data-test="post-body"
 		)
 		.flex.justify-end
-			TgButton(
+			AppButton(
 				type="primary"
 				:disabled="!canSubmit"
 				@click="submit"
@@ -70,13 +70,13 @@
 					@click="deletePost(p)"
 				) Delete
 		.flex.justify-center(v-if="nextBefore")
-			TgButton(type="standard" @click="loadOlder")
+			AppButton(type="standard" @click="loadOlder")
 				span Load older
 </template>
 
 <script>
 import { h } from "vue"
-import TgButton from "../components/tg_base/TgButton.vue"
+import AppButton from "../components/base/AppButton.vue"
 
 const { $confirm } = window
 
@@ -115,7 +115,7 @@ function errorText (err, fallback) {
 }
 
 export default {
-	components: { TgButton, BoardPostRow },
+	components: { AppButton, BoardPostRow },
 	props: {
 		groupId: { type: String, required: true }
 	},

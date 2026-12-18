@@ -27,7 +27,7 @@
 						type="email"
 						autocomplete="off"
 					)
-				TgButton(
+				AppButton(
 					type="primary"
 					:disabled="inviting || !canInvite"
 					@click="invite"
@@ -81,12 +81,12 @@
 									| ({{ creditLimitCreditsLabel(user) }})
 							span.text-murdr-subtle(v-else) —
 						td.py-3.pl-2.text-right
-							TgButton(
+							AppButton(
 								v-if="!user.role_deleted_at"
 								type="dangerOutline"
 								@click="disable(user)"
 							) Disable
-							TgButton(
+							AppButton(
 								v-else
 								type="standard"
 								@click="reactivate(user)"

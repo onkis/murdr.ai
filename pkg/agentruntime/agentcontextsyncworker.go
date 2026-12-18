@@ -8,8 +8,8 @@ import (
 	"log"
 	"time"
 
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/queue"
+	"murdr/pkg/model"
+	"murdr/pkg/queue"
 
 	"github.com/google/uuid"
 )

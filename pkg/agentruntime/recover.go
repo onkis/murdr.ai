@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 
 	"gorm.io/gorm"
 )

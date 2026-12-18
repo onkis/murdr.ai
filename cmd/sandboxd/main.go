@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"tiga-bot/pkg/sandboxd"
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd"
+	"murdr/pkg/sandboxd/api"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".

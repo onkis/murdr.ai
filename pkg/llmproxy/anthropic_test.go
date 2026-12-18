@@ -539,7 +539,7 @@ func TestProxy_BedrockRequest_ForwardsAllowlistedBetaHeader(t *testing.T) {
 func TestProxy_BedrockStreaming_ScrubsRequestAndRestoresResponse(t *testing.T) {
 	fb := &fakeBackend{}
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	events := [][]byte{
 		[]byte(`{"type":"message_start","message":{"id":"msg_b","type":"message","role":"assistant","model":"us.anthropic.claude-opus-4-7","content":[],"usage":{"input_tokens":11,"output_tokens":1}}}`),
 		[]byte(`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`),
@@ -557,7 +557,7 @@ func TestProxy_BedrockStreaming_ScrubsRequestAndRestoresResponse(t *testing.T) {
 	app := fiber.New()
 	Register(app, fb)
 	req := httptest.NewRequest("POST", "/llm-proxy/anthropic/v1/messages",
-		strings.NewReader(`{"model":"claude-opus-4-7","stream":true,"messages":[{"role":"user","content":"TIGA_API_KEY=`+testTigaValue+`"}]}`))
+		strings.NewReader(`{"model":"claude-opus-4-7","stream":true,"messages":[{"role":"user","content":"MURDR_API_KEY=`+testTigaValue+`"}]}`))
 	req.Header.Set("x-api-key", "tgp_live_x.x")
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := app.Test(req, fiber.TestConfig{Timeout: 0, FailOnTimeout: false})
@@ -667,7 +667,7 @@ func TestProxy_SecretsLoadError_Returns500(t *testing.T) {
 
 func TestProxy_Bedrock_ScrubsUnicodeEscapedSecret(t *testing.T) {
 	secs := testSecrets(t)
-	ph := placeholderFor("TIGA_API_KEY")
+	ph := placeholderFor("MURDR_API_KEY")
 	fake := &fakeBedrockInvoker{invokeBody: []byte(`{"id":"msg_b","type":"message","role":"assistant","model":"us.anthropic.claude-sonnet-4-6","content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":5,"output_tokens":2}}`)}
 	bedrockInvokerOverride = fake
 	defer func() { bedrockInvokerOverride = nil }()
@@ -675,7 +675,7 @@ func TestProxy_Bedrock_ScrubsUnicodeEscapedSecret(t *testing.T) {
 	// Prior assistant turn with a signed thinking block, then a tool result
 	// whose content is serialized JSON carrying the key behind \u escapes.
 	thinking := `{"type":"thinking","thinking":"plan \/ caf\u00e9","signature":"c2ln\/bmF0dXJl=="}`
-	toolOut := `{"stdout":"TIGA_API_KEY=` + escapeAll(testTigaValue) + `","exit":0}`
+	toolOut := `{"stdout":"MURDR_API_KEY=` + escapeAll(testTigaValue) + `","exit":0}`
 	reqBody := `{"model":"claude-sonnet-4-6","max_tokens":16,"messages":[` +
 		`{"role":"assistant","content":[` + thinking + `,{"type":"tool_use","id":"t1","name":"bash","input":{"cmd":"env"}}]},` +
 		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":` + jsonString(t, toolOut) + `}]}]}`
@@ -717,7 +717,7 @@ func TestProxy_Bedrock_ScrubsUnicodeEscapedSecret(t *testing.T) {
 	if err := json.Unmarshal([]byte(sent.Messages[1].Content[0].Content), &tool); err != nil {
 		t.Fatalf("tool_result content no longer valid JSON: %v", err)
 	}
-	if tool.Stdout != "TIGA_API_KEY="+ph || tool.Exit != 0 {
+	if tool.Stdout != "MURDR_API_KEY="+ph || tool.Exit != 0 {
 		t.Errorf("tool_result content sent upstream: %+v", tool)
 	}
 }

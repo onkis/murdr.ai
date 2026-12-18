@@ -2,13 +2,13 @@ package middleware
 
 import (
 	"strings"
-	"tiga-bot/pkg/cache"
+	"murdr/pkg/cache"
 
 	"github.com/gofiber/fiber/v3"
 )
 
 // agentKeyRoutePrefix holds the callbacks a sandbox makes with its agent's
-// key (TIGA_API_KEY): scheduled tasks, the working-group board, delegations.
+// key (MURDR_API_KEY): scheduled tasks, the working-group board, delegations.
 const agentKeyRoutePrefix = "/api/v1/agent/"
 
 // AgentKeyRouteAllowed reports whether an agent API key may call the route

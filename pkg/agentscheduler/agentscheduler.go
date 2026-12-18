@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"tiga-bot/pkg/agentruntime"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/queue"
+	"murdr/pkg/agentruntime"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/queue"
 
 	"github.com/google/uuid"
 	"gorm.io/datatypes"

@@ -7,17 +7,19 @@ import (
 	"sort"
 	"strings"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 // sandboxSecretsPath is the dotenv file that holds the user secrets of the agent.
-// Tiga owns only the managed block in this file (see mergeSecretsBlock).
+// murdr.ai owns only the managed block in this file (see mergeSecretsBlock).
 // Other lines, such as lines that the agent wrote, are kept.
 const sandboxSecretsPath = sandboxWorkDir + "/.env"
 
 const (
-	secretsBlockBegin = "# --- tiga secrets (managed; edit in Customize > Secrets) ---"
-	secretsBlockEnd   = "# --- end tiga secrets ---"
+	secretsBlockBegin       = "# --- murdr secrets (managed; edit in Customize > Secrets) ---"
+	secretsBlockEnd         = "# --- end murdr secrets ---"
+	legacySecretsBlockBegin = "# --- tiga secrets (managed; edit in Customize > Secrets) ---"
+	legacySecretsBlockEnd   = "# --- end tiga secrets ---"
 )
 
 // dotenvQuote returns value as a dotenv value.
@@ -41,20 +43,21 @@ func mergeSecretsBlock(existing string, secrets map[string]string) string {
 	inBlock := false
 	insertAt := -1
 	for _, line := range strings.Split(existing, "\n") {
+		trimmed := strings.TrimSpace(line)
 		switch {
-		case !inBlock && strings.TrimSpace(line) == secretsBlockBegin:
+		case !inBlock && (trimmed == secretsBlockBegin || trimmed == legacySecretsBlockBegin):
 			inBlock = true
 			if insertAt < 0 {
 				insertAt = len(kept)
 			}
-		case inBlock && strings.TrimSpace(line) == secretsBlockEnd:
+		case inBlock && (trimmed == secretsBlockEnd || trimmed == legacySecretsBlockEnd):
 			inBlock = false
 		case !inBlock:
 			kept = append(kept, line)
 		}
 	}
 	// An unterminated block drops everything after its start marker.
-	// Only Tiga writes those lines, so the next block replaces them.
+	// Only murdr.ai writes those lines, so the next block replaces them.
 
 	// Remove trailing blank lines so that repeated saves do not add new ones.
 	for len(kept) > 0 && strings.TrimSpace(kept[len(kept)-1]) == "" {

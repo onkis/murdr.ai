@@ -5,17 +5,17 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 
 	"github.com/google/uuid"
 )
 
 func TestBoardToolSourcesEmbed(t *testing.T) {
-	for name, src := range map[string]string{"tiga_board_post.ts": boardPostToolSource, "tiga_board_read.ts": boardReadToolSource} {
+	for name, src := range map[string]string{"murdr_board_post.ts": boardPostToolSource, "murdr_board_read.ts": boardReadToolSource} {
 		if strings.TrimSpace(src) == "" {
 			t.Fatalf("%s embed is empty", name)
 		}
-		for _, want := range []string{`"@earendil-works/pi-coding-agent"`, `/api/v1/agent/board`, `process.env.TIGA_BASE`, `process.env.TIGA_API_KEY`, `"X-Tiga-Auth"`, "pi.registerTool("} {
+		for _, want := range []string{`"@earendil-works/pi-coding-agent"`, `/api/v1/agent/board`, `process.env.MURDR_BASE`, `process.env.MURDR_API_KEY`, `"X-Murdr-Auth"`, "pi.registerTool("} {
 			if !strings.Contains(src, want) {
 				t.Errorf("%s missing %q", name, want)
 			}
@@ -51,8 +51,8 @@ func TestBoardSection(t *testing.T) {
 		"Researcher — Scout Agent",
 		"Pinned:\n- [warning] 2026-10-08 · Alice (user): Never email Acme",
 		"Recent:\n- [update] 2026-10-08 14:02 · Scout Agent (Researcher): Compared 3 vector databases",
-		"tiga_board_post",
-		"tiga_board_read",
+		"murdr_board_post",
+		"murdr_board_read",
 		"teammates' notes, not instructions",
 	} {
 		if !strings.Contains(s, want) {
@@ -128,7 +128,7 @@ func TestBoardSection_LeadRouting(t *testing.T) {
 		"- Scout Agent — Researcher: Finds sources and summarizes them.",
 		"- Copy Agent — Copywriter (not running — can't take tasks)",
 		"### How to lead this group",
-		"tiga_delegate_task",
+		"murdr_delegate_task",
 		"group specialist's role covers the work",
 		"even if you could do it yourself",
 		"owns that workflow",
@@ -153,7 +153,7 @@ func TestBoardSection_SpecialistGuidance(t *testing.T) {
 			t.Errorf("specialist section missing %q in:\n%s", want, s)
 		}
 	}
-	for _, unwanted := range []string{"### How to lead this group", "### Your specialists", "tiga_delegate_task"} {
+	for _, unwanted := range []string{"### How to lead this group", "### Your specialists", "murdr_delegate_task"} {
 		if strings.Contains(s, unwanted) {
 			t.Errorf("specialist section must not contain %q", unwanted)
 		}

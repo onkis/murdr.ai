@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 
 	"gorm.io/gorm"
 )

@@ -1,7 +1,7 @@
 package model
 
 import (
-	"tiga-bot/pkg/util"
+	"murdr/pkg/util"
 	"time"
 
 	"github.com/go-playground/validator/v10"

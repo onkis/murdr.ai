@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 // softwareUpdateTimeout limits the upgrade of one sandbox.

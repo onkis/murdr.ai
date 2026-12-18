@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"tiga-bot/pkg/sandboxd"
-	"tiga-bot/pkg/sandboxd/api"
+	"murdr/pkg/sandboxd"
+	"murdr/pkg/sandboxd/api"
 )
 
 // newClientForDaemon returns a client with one sandbox, `name`, whose sandboxd

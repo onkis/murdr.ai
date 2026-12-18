@@ -76,12 +76,12 @@ ModalWrapper(
 						| {{ limitCredits.absolute_limit > 0 ? `${formatCreditsCount(limitCredits.absolute_limit)} credits` : "0 = no limit" }}
 
 		.mt-1.flex.justify-end.gap-x-2
-			TgButton(
+			AppButton(
 				type="secondary"
 				@click="close"
 			)
 				span Cancel
-			TgButton(
+			AppButton(
 				type="primary"
 				@click="handleSave"
 				:disabled="submitting"
@@ -120,7 +120,7 @@ export default {
 		// We never round-trip the actual key through the form; AgentForm starts
 		// blank with the "leave blank to keep" placeholder, so saving without
 		// touching the field preserves the stored value on the backend.
-		const modelProvider = s.api_key ? "api_key" : "tiga"
+		const modelProvider = s.api_key ? "api_key" : "murdr"
 		const cl = this.agent.agent_credit_limits || {}
 		const dailyCredits = cl.daily_limit_enabled ? (Number(cl.daily_limit) || 0) : 0
 		const weeklyCredits = cl.weekly_limit_enabled ? (Number(cl.weekly_limit) || 0) : 0
@@ -205,9 +205,9 @@ export default {
 			// races with a status change.
 			const merged = { ...(this.agent.settings || {}), ...payload.settings }
 
-			// User flipped from API Key back to Tiga — explicitly tell the
+			// User flipped from API Key back to murdr.ai — explicitly tell the
 			// backend to wipe the previously stored key.
-			const clearAPIKey = this.previousProvider === "api_key" && payload.modelProvider === "tiga"
+			const clearAPIKey = this.previousProvider === "api_key" && payload.modelProvider === "murdr"
 
 			if (clearAPIKey) {
 				delete merged.api_key

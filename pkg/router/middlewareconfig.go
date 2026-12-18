@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"tiga-bot/pkg/middleware"
-	"tiga-bot/pkg/static"
+	"murdr/pkg/middleware"
+	"murdr/pkg/static"
 	"time"
 
 	"github.com/gofiber/fiber/v3"

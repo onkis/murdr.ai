@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/database"
+	"murdr/pkg/database"
 
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"

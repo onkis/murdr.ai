@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
-	"tiga-bot/pkg/testhelper"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
+	"murdr/pkg/testhelper"
 
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"

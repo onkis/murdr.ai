@@ -3,7 +3,7 @@ package handlers
 import (
 	"context"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 // SetSyncSecretsFileForTest replaces the sandbox .env write of the secrets

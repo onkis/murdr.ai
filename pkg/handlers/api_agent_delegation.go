@@ -4,8 +4,8 @@ import (
 	"errors"
 	"log"
 
-	"tiga-bot/pkg/agentruntime"
-	"tiga-bot/pkg/database"
+	"murdr/pkg/agentruntime"
+	"murdr/pkg/database"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -31,7 +31,7 @@ func ApiCreateAgentDelegation(c fiber.Ctx) error {
 	}
 	threadId, err := uuid.Parse(req.ThreadId)
 	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "thread_id must be this conversation's id (TIGA_THREAD_ID)"})
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "thread_id must be this conversation's id (MURDR_THREAD_ID)"})
 	}
 	created, err := agentruntime.CreateDelegation(c.Context(), database.DB, agentruntime.DelegationRequest{
 		LeadAgentId: cfg.ID, ThreadId: threadId,

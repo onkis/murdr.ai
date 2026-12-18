@@ -9,7 +9,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 	"gorm.io/gorm"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 // A sandbox keeps the image it was created from, so a sandbox made before

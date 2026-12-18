@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 )
 
 // addLegacySandbox puts a sandbox on the fake engine as an old server left it:
@@ -47,8 +47,8 @@ func TestCreateSandbox_RefusesImageWithoutSandboxd(t *testing.T) {
 	assert.Contains(t, err.Error(), "make build-agent-image")
 	assert.NotContains(t, eng.containers, "oh-new", "no container may be created from an image the server cannot talk to")
 
-	assert.Error(t, checkImageDaemon("img", map[string]string{"tiga.sandboxd.api": "99"}), "another API version is refused too")
-	assert.NoError(t, checkImageDaemon("img", map[string]string{"tiga.sandboxd.api": "1"}))
+	assert.Error(t, checkImageDaemon("img", map[string]string{"murdr.sandboxd.api": "99"}), "another API version is refused too")
+	assert.NoError(t, checkImageDaemon("img", map[string]string{"murdr.sandboxd.api": "1"}))
 }
 
 func TestRecreateLegacySandboxes(t *testing.T) {

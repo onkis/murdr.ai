@@ -3,7 +3,7 @@ package model_test
 import (
 	"testing"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 func TestAgentSettings_ProviderFromModel(t *testing.T) {

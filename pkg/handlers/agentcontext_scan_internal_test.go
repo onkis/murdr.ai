@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
-	"tiga-bot/pkg/agentruntime"
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/agentruntime"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"

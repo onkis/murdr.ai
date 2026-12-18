@@ -37,9 +37,9 @@ ModalWrapper(
 				span Specialist &mdash; takes tasks from the lead
 
 		.flex.gap-x-2
-			TgButton.flex-1(type="standard" @click="close")
+			AppButton.flex-1(type="standard" @click="close")
 				span Cancel
-			TgButton.flex-1(
+			AppButton.flex-1(
 				type="primary"
 				:disabled="!agentId"
 				@click="$emit('confirmed', { agent_id: agentId, role })"
@@ -49,12 +49,12 @@ ModalWrapper(
 
 <script>
 import ModalWrapper from "../components/ModalWrapper.vue"
-import TgButton from "../components/tg_base/TgButton.vue"
-import XCircleClose from "../components/tg_base/XCircleClose.vue"
+import AppButton from "../components/base/AppButton.vue"
+import XCircleClose from "../components/base/XCircleClose.vue"
 import SelectDropdown from "../components/SelectDropdown.vue"
 
 export default {
-	components: { ModalWrapper, TgButton, XCircleClose, SelectDropdown },
+	components: { ModalWrapper, AppButton, XCircleClose, SelectDropdown },
 	props: {
 		group: { type: Object, required: true },
 		// Agents not yet in any group.

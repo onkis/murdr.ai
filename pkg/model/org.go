@@ -17,7 +17,7 @@ type Org struct {
 	MaxCreditBudget int64 `gorm:"not null;default:0" json:"max_credit_budget"`
 	// LLMProxyDisabled is the org-level kill switch for the LLM proxy: when
 	// set, the proxy rejects every agent token in the org (see
-	// llmproxy/tigabackend.Backend.Authenticate).
+	// llmproxy/murdrbackend.Backend.Authenticate).
 	LLMProxyDisabled bool `gorm:"column:llm_proxy_disabled;not null;default:false" json:"llm_proxy_disabled"`
 	// ProviderCredentials are the org's provider keys: AWS (Bedrock), OpenAI,
 	// OpenRouter and ScrapingBee (web search). They

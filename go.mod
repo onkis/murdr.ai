@@ -1,4 +1,4 @@
-module tiga-bot
+module murdr
 
 go 1.27.4
 

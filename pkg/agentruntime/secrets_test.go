@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"tiga-bot/pkg/model"
+	"murdr/pkg/model"
 )
 
 func TestDotenvQuote(t *testing.T) {
@@ -101,12 +101,12 @@ func TestSecretsSectionListsNamesNotValues(t *testing.T) {
 func TestRunProcessEnvIncludesSecretsAndBuiltinsWin(t *testing.T) {
 	env := runProcessEnv("p", "tiga-key", "https://x", "thread", map[string]string{
 		"GITHUB_TOKEN": "gh",
-		"TIGA_API_KEY": "user-tried-to-override",
+		"MURDR_API_KEY": "user-tried-to-override",
 	}, piEnv("m", "thread"))
 	if env["GITHUB_TOKEN"] != "gh" {
 		t.Errorf("GITHUB_TOKEN: got %q", env["GITHUB_TOKEN"])
 	}
-	if env["TIGA_API_KEY"] != "tiga-key" {
-		t.Errorf("TIGA_API_KEY: got %q, want the built-in value", env["TIGA_API_KEY"])
+	if env["MURDR_API_KEY"] != "tiga-key" {
+		t.Errorf("MURDR_API_KEY: got %q, want the built-in value", env["MURDR_API_KEY"])
 	}
 }

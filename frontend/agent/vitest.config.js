@@ -11,9 +11,9 @@ export default defineConfig({
 			// component stubs (see __tests__/setup.js), so redirect the page
 			// imports to empty shims rather than pulling the real files and
 			// their headlessui dependency graph.
-			"../components/tg_base/TgButton.vue": path.resolve(__dirname, "__tests__/shims/empty-component.js"),
+			"../components/base/AppButton.vue": path.resolve(__dirname, "__tests__/shims/empty-component.js"),
 			"../components/FormInput.vue": path.resolve(__dirname, "__tests__/shims/empty-component.js"),
-			"../components/TigaLabsToggle.vue": path.resolve(__dirname, "__tests__/shims/empty-toggle.js")
+			"../components/ToggleSwitch.vue": path.resolve(__dirname, "__tests__/shims/empty-toggle.js")
 		}
 	},
 	test: {

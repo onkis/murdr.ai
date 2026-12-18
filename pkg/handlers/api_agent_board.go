@@ -3,8 +3,8 @@ package handlers
 import (
 	"errors"
 
-	"tiga-bot/pkg/database"
-	"tiga-bot/pkg/model"
+	"murdr/pkg/database"
+	"murdr/pkg/model"
 
 	"github.com/gofiber/fiber/v3"
 	"gorm.io/gorm"
