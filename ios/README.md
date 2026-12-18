@@ -1,6 +1,6 @@
-# Tiga Bot for iOS
+# murdr.ai for iOS
 
-A native iPhone client for a tiga-bot server: sign in, pick an agent, and chat
+A native iPhone client for a murdr.ai server: sign in, pick an agent, and chat
 with it, with replies streaming in as they are written.
 
 SwiftUI, iOS 17+, Swift 6, no third-party packages.
@@ -10,7 +10,7 @@ SwiftUI, iOS 17+, Swift 6, no third-party packages.
 - Sign in with your email and the code the server sends (the same flow as the
   web login page).
 - List your agents (agent admins can switch between Mine and Everyone), with
-  status and today's credit use.
+  status and today's usage.
 - Open a thread or start a new one, send prompts, watch the reply stream, and
   stop a run.
 
@@ -20,7 +20,7 @@ the web app for those.
 
 ## Run it
 
-Open `TigaBot.xcodeproj` and run the `TigaBot` scheme on a simulator.
+Open `Murdr.xcodeproj` and run the `Murdr` scheme on a simulator.
 
 Against a local dev server (`make dev` in the repo root):
 
@@ -31,14 +31,14 @@ Against a local dev server (`make dev` in the repo root):
 
 The server field can be pre-filled from the command line:
 
-    xcrun simctl launch booted ai.tiga.TigaBot -api.baseURL http://localhost:3000
+    xcrun simctl launch booted ai.murdr.app -api.baseURL http://localhost:3000
 
 Plain `http` only works for localhost, `.local` and LAN addresses; any other
 server must be `https`.
 
 ## Tests
 
-    xcodebuild -project TigaBot.xcodeproj -scheme TigaBot \
+    xcodebuild -project Murdr.xcodeproj -scheme Murdr \
       -destination 'platform=iOS Simulator,name=<a simulator>' test
 
 The tests need no server. They cover the sign-in response mapping, the
@@ -46,16 +46,17 @@ session cookie, the stream parser, turn grouping, and JSON decoding.
 
 ## How sign-in works
 
-tiga-bot has no token API: it authenticates people with a server-side session
-and a `tiga_bot_session` cookie. The app posts to the same two endpoints as the
-web login form (`POST /auth/login`, `POST /auth/enter-code`) and reads the
-result from the status code (see `Networking/LoginService.swift`). The cookie is
-stored in the Keychain and attached to each request; it lasts 30 days. A 401
-from any request signs the app out.
+murdr.ai has no token API: it authenticates people with a server-side session
+and a `murdr_session` cookie (also compatible with legacy `tiga_bot_session`).
+The app posts to the same two endpoints as the web login form (`POST /auth/login`,
+`POST /auth/enter-code`) and reads the result from the status code (see
+`Networking/LoginService.swift`). The cookie is stored in the Keychain and
+attached to each request; it lasts 30 days. A 401 from any request signs the
+app out.
 
 ## Project file
 
-`TigaBot.xcodeproj` is generated from `project.yml` with
+`Murdr.xcodeproj` is generated from `project.yml` with
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) and checked in. After adding
 or removing a source file:
 
@@ -63,10 +64,10 @@ or removing a source file:
 
 ## Layout
 
-    TigaBot/
+    Murdr/
       Networking/   session, sign-in, API client, event stream
       Models/       JSON types and the transcript (rows grouped into turns)
       Features/     Auth, Agents (list + chat), Account
       Design/       colours, type, shared components
-    TigaBotTests/   unit tests
+    MurdrTests/     unit tests
     Config/         Info.plist additions

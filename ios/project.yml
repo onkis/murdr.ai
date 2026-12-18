@@ -1,12 +1,12 @@
-# XcodeGen spec for the iOS client. TigaBot.xcodeproj is generated from this
+# XcodeGen spec for the iOS client. Murdr.xcodeproj is generated from this
 # file and checked in, so the project opens without XcodeGen installed.
 #
 #   brew install xcodegen && xcodegen generate
 #
 # Regenerate after adding or removing a source file.
-name: TigaBot
+name: Murdr
 options:
-  bundleIdPrefix: ai.tiga
+  bundleIdPrefix: ai.murdr
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -20,17 +20,17 @@ settings:
     DEVELOPMENT_TEAM: WM83C9L523
 
 targets:
-  TigaBot:
+  Murdr:
     type: application
     platform: iOS
     sources:
-      - TigaBot
+      - Murdr
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.tiga.TigaBot
+        PRODUCT_BUNDLE_IDENTIFIER: ai.murdr.app
         GENERATE_INFOPLIST_FILE: true
         INFOPLIST_FILE: Config/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Tiga Bot
+        INFOPLIST_KEY_CFBundleDisplayName: murdr.ai
         INFOPLIST_KEY_UILaunchScreen_Generation: true
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
@@ -38,27 +38,27 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: true
 
-  TigaBotTests:
+  MurdrTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - TigaBotTests
+      - MurdrTests
     dependencies:
-      - target: TigaBot
+      - target: Murdr
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.tiga.TigaBotTests
+        PRODUCT_BUNDLE_IDENTIFIER: ai.murdr.app.Tests
         GENERATE_INFOPLIST_FILE: true
 
 schemes:
-  TigaBot:
+  Murdr:
     build:
       targets:
-        TigaBot: all
-        TigaBotTests: [test]
+        Murdr: all
+        MurdrTests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - TigaBotTests
+        - MurdrTests
