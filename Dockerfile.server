@@ -1,4 +1,4 @@
-# tiga-bot server: the UI, the API, the LLM proxy (/llm-proxy), the agent
+# murdr.ai server: the UI, the API, the LLM proxy (/llm-proxy), the agent
 # workers, the scheduler and the cron jobs, in one process.
 # Build context is the repository root.
 
@@ -25,14 +25,14 @@ COPY cmd ./cmd
 COPY pkg ./pkg
 # .dockerignore keeps any local dist out of the context; embed the fresh one.
 COPY --from=assets /build/pkg/static/files/dist ./pkg/static/files/dist
-RUN CGO_ENABLED=0 go build -ldflags "-X main.version=${VERSION}" -o /out/tiga-bot-server ./cmd/server
+RUN CGO_ENABLED=0 go build -ldflags "-X main.version=${VERSION}" -o /out/murdr-server ./cmd/server
 
 FROM debian:bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=build /out/tiga-bot-server /usr/local/bin/tiga-bot-server
-# `docker compose exec server tiga-bot-server admin bootstrap ...` creates the
+COPY --from=build /out/murdr-server /usr/local/bin/murdr-server
+# `docker compose exec server murdr-server admin bootstrap ...` creates the
 # first admin.
 EXPOSE 3000
-CMD ["tiga-bot-server"]
+CMD ["murdr-server"]

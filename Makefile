@@ -7,7 +7,7 @@
 # ($(LIMA_VM)) and the targets below that touch it set DOCKER_HOST to the VM's
 # socket. On Linux they use your normal Docker. Set SANDBOX_DOCKER_HOST yourself
 # to point them at another engine.
-LIMA_VM        ?= tiga-bot
+LIMA_VM        ?= murdr
 LIMA_CPUS      ?= 4
 LIMA_MEMORY_GB ?= 12
 LIMA_DISK_GB   ?= 60
@@ -86,8 +86,8 @@ partial-clean:
 	rm -rf pkg/static/files/dist/
 
 # A named Cloudflare tunnel that serves HOST for local development; see readme.md.
-CLOUDFLARED_CONFIG ?= $(HOME)/.cloudflared/tiga-bot.yml
-CLOUDFLARED_TUNNEL ?= tiga-bot
+CLOUDFLARED_CONFIG ?= $(HOME)/.cloudflared/murdr.yml
+CLOUDFLARED_TUNNEL ?= murdr
 
 .PHONY: tunnel
 tunnel:
@@ -131,7 +131,7 @@ GIT_SHA := $(shell git rev-parse --short=7 HEAD)
 # pkg/static/files/dist can never be embedded (.dockerignore keeps it out too).
 .PHONY: build
 build:
-	docker build -f Dockerfile.server -t tiga-bot-server:$(GIT_SHA) .
+	docker build -f Dockerfile.server -t murdr-server:$(GIT_SHA) .
 
 # Cross-compiles the standalone Linux amd64 server binary with freshly embedded
 # minified front-end assets (matching Dockerfile.server), useful for local build
@@ -142,7 +142,7 @@ build-linux-amd64: partial-clean
 	node ./frontend/node_modules/.bin/tailwindcss -c ./frontend/tailwind/tailwind.config.js -i ./frontend/tailwind/core.css -o ./pkg/static/files/dist/app.css --minify
 	node frontend/agent/esbuild.js
 	node -e "process.stdout.write(require('crypto').randomUUID())" > ./pkg/static/files/dist/agent/build_id
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-X main.version=$(GIT_SHA)" -o build/tiga-bot-server-linux-amd64 ./cmd/server
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-X main.version=$(GIT_SHA)" -o build/murdr-server-linux-amd64 ./cmd/server
 
 ##############
 # Front End Commands
@@ -178,7 +178,7 @@ test-js:
 dotenv = $(or $($(1)),$(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1 | tr -d '"'"'"' '))
 
 # The agent sandbox image. AGENT_IMAGE (environment or .env) names it, e.g.
-# tiga-bot-agent:v1; the server creates every sandbox from that same name, so
+# murdr-agent:v1; the server creates every sandbox from that same name, so
 # set it once in .env.
 #
 # build-agent-image builds the image straight into the sandbox engine, for that
@@ -201,7 +201,7 @@ PUSH_AGENT_IMAGE = $(if $(TAG),$(AGENT_IMAGE_REPO):$(TAG),$(call dotenv,AGENT_IM
 
 .PHONY: require-agent-image
 require-agent-image:
-	@test -n "$(PUSH_AGENT_IMAGE)" || { echo "No image name. Pass TAG=<tag> to push $(AGENT_IMAGE_REPO):<tag>, or set AGENT_IMAGE in .env or the environment, e.g. AGENT_IMAGE=tiga-bot-agent:v1"; exit 1; }
+	@test -n "$(PUSH_AGENT_IMAGE)" || { echo "No image name. Pass TAG=<tag> to push $(AGENT_IMAGE_REPO):<tag>, or set AGENT_IMAGE in .env or the environment, e.g. AGENT_IMAGE=murdr-agent:v1"; exit 1; }
 
 # Builds the agent image into the sandbox engine under $(AGENT_IMAGE).
 .PHONY: build-agent-image
@@ -236,7 +236,7 @@ push-agent-image: build-agent-image
 #
 # MULTIARCH_OUTPUT=--push sends the image to the registry. Set it empty to only
 # build (the result stays in the builder's cache), e.g. to check a Dockerfile change.
-MULTIARCH_BUILDER   ?= tiga-multiarch
+MULTIARCH_BUILDER   ?= murdr-multiarch
 MULTIARCH_PLATFORMS ?= linux/amd64,linux/arm64
 MULTIARCH_OUTPUT    ?= --push
 

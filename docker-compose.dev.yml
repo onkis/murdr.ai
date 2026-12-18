@@ -8,7 +8,7 @@
 # rebuilt on request, login codes are logged instead of emailed, and the session
 # cookie works over http, so you sign in at http://localhost:3000 with no tunnel.
 x-dev: &dev
-  image: tiga-bot-dev
+  image: murdr-dev
   working_dir: /app
 
 x-dev-env: &dev-env

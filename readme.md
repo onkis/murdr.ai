@@ -1,13 +1,15 @@
-# tiga-bot
+# murdr.ai
 
-tiga-bot is a self-hosted harness for a team's custom agents. An admin sets up one instance, invites teammates, and everyone creates and runs agents from a web UI. Each agent is [pi](https://pi.dev) running in its own sandbox: a container on your own Docker engine, isolated with [gVisor](https://gvisor.dev/). tiga-bot provides:
+*Clever, watchful, never alone.*
+
+murdr.ai is a self-hosted team AI workspace where every agent has a real sandbox. An admin sets up one instance, invites teammates, and everyone creates and runs custom agents from a web UI. Each agent is [pi](https://pi.dev) running in its own sandbox: a container on your own Docker engine, isolated with [gVisor](https://gvisor.dev/). murdr.ai provides:
 
 - agent sandbox lifecycle: provision, warm pool, run, stop, recover, software updates
 - delegation between agents, working groups with a shared board, agent memory and contexts
 - per-agent secrets, bring-your-own-key models, a shared library of skills and instructions (Contexts) that also picks up the skills agents install for themselves, scheduled tasks and a shell
 - an LLM proxy that keeps provider keys out of the sandboxes and records credit use with per-model pricing
 - per-user and per-agent credit limits and a team-wide credit budget
-- a web search tool (`tiga_websearch`, ScrapingBee; optional)
+- a web search tool (`murdr_websearch`, ScrapingBee; optional)
 
 This revision runs locally with Docker Compose and uses Resend for email. Everything it stores is on local disk.
 
@@ -29,7 +31,7 @@ This revision runs locally with Docker Compose and uses Resend for email. Everyt
 ### 1. Configure
 
 ```bash
-git clone <this repo> tiga-bot && cd tiga-bot
+git clone <this repo> murdr && cd murdr
 cp .env.example .env
 ```
 
@@ -57,22 +59,22 @@ cloudflared tunnel --url http://localhost:3000
 
 ```bash
 cloudflared tunnel login
-cloudflared tunnel create tiga-bot
-cloudflared tunnel route dns tiga-bot bot.example.com
+cloudflared tunnel create murdr
+cloudflared tunnel route dns murdr murdr.example.com
 ```
 
-`~/.cloudflared/tiga-bot.yml`:
+`~/.cloudflared/murdr.yml`:
 
 ```yaml
-tunnel: tiga-bot
+tunnel: murdr
 credentials-file: /Users/you/.cloudflared/<tunnel-id>.json
 ingress:
-  - hostname: bot.example.com
+  - hostname: murdr.example.com
     service: http://localhost:3000
   - service: http_status:404
 ```
 
-Then run it with `make tunnel` (or `cloudflared tunnel --config ~/.cloudflared/tiga-bot.yml run tiga-bot`) and set `HOST` to `https://bot.example.com`.
+Then run it with `make tunnel` (or `cloudflared tunnel --config ~/.cloudflared/murdr.yml run murdr`) and set `HOST` to `https://murdr.example.com`.
 
 If you change `.env` while the stack runs, apply it by running `make up` again.
 
@@ -82,13 +84,13 @@ If you change `.env` while the stack runs, apply it by running `make up` again.
 make sandbox-host
 ```
 
-This installs a pinned gVisor release and registers it with Docker as the `runsc` runtime (`infra/gvisor/install.sh`). On Linux it asks for `sudo` and restarts Docker, which stops running containers. On macOS it first creates a Lima VM named `tiga-bot` with Docker in it, and installs gVisor there. It is safe to run again.
+This installs a pinned gVisor release and registers it with Docker as the `runsc` runtime (`infra/gvisor/install.sh`). On Linux it asks for `sudo` and restarts Docker, which stops running containers. On macOS it first creates a Lima VM named `murdr` with Docker in it, and installs gVisor there. It is safe to run again.
 
 On a host with SELinux enforcing (Fedora, RHEL), also set `SANDBOX_SELINUX_DISABLE=true` in `.env`.
 
 ### 4. Build the agent image
 
-Set `AGENT_IMAGE` in `.env` (the example value `tiga-bot-agent:v1` is fine), then:
+Set `AGENT_IMAGE` in `.env` (the example value `murdr-agent:v1` is fine), then:
 
 ```bash
 make build-agent-image
@@ -102,29 +104,29 @@ This builds `infra/agent-base.Dockerfile` straight into the sandbox engine, for 
 make up
 ```
 
-This starts the server, on the sandbox engine. It is one process: it runs the database migrations, then the web server, the agent workers, the scheduler and the cron jobs. All data is in the `tigadata` volume, one SQLite file (see [Data and backups](#data-and-backups)). The server refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
+This starts the server, on the sandbox engine. It is one process: it runs the database migrations, then the web server, the agent workers, the scheduler and the cron jobs. All data is in the `murdrdata` volume, one SQLite file (see [Data and backups](#data-and-backups)). The server refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
 
-On macOS these commands run against the Lima VM. To use `docker` yourself against it, set `DOCKER_HOST=unix://$HOME/.lima/tiga-bot/sock/docker.sock`.
+On macOS these commands run against the Lima VM. To use `docker` yourself against it, set `DOCKER_HOST=unix://$HOME/.lima/murdr/sock/docker.sock`.
 
 ### 6. Create the first admin
 
 Either set `BOOTSTRAP_ADMIN_EMAIL` (and optionally `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ORG_NAME`) in `.env` before starting — the server creates the team and its admin on first start — or run:
 
 ```bash
-docker compose exec server tiga-bot-server admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"
+docker compose exec server murdr-server admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"
 ```
 
 Bootstrap runs once; it refuses when the instance already has a team.
 
 ### 7. Log in
 
-Open `HOST` (the public https URL, not `http://localhost:3000`: the containers run with `RUN_ENV=PRODUCTION`, so session cookies are `Secure` and need https). Enter your email; tiga-bot emails a login code from `EMAIL_SENDER`. Enter the code.
+Open `HOST` (the public https URL, not `http://localhost:3000`: the containers run with `RUN_ENV=PRODUCTION`, so session cookies are `Secure` and need https). Enter your email; murdr.ai emails a login code from `EMAIL_SENDER`. Enter the code.
 
 ### 8. Add your provider keys
 
 As an admin, open **Settings** and fill in **Provider keys**: the AWS access key ID and secret access key for Bedrock (Claude and Grok models), the OpenAI API key (GPT models and scheduled-run summaries), and optionally an OpenRouter API key (the models listed under OpenRouter in the model pickers). You only need the keys for the providers whose models you use. The keys are stored encrypted with `AES_SECRET` and are never shown again. Agents cannot call a provider until its key is set; a model call without one fails with a message that points here.
 
-Web search is optional. To give agents the `tiga_websearch` tool, add a ScrapingBee API key in the same section. Agents get the tool from their next message; without the key they do not have it.
+Web search is optional. To give agents the `murdr_websearch` tool, add a ScrapingBee API key in the same section. Agents get the tool from their next message; without the key they do not have it.
 
 ### 9. Invite a teammate
 
@@ -156,36 +158,34 @@ There is no automated end-to-end test of a real install. After setting one up, c
 
 ## Configuration
 
-`.env.example` lists every variable the code reads, grouped as required, optional, and development/test, with what each one does. Docker Compose sets `RUN_ENV`, `TIGA_DATA_DIR` and `PORT` for the container itself.
+`.env.example` lists every variable the code reads, grouped as required, optional, and development/test, with what each one does. Docker Compose sets `RUN_ENV`, `MURDR_DATA_DIR` and `PORT` for the container itself.
 
 ## Data and backups
 
-Everything tiga-bot stores is in the directory `TIGA_DATA_DIR` (`/data` in the container, on the `tigadata` volume; `./data` for a host run):
+Everything murdr.ai stores is in the directory `MURDR_DATA_DIR` (`/data` in the container, on the `murdrdata` volume; `./data` for a host run; automatically falls back to legacy `TIGA_DATA_DIR` and `tiga.db` if present):
 
-- `tiga.db`, one SQLite file with all the records. Two more files sit next to it while the server runs, `tiga.db-wal` and `tiga.db-shm`.
+- `murdr.db`, one SQLite file with all the records. Two more files sit next to it while the server runs, `murdr.db-wal` and `murdr.db-shm`.
 
 Back up with the server's own command, which is safe while it is running:
 
 ```bash
-docker compose exec server tiga-bot-server admin backup /data/backup-$(date +%F).db
+docker compose exec server murdr-server admin backup /data/backup-$(date +%F).db
 docker compose cp server:/data/backup-$(date +%F).db .
 ```
 
-Do not copy `tiga.db` from a running server: recent writes are still in the `-wal` file and the copy can be inconsistent. To restore, stop the server, replace `tiga.db` with a backup, delete `tiga.db-wal` and `tiga.db-shm`, and start again. Sandboxes belong to the instance id stored in the database, so they stay attached after a restore.
+Do not copy `murdr.db` from a running server: recent writes are still in the `-wal` file and the copy can be inconsistent. To restore, stop the server, replace `murdr.db` with a backup, delete `murdr.db-wal` and `murdr.db-shm`, and start again. Sandboxes belong to the instance id stored in the database, so they stay attached after a restore.
 
-### Upgrading from a version that used Postgres
+### Upgrading from `tiga-bot`
 
-Earlier versions stored data in a Postgres container. There is no import: this version starts with an empty database, and you create the first admin again (step 6). After upgrading:
-
-- `make up` and `make dev` remove the old `postgres` container. Its volume (`tiga-bot_pgdata`) is kept; delete it with `docker volume rm tiga-bot_pgdata` once you no longer need the old data.
-- Sandboxes created by the old version are not known to the new database and are not cleaned up. List them with `docker ps -a --filter label=tiga.sandbox` and remove them and their `tiga-sbx-*` networks by hand.
-- `PG_CONN`, `POSTGRES_*`, `PG_MAX_CONN`, `PG_TEST_CONN` and `PG_TEST_ADMIN_CONN` in `.env` are no longer read.
+- **Database**: `MURDR_DATA_DIR` falls back to `TIGA_DATA_DIR`, and `murdr.db` falls back to an existing `tiga.db` in that directory automatically.
+- **Sessions & API headers**: existing `tiga_bot_session` cookies, `X-Tiga-Auth`, `Tiga-Filter`, and `Tiga-Pagination` headers are accepted during the transition.
+- **Agent image (one-time rebuild required)**: Docker labels changed from `tiga.*` to `murdr.*` (`murdr.sandboxd.api="1"`, `murdr.sandbox`, `murdr.instance`, `murdr-sbx-*`). Rebuild `AGENT_IMAGE` once with `make build-agent-image` (or push a new tag with `make push-agent-image-multiarch`) before starting the upgraded server, and remove any orphaned `tiga.sandbox` containers / `tiga-sbx-*` networks.
 
 ## The daemon inside a sandbox
 
-Every sandbox runs `sandboxd` (`cmd/sandboxd`), which the server uses to run commands and to read and write files there. It is built from this repository into the agent image, and the image carries a `tiga.sandboxd.api` label that says which version of its API it speaks.
+Every sandbox runs `sandboxd` (`cmd/sandboxd`), which the server uses to run commands and to read and write files there. It is built from this repository into the agent image, and the image carries a `murdr.sandboxd.api` label that says which version of its API it speaks.
 
-A sandbox keeps the image it was created from. After an update of tiga-bot that changes that API, rebuild the image with `make build-agent-image` before starting the stack. The server refuses to create a sandbox from an image without the right label. At start, the server replaces existing sandboxes whose image lacks it with new ones from the current image: **the files in a replaced sandbox are lost**. A sandbox whose own image is still the old one is left in place, and its runs fail with a message that names the image, until the image is rebuilt.
+A sandbox keeps the image it was created from. After an update of murdr.ai that changes that API, rebuild the image with `make build-agent-image` before starting the stack. The server refuses to create a sandbox from an image without the right label. At start, the server replaces existing sandboxes whose image lacks it with new ones from the current image: **the files in a replaced sandbox are lost**. A sandbox whose own image is still the old one is left in place, and its runs fail with a message that names the image, until the image is rebuilt.
 
 ## The agent program: pi
 
@@ -197,13 +197,6 @@ A sandbox keeps the image it was created from. A sandbox whose image has no pi, 
 - **Update sandbox software** under **Settings** (admin) installs the pinned version in every sandbox, along with system and language package upgrades.
 
 The image also carries a headless Chromium and the Playwright CLI (`playwright-cli`), which an agent uses through the `playwright-cli` skill. Existing sandboxes get the browser only by being rebuilt.
-
-### Upgrading from a version that ran opencode
-
-- Conversations that ran on opencode continue on pi. Their messages stay in the UI, but the agent does not remember the earlier turns of that conversation. Agent memory files are unaffected.
-- The Sub-Agents card is gone; pi has no subagents. Delegation between agents in a working group is unchanged.
-- The image no longer contains opencode, the Claude Code CLI or the OpenHands CLI. Existing sandboxes keep whatever their image had.
-- `OPENCODE_FORK_DIR` in `.env` and the `opencode-linux-*` binaries in `infra/dist/` are no longer used and can be deleted.
 
 ## Development
 
@@ -243,7 +236,7 @@ make run-web                      # server, via ./bin/air (runs the database mig
 
 A server run on the host is not on the sandbox networks. With `SANDBOX_RUNTIME` set it still drives sandboxes, through a port published on the engine's loopback, but those sandboxes call back over `HOST` and `LLM_PROXY_PUBLIC_URL`, which must then be public URLs. Leave `SANDBOX_RUNTIME` empty to work on the app without sandboxes.
 
-For host runs the database is `./data/tiga.db` (set `TIGA_DATA_DIR` to move it). Set `RUN_ENV=DEV` (with `PRODUCTION` the session cookie is `Secure`, so signing in over `http://localhost` fails). The server migrates the database when it starts, and with `BOOTSTRAP_*` set it then creates the first admin. With `RUN_ENV=DEV` the server rebuilds the CSS and the Vue app on request (needs `cd frontend && npm ci`), serves files from disk, and logs login codes instead of emailing them.
+For host runs the database is `./data/murdr.db` (set `MURDR_DATA_DIR` to move it). Set `RUN_ENV=DEV` (with `PRODUCTION` the session cookie is `Secure`, so signing in over `http://localhost` fails). The server migrates the database when it starts, and with `BOOTSTRAP_*` set it then creates the first admin. With `RUN_ENV=DEV` the server rebuilds the CSS and the Vue app on request (needs `cd frontend && npm ci`), serves files from disk, and logs login codes instead of emailing them.
 
 Tests:
 
@@ -261,4 +254,4 @@ A native iPhone client (sign in, agent list, chat) lives in `ios/`. It talks to 
 
 ## License
 
-tiga-bot is licensed under the [Apache License, Version 2.0](LICENSE).
+murdr.ai is licensed under the [Apache License, Version 2.0](LICENSE).

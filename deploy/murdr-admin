@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs `murdr-server admin ...` as the murdr user with the same
+# EnvironmentFile as murdr.service.
+#
+# Examples:
+#   sudo murdr-admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"
+#   sudo murdr-admin backup /var/backups/murdr/manual.db
+set -euo pipefail
+
+if [ "$(id -u)" != 0 ]; then
+    echo "run with sudo: sudo murdr-admin $*" >&2
+    exit 1
+fi
+
+exec systemd-run \
+    --pipe \
+    --wait \
+    --collect \
+    --quiet \
+    --property="User=murdr" \
+    --property="Group=murdr" \
+    --property="SupplementaryGroups=docker" \
+    --property="WorkingDirectory=/var/lib/murdr" \
+    --property="EnvironmentFile=/etc/murdr/env" \
+    -- \
+    /usr/local/bin/murdr-server admin "$@"

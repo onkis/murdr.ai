@@ -1,18 +1,18 @@
-# Installed by deploy/install.sh (from a tiga-bot release tarball).
+# Installed by deploy/install.sh (from a murdr.ai release tarball).
 [Unit]
-Description=tiga-bot server (web UI, API, LLM proxy, agent workers)
+Description=murdr.ai server (web UI, API, LLM proxy, agent workers)
 Wants=network-online.target
 After=network-online.target docker.service
 Requires=docker.service
 
 [Service]
 Type=simple
-User=tiga-bot
-Group=tiga-bot
+User=murdr
+Group=murdr
 SupplementaryGroups=docker
-WorkingDirectory=/var/lib/tiga-bot
-EnvironmentFile=/etc/tiga-bot/env
-ExecStart=/usr/local/bin/tiga-bot-server
+WorkingDirectory=/var/lib/murdr
+EnvironmentFile=/etc/murdr/env
+ExecStart=/usr/local/bin/murdr-server
 Restart=on-failure
 RestartSec=5
 # Matches cmd/server/server.go shutdownTimeout (30s) + SQLite WAL close.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs gVisor and registers it with Docker as the "runsc" runtime, which
-# tiga-bot runs agent sandboxes under (SANDBOX_RUNTIME=runsc).
+# murdr.ai runs agent sandboxes under (SANDBOX_RUNTIME=runsc).
 #
 # Run as root on the Linux machine that runs Docker. `make sandbox-host` does
 # that for you: directly on Linux, inside the Lima VM on macOS.

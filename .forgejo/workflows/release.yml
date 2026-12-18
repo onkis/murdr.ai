@@ -67,7 +67,7 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
-          img="tiga-bot-release-build:${TAG}"
+          img="murdr-release-build:${TAG}"
           docker build \
             -f Dockerfile.server \
             --target build \
@@ -82,25 +82,25 @@ jobs:
           mkdir -p "$stage/deploy" "$stage/infra/gvisor"
           cid="$(docker create "$img")"
           trap 'docker rm -f "$cid" >/dev/null 2>&1 || true; docker rmi -f "$img" >/dev/null 2>&1 || true; rm -rf "$stage"' EXIT
-          docker cp "$cid:/out/tiga-bot-server" "$stage/tiga-bot-server"
-          chmod 0755 "$stage/tiga-bot-server"
+          docker cp "$cid:/out/murdr-server" "$stage/murdr-server"
+          chmod 0755 "$stage/murdr-server"
 
           cp deploy/install.sh "$stage/deploy/install.sh"
-          cp deploy/tiga-bot-admin "$stage/deploy/tiga-bot-admin"
-          cp deploy/tiga-bot-backup.sh "$stage/deploy/tiga-bot-backup.sh"
-          cp deploy/tiga-bot.service "$stage/deploy/tiga-bot.service"
-          cp deploy/tiga-bot-backup.service "$stage/deploy/tiga-bot-backup.service"
-          cp deploy/tiga-bot-backup.timer "$stage/deploy/tiga-bot-backup.timer"
+          cp deploy/murdr-admin "$stage/deploy/murdr-admin"
+          cp deploy/murdr-backup.sh "$stage/deploy/murdr-backup.sh"
+          cp deploy/murdr.service "$stage/deploy/murdr.service"
+          cp deploy/murdr-backup.service "$stage/deploy/murdr-backup.service"
+          cp deploy/murdr-backup.timer "$stage/deploy/murdr-backup.timer"
           cp deploy/env.example "$stage/deploy/env.example"
           cp infra/gvisor/install.sh "$stage/infra/gvisor/install.sh"
           chmod 0755 \
             "$stage/deploy/install.sh" \
-            "$stage/deploy/tiga-bot-admin" \
-            "$stage/deploy/tiga-bot-backup.sh" \
+            "$stage/deploy/murdr-admin" \
+            "$stage/deploy/murdr-backup.sh" \
             "$stage/infra/gvisor/install.sh"
 
           mkdir -p dist
-          tarball="tiga-bot_${TAG}_linux_amd64.tar.gz"
+          tarball="murdr_${TAG}_linux_amd64.tar.gz"
           tar -C "$stage" -czf "dist/$tarball" .
           (cd dist && sha256sum "$tarball" > SHA256SUMS)
           cat dist/SHA256SUMS
@@ -134,7 +134,7 @@ jobs:
           fi
 
           existing="$(curl -fsS -H "$auth" "$api/releases/$release_id/assets")"
-          for file in "dist/tiga-bot_${TAG}_linux_amd64.tar.gz" "dist/SHA256SUMS"; do
+          for file in "dist/murdr_${TAG}_linux_amd64.tar.gz" "dist/SHA256SUMS"; do
             name="$(basename "$file")"
             old_id="$(printf '%s' "$existing" | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')"
             if [ -n "$old_id" ]; then

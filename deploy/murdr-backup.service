@@ -1,0 +1,12 @@
+# Installed by deploy/install.sh. Started by murdr-backup.timer.
+[Unit]
+Description=murdr.ai nightly SQLite backup
+After=murdr.service
+
+[Service]
+Type=oneshot
+User=murdr
+Group=murdr
+WorkingDirectory=/var/lib/murdr
+EnvironmentFile=/etc/murdr/env
+ExecStart=/usr/local/lib/murdr/backup.sh
