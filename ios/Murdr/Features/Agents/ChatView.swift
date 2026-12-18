@@ -214,7 +214,7 @@ struct ChatView: View {
         } label: {
             Image(systemName: "stop.fill")
                 .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Palette.night)
                 .frame(width: 42, height: 42)
                 .background(model.isStopping ? Palette.hairlineStrong : Palette.inverseSurface, in: Circle())
         }

@@ -17,8 +17,8 @@ func TestValidateAgentSecretName(t *testing.T) {
 	}
 	for _, bad := range []string{
 		"", "lower", "1ABC", "_ABC", "HAS-DASH", "HAS SPACE", strings.Repeat("A", 65),
-		"PATH", "HOME", "AGENT_PROMPT", "PROXY_TOKEN", "MURDR_API_KEY", "TIGA_API_KEY",
-		"MURDR_ANYTHING", "TIGA_ANYTHING", "OPENCODE_X", "BL_WORKSPACE", "MURDR_SECRET_X", "TIGABOT_SECRET_X",
+		"PATH", "HOME", "AGENT_PROMPT", "PROXY_TOKEN", "MURDR_API_KEY",
+		"MURDR_ANYTHING", "OPENCODE_X", "BL_WORKSPACE", "MURDR_SECRET_X",
 	} {
 		assert.Error(t, model.ValidateAgentSecretName(bad), bad)
 	}

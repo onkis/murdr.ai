@@ -4,7 +4,7 @@ Context for AI code review on this repository (murdr.ai — a self-hosted team A
 
 ## Architecture
 
-Go backend in one process (`cmd/server`) on one SQLite file (`$MURDR_DATA_DIR/murdr.db`, with fallback to legacy `$TIGA_DATA_DIR/tiga.db`, opened by `database.OpenSQLite`; pure-Go driver, CGO off). At start it runs `model.AutoMigrate`, recovers the runs a previous process left behind, and then starts:
+Go backend in one process (`cmd/server`) on one SQLite file (`$MURDR_DATA_DIR/murdr.db`, opened by `database.OpenSQLite`; pure-Go driver, CGO off). At start it runs `model.AutoMigrate`, recovers the runs a previous process left behind, and then starts:
 
 - **Web server** — Fiber HTTP server serving the agents Vue app (`frontend/agent`), Pug pages (`pkg/views`), the REST API and the LLM proxy (`/llm-proxy/*`, `pkg/llmproxy` with `murdrbackend`).
 - **Background work**, as goroutines — the agent workers (`pkg/agentruntime`), the scheduled-task runner (`pkg/agentscheduler`) and the cron jobs (`pkg/cronjobs`).
@@ -14,7 +14,7 @@ There is no Redis and no second process. State that used to live there is in the
 
 Request flow: Fiber middleware (`pkg/router/router.go`) → `middleware.RequiresUser` reads the session cookie and populates `c.Locals` with `user_id`, `org_id` and the role booleans → role middleware (`RequiresUserIsAdmin`, agent-admin checks) gates routes → handlers in `pkg/handlers/` query `database.DB` (package-level `*gorm.DB`).
 
-Agent sandboxes call back to `/api/v1/agent/*` with their per-agent key in the `X-Murdr-Auth` header (`middleware.RequireApiKey`, restricted to the agent routes; legacy `X-Tiga-Auth` also accepted) and reach the LLM proxy with a token derived from `LLM_PROXY_TOKEN_SECRET`. Under docker compose a sandbox calls the server directly at `http://murdr-server:3000` over its own network; a server run outside compose is reached over the public URLs `HOST` and `LLM_PROXY_PUBLIC_URL` instead.
+Agent sandboxes call back to `/api/v1/agent/*` with their per-agent key in the `X-Murdr-Auth` header (`middleware.RequireApiKey`, restricted to the agent routes) and reach the LLM proxy with a token derived from `LLM_PROXY_TOKEN_SECRET`. Under docker compose a sandbox calls the server directly at `http://murdr-server:3000` over its own network; a server run outside compose is reached over the public URLs `HOST` and `LLM_PROXY_PUBLIC_URL` instead.
 
 Async work flows through `pkg/queue/`: producers call `queue.PushJob(channelName, ...)`; consumers call `queue.Worker(channelName, pollInterval, numWorkers, workFunc)`, which claims a row with one `UPDATE ... RETURNING` statement (SQLite runs one write statement at a time, so two workers cannot claim the same row). Workers must return `nil` (success), an error (failed), or `queue.ErrTryLater` (reset to pending for retry) — anything else is a bug.
 

@@ -47,7 +47,7 @@ session cookie, the stream parser, turn grouping, and JSON decoding.
 ## How sign-in works
 
 murdr.ai has no token API: it authenticates people with a server-side session
-and a `murdr_session` cookie (also compatible with legacy `tiga_bot_session`).
+and a `murdr_session` cookie.
 The app posts to the same two endpoints as the web login form (`POST /auth/login`,
 `POST /auth/enter-code`) and reads the result from the status code (see
 `Networking/LoginService.swift`). The cookie is stored in the Keychain and

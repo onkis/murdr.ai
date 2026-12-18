@@ -1,7 +1,6 @@
 package database_test
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -252,25 +251,12 @@ func TestSQLiteDateShapedTextIsNotRewritten(t *testing.T) {
 	assert.Equal(t, "2026-01-01", viaExpr)
 }
 
-func TestDataDirAndLegacyFallback(t *testing.T) {
+func TestDataDirAndFilePath(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("MURDR_DATA_DIR", dir)
-	t.Setenv("TIGA_DATA_DIR", "")
+	assert.Equal(t, dir, database.DataDir())
 	assert.Equal(t, filepath.Join(dir, "murdr.db"), database.DataFilePath())
 
-	// Legacy tiga.db present while murdr.db absent -> keeps using tiga.db.
-	legacyPath := filepath.Join(dir, "tiga.db")
-	require.NoError(t, os.WriteFile(legacyPath, []byte("legacy"), 0o600))
-	assert.Equal(t, legacyPath, database.DataFilePath())
-
-	// Once murdr.db exists, murdr.db wins.
-	primaryPath := filepath.Join(dir, "murdr.db")
-	require.NoError(t, os.WriteFile(primaryPath, []byte("primary"), 0o600))
-	assert.Equal(t, primaryPath, database.DataFilePath())
-
-	// TIGA_DATA_DIR fallback when MURDR_DATA_DIR is unset.
-	legacyDir := t.TempDir()
 	t.Setenv("MURDR_DATA_DIR", "")
-	t.Setenv("TIGA_DATA_DIR", legacyDir)
-	assert.Equal(t, legacyDir, database.DataDir())
+	assert.Equal(t, "data", database.DataDir())
 }

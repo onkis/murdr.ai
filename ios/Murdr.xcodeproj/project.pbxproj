@@ -66,7 +66,7 @@
 		44BB2D4B8497F0A01977A356 /* TranscriptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptTests.swift; sourceTree = "<group>"; };
 		4E7F3A3804A19AAB37CE79E8 /* MurdrApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MurdrApp.swift; sourceTree = "<group>"; };
 		4E99AC82CD006CFFBB8BBE6A /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
-		5681D98DC74D8A07C76EE3E7 /* Murdr.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Murdr.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5681D98DC74D8A07C76EE3E7 /* Murdr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Murdr.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		584CB8FA09C79A3F6E71D12C /* LoginResponseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginResponseTests.swift; sourceTree = "<group>"; };
 		5F5699E512CF1F457AC3B676 /* SessionCookie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCookie.swift; sourceTree = "<group>"; };
 		6A5EDF010F46729B92D7CC97 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
@@ -269,9 +269,6 @@
 					604AC12DBA1E98AFC69EB045 = {
 						DevelopmentTeam = WM83C9L523;
 					};
-					F47A59163AEB6865118537CF = {
-						DevelopmentTeam = WM83C9L523;
-					};
 				};
 			};
 			buildConfigurationList = 04451D37D718E735E82B8257 /* Build configuration list for PBXProject "Murdr" */;
@@ -388,6 +385,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 964E55229K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
@@ -428,6 +426,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 964E55229K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;

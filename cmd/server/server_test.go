@@ -114,7 +114,6 @@ func TestServerStartupOrder(t *testing.T) {
 func TestBackupRefusesWhenThereIsNoDatabase(t *testing.T) {
 	dataDir := filepath.Join(t.TempDir(), "data")
 	t.Setenv("MURDR_DATA_DIR", dataDir)
-	t.Setenv("TIGA_DATA_DIR", "")
 	dest := filepath.Join(t.TempDir(), "copy.db")
 
 	err := runBackup([]string{dest})

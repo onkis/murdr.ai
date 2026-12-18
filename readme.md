@@ -162,7 +162,7 @@ There is no automated end-to-end test of a real install. After setting one up, c
 
 ## Data and backups
 
-Everything murdr.ai stores is in the directory `MURDR_DATA_DIR` (`/data` in the container, on the `murdrdata` volume; `./data` for a host run; automatically falls back to legacy `TIGA_DATA_DIR` and `tiga.db` if present):
+Everything murdr.ai stores is in the directory `MURDR_DATA_DIR` (`/data` in the container, on the `murdrdata` volume; `./data` for a host run):
 
 - `murdr.db`, one SQLite file with all the records. Two more files sit next to it while the server runs, `murdr.db-wal` and `murdr.db-shm`.
 
@@ -177,8 +177,8 @@ Do not copy `murdr.db` from a running server: recent writes are still in the `-w
 
 ### Upgrading from `tiga-bot`
 
-- **Database**: `MURDR_DATA_DIR` falls back to `TIGA_DATA_DIR`, and `murdr.db` falls back to an existing `tiga.db` in that directory automatically.
-- **Sessions & API headers**: existing `tiga_bot_session` cookies, `X-Tiga-Auth`, `Tiga-Filter`, and `Tiga-Pagination` headers are accepted during the transition.
+- **Database**: nothing is carried over. To keep the data, rename `tiga.db` to `murdr.db` and set `MURDR_DATA_DIR` (`TIGA_DATA_DIR` is no longer read).
+- **Sessions & API headers**: existing `tiga_bot_session` cookies and the `Tiga-Filter` and `Tiga-Pagination` headers are accepted during the transition. `X-Tiga-Auth` and the `TIGA_*` sandbox variables are gone.
 - **Agent image (one-time rebuild required)**: Docker labels changed from `tiga.*` to `murdr.*` (`murdr.sandboxd.api="1"`, `murdr.sandbox`, `murdr.instance`, `murdr-sbx-*`). Rebuild `AGENT_IMAGE` once with `make build-agent-image` (or push a new tag with `make push-agent-image-multiarch`) before starting the upgraded server, and remove any orphaned `tiga.sandbox` containers / `tiga-sbx-*` networks.
 
 ## The daemon inside a sandbox

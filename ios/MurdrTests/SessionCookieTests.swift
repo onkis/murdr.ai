@@ -17,15 +17,6 @@ final class SessionCookieTests: XCTestCase {
         XCTAssertNotNil(cookie.expiresAt)
     }
 
-    func testReadsLegacySessionCookie() throws {
-        let expires = "Wed, 01 Jan 2099 00:00:00 GMT"
-        let header = "tiga_bot_session=legacy123; Path=/; Max-Age=2592000; Expires=\(expires); HttpOnly; Secure; SameSite=Strict"
-        let cookie = try XCTUnwrap(SessionCookie.from(headerFields: ["Set-Cookie": header], server: server))
-
-        XCTAssertEqual(cookie.value, "legacy123")
-        XCTAssertEqual(cookie.headerValue, "tiga_bot_session=legacy123")
-    }
-
     func testNoSessionCookie() {
         XCTAssertNil(SessionCookie.from(headerFields: [:], server: server))
         XCTAssertNil(SessionCookie.from(

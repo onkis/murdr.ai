@@ -47,13 +47,11 @@ var (
 	// replace them.
 	reservedAgentSecretNames = map[string]bool{
 		"MURDR_API_KEY": true, "MURDR_BASE": true, "MURDR_THREAD_ID": true,
-		"TIGA_API_KEY": true, "TIGA_BASE": true, "TIGA_THREAD_ID": true,
 		"AGENT_PROMPT": true, "IS_SANDBOX": true, "PROXY_TOKEN": true,
 		"PI_MODEL": true, "PI_SESSION_ID": true, "PI_OFFLINE": true, "PI_TELEMETRY": true,
 		"PATH": true, "HOME": true, "USER": true, "SHELL": true, "PWD": true,
 	}
-	// Legacy TIGA_/TIGABOT_/OPENCODE_ prefixes stay reserved alongside MURDR_.
-	reservedAgentSecretPrefixes = []string{"MURDR_", "TIGA_", "TIGABOT_", "OPENCODE_", "PI_CODING_AGENT_", "BL_"}
+	reservedAgentSecretPrefixes = []string{"MURDR_", "OPENCODE_", "PI_CODING_AGENT_", "BL_"}
 )
 
 // ValidateAgentSecretName reports whether name can be used as a secret name.

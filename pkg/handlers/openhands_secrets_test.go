@@ -179,7 +179,7 @@ func TestOpenHandsAgentSecrets(t *testing.T) {
 		}{
 			{"lower_case", map[string]any{"value": secretsTestValue}},
 			{"MURDR_API_KEY", map[string]any{"value": secretsTestValue}},
-			{"TIGA_API_KEY", map[string]any{"value": secretsTestValue}},
+			{"MURDR_API_KEY", map[string]any{"value": secretsTestValue}},
 			{"NEW_KEY", map[string]any{"description": "no value"}},
 			// Values the LLM proxy cannot scrub never reach the sandbox.
 			{"NEW_KEY", map[string]any{"value": "short"}},

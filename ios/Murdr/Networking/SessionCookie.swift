@@ -1,21 +1,17 @@
 import Foundation
 
-/// The signed-in session: the `murdr_session` (or legacy `tiga_bot_session`)
-/// cookie the server sets after a correct login code (`pkg/middleware/session.go`).
+/// The signed-in session: the `murdr_session` cookie the server sets after a correct login code (`pkg/middleware/session.go`).
 ///
 /// The value is opaque — the server encrypts it — and is good for 30 days. It
 /// is tied to the server that issued it so it is never sent anywhere else.
 struct SessionCookie: Equatable, Sendable {
     static let name = "murdr_session"
-    static let acceptedNames = ["murdr_session", "tiga_bot_session"]
-
-    var cookieName: String = SessionCookie.name
     var value: String
     var expiresAt: Date?
     var server: URL
 
     /// The `Cookie` request header.
-    var headerValue: String { "\(cookieName)=\(value)" }
+    var headerValue: String { "\(Self.name)=\(value)" }
 
     var isExpired: Bool {
         guard let expiresAt else { return false }
@@ -28,18 +24,9 @@ struct SessionCookie: Equatable, Sendable {
     /// expired (which is how the server clears it on logout).
     static func from(headerFields: [String: String], server: URL) -> SessionCookie? {
         let cookies = HTTPCookie.cookies(withResponseHeaderFields: headerFields, for: server)
-        for candidate in acceptedNames {
-            if let cookie = cookies.first(where: { $0.name == candidate }), !cookie.value.isEmpty {
-                let session = SessionCookie(
-                    cookieName: cookie.name,
-                    value: cookie.value,
-                    expiresAt: cookie.expiresDate,
-                    server: server
-                )
-                return session.isExpired ? nil : session
-            }
-        }
-        return nil
+        guard let cookie = cookies.first(where: { $0.name == name }), !cookie.value.isEmpty else { return nil }
+        let session = SessionCookie(value: cookie.value, expiresAt: cookie.expiresDate, server: server)
+        return session.isExpired ? nil : session
     }
 
     static func from(response: HTTPURLResponse, server: URL) -> SessionCookie? {
