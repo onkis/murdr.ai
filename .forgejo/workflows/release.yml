@@ -1,7 +1,7 @@
 # Tests, builds the standalone Linux amd64 server binary, and publishes a
 # self-contained release tarball + SHA256SUMS to Forgejo Releases.
 #
-# Triggered on v* tags (e.g. `git tag v0.1.0 && git push forgejo v0.1.0`) or
+# Triggered on v* tags (e.g. `git tag v0.1.0 && git push forge v0.1.0`) or
 # manually from the Actions tab.
 #
 # Optional repository secret:

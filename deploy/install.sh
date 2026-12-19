@@ -2,9 +2,9 @@
 # Installs or upgrades murdr.ai on Linux amd64 from a Forgejo Release tarball.
 #
 # One-liner install (latest release):
-#   curl -fsSL http://forgejo.home.arpa:3000/mike/murdr/raw/branch/master/deploy/install.sh | sudo sh
+#   curl -fsSL http://forgejo.home.arpa:3000/mike/murdr.ai/raw/branch/master/deploy/install.sh | sudo sh
 # Pin a version:
-#   curl -fsSL http://forgejo.home.arpa:3000/mike/murdr/raw/branch/master/deploy/install.sh | sudo sh -s -- v0.1.0
+#   curl -fsSL http://forgejo.home.arpa:3000/mike/murdr.ai/raw/branch/master/deploy/install.sh | sudo sh -s -- v0.1.0
 #
 # Also installed to /usr/local/bin/murdr-update so future upgrades/rollbacks are:
 #   sudo murdr-update
@@ -12,7 +12,7 @@
 #
 # Optional overrides (env vars or /etc/murdr/forgejo.env):
 #   FORGEJO_URL   (default: http://forgejo.home.arpa:3000)
-#   FORGEJO_REPO  (default: mike/murdr)
+#   FORGEJO_REPO  (default: mike/murdr.ai)
 #   FORGEJO_TOKEN (optional; only needed for private repos or REQUIRE_SIGNIN_VIEW=true)
 #   FORGEJO_USER  (optional; defaults to repo owner for Forgejo registry login)
 #   SKIP_GVISOR=1      skip running infra/gvisor/install.sh
@@ -41,7 +41,7 @@ if [ -f "$FORGEJO_ENV_FILE" ]; then
     . "$FORGEJO_ENV_FILE"
 fi
 FORGEJO_URL="${_url_override:-${FORGEJO_URL:-http://forgejo.home.arpa:3000}}"
-FORGEJO_REPO="${_repo_override:-${FORGEJO_REPO:-mike/murdr}}"
+FORGEJO_REPO="${_repo_override:-${FORGEJO_REPO:-mike/murdr.ai}}"
 FORGEJO_TOKEN="${_token_override:-${FORGEJO_TOKEN:-}}"
 FORGEJO_USER="${_user_override:-${FORGEJO_USER:-${FORGEJO_REPO%%/*}}}"
 

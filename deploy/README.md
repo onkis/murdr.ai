@@ -18,7 +18,7 @@ Because `murdr-server` runs as a host binary (outside Docker Compose), sandboxes
 
 ### 1. Configure Forgejo Actions secrets (optional)
 
-In Forgejo (`murdr` repo) → **Settings → Actions → Secrets**:
+In Forgejo (`murdr.ai` repo) → **Settings → Actions → Secrets**:
 
 - `RELEASE_TOKEN` *(optional)*: access token with `repository:write`, only needed if Forgejo's built-in `GITHUB_TOKEN` cannot publish releases.
 
@@ -28,7 +28,7 @@ Push a release tag to Forgejo:
 
 ```bash
 git tag v0.1.0
-git push forgejo v0.1.0
+git push forge v0.1.0
 ```
 
 `.forgejo/workflows/release.yml` runs `make test` + `make test-js`, builds `murdr-server` (`linux/amd64`), and publishes `murdr_v0.1.0_linux_amd64.tar.gz` + `SHA256SUMS` to Forgejo Releases.
@@ -51,13 +51,13 @@ On `agent-dev` (with Docker already installed per `homelab/agent-dev/README.md`)
 
 ```bash
 # Latest release:
-curl -fsSL http://forgejo.home.arpa:3000/mike/murdr/raw/branch/master/deploy/install.sh | sudo sh
+curl -fsSL http://forgejo.home.arpa:3000/mike/murdr.ai/raw/branch/master/deploy/install.sh | sudo sh
 
 # Or pin a specific release:
-curl -fsSL http://forgejo.home.arpa:3000/mike/murdr/raw/branch/master/deploy/install.sh | sudo sh -s -- v0.1.0
+curl -fsSL http://forgejo.home.arpa:3000/mike/murdr.ai/raw/branch/master/deploy/install.sh | sudo sh -s -- v0.1.0
 ```
 
-*(Requires the `murdr` repo to be public and `FORGEJO__service__REQUIRE_SIGNIN_VIEW: "false"` in `homelab/stacks/forgejo/compose.yaml`. For a private repo, create `/etc/murdr/forgejo.env` mode `0600` with `FORGEJO_TOKEN=...` first.)*
+*(Requires the `murdr.ai` repo to be public and `FORGEJO__service__REQUIRE_SIGNIN_VIEW: "false"` in `homelab/stacks/forgejo/compose.yaml`. For a private repo, create `/etc/murdr/forgejo.env` mode `0600` with `FORGEJO_TOKEN=...` first.)*
 
 Create `/etc/murdr/env` from `/etc/murdr/env.example` and fill in `HOST`, `LLM_PROXY_PUBLIC_URL`, `AGENT_IMAGE`, and the three generated secrets (never rotate `AES_SECRET` after storing provider/agent keys):
 
