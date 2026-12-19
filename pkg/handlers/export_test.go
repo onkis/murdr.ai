@@ -38,7 +38,6 @@ func SetOpenTerminal(f func(ctx context.Context, sandbox string, cols, rows uint
 // SetTerminalRecheckInterval changes how often the terminal relay checks that
 // its user may still use the agent. It returns a restore func.
 func SetTerminalRecheckInterval(d time.Duration) (restore func()) {
-	prev := terminalRecheckInterval
-	terminalRecheckInterval = d
-	return func() { terminalRecheckInterval = prev }
+	prev := terminalRecheckInterval.Swap(int64(d))
+	return func() { terminalRecheckInterval.Store(prev) }
 }

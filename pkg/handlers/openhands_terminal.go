@@ -8,6 +8,7 @@ import (
 	"log"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"murdr/pkg/agentruntime"
@@ -35,11 +36,17 @@ var (
 	// terminalPingInterval keeps the socket alive through proxies that drop an
 	// idle connection after 30 seconds, like the heartbeat of the message stream.
 	terminalPingInterval = 25 * time.Second
-	// terminalRecheckInterval is how often an open terminal checks that its
-	// user may still use the agent. The check at connect is not enough: a
-	// terminal stays open for hours.
-	terminalRecheckInterval = 60 * time.Second
 )
+
+// terminalRecheckInterval is how often an open terminal checks that its user
+// may still use the agent. The check at connect is not enough: a terminal
+// stays open for hours. Atomic because tests change it while a relay from an
+// earlier test may still be reading it.
+var terminalRecheckInterval atomic.Int64
+
+func init() {
+	terminalRecheckInterval.Store(int64(60 * time.Second))
+}
 
 // terminalStream is what the relay needs from an attachment to a sandbox's
 // terminal. *agentruntime.TerminalConn is the real one.
@@ -172,7 +179,18 @@ func (s *terminalSocket) finish(msg terminalControl) {
 }
 
 func runTerminal(ws *websocket.Conn, sess terminalSession) {
-	defer ws.Close()
+	// The server takes the connection back when this function returns, so
+	// the goroutines that use it must have ended by then. Closing the socket
+	// does not release the one that reads from the browser: hijackConn.Close
+	// is a no-op unless the server keeps hijacked connections. An expired
+	// read deadline does. The deferred cancel below runs first, so the reader
+	// sees ctx done and does not push the deadline out again.
+	var wg sync.WaitGroup
+	defer func() {
+		_ = ws.SetReadDeadline(time.Now())
+		_ = ws.Close()
+		wg.Wait()
+	}()
 	sock := &terminalSocket{ws: ws}
 
 	if sess.sandbox == "" {
@@ -215,8 +233,15 @@ func runTerminal(ws *websocket.Conn, sess terminalSession) {
 		return
 	}
 
-	go terminalInput(ctx, cancel, ws, stream)
-	go terminalWatch(ctx, cancel, sock, sess)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		terminalInput(ctx, cancel, ws, stream)
+	}()
+	go func() {
+		defer wg.Done()
+		terminalWatch(ctx, cancel, sock, sess)
+	}()
 
 	buf := make([]byte, terminalReadSize)
 	for {
@@ -261,11 +286,16 @@ func terminalInput(ctx context.Context, cancel context.CancelFunc, ws *websocket
 	readWait := 2*terminalPingInterval + terminalWriteWait
 	_ = ws.SetReadDeadline(time.Now().Add(readWait))
 	ws.SetPongHandler(func(string) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return ws.SetReadDeadline(time.Now().Add(readWait))
 	})
 	for {
 		kind, data, err := ws.ReadMessage()
-		if err != nil {
+		// Once the session is over, runTerminal expires the read deadline to
+		// release this loop; extending it here would hold that up.
+		if err != nil || ctx.Err() != nil {
 			return
 		}
 		_ = ws.SetReadDeadline(time.Now().Add(readWait))
@@ -294,7 +324,7 @@ func terminalInput(ctx context.Context, cancel context.CancelFunc, ws *websocket
 func terminalWatch(ctx context.Context, cancel context.CancelFunc, sock *terminalSocket, sess terminalSession) {
 	ping := time.NewTicker(terminalPingInterval)
 	defer ping.Stop()
-	recheck := time.NewTicker(terminalRecheckInterval)
+	recheck := time.NewTicker(time.Duration(terminalRecheckInterval.Load()))
 	defer recheck.Stop()
 	for {
 		select {
