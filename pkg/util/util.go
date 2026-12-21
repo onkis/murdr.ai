@@ -33,7 +33,7 @@ func RandomString(n int) string {
 }
 
 // LoadENV loads .env from the working directory. A missing file is fine:
-// containers (docker compose) pass the variables in the process environment.
+// the dev container (docker compose) and systemd pass variables in the process environment.
 func LoadENV() {
 	log.Println("🧑🏻‍💻 Loading Environment Variables...")
 	LoadEnvByPath(".env")

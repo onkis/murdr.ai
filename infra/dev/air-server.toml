@@ -1,4 +1,4 @@
-# air config for the server container of `make dev` (docker-compose.dev.yml).
+# air config for the server container of `make dev` (docker-compose.yml).
 # It differs from the host config in two ways. The repository is mounted
 # read-only, so everything air writes goes to /tmp/air. And file events do not
 # cross the mount from macOS into the Lima VM, so air polls instead.

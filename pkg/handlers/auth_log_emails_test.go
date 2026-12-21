@@ -16,7 +16,7 @@ import (
 )
 
 // With LOG_EMAILS=true the login code is printed to the server log instead of
-// going through Resend, even when RUN_ENV is PRODUCTION (as it is in compose).
+// going through Resend, even when RUN_ENV is PRODUCTION.
 func TestLoginPost_LogEmails_PrintsCodeInsteadOfSending(t *testing.T) {
 	t.Setenv("RUN_ENV", "PRODUCTION")
 	t.Setenv("LOG_EMAILS", "true")

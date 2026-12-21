@@ -1,63 +1,75 @@
-# murdr.ai: one container, the server (web UI, API, LLM proxy, agent workers).
-# All data is in the `murdrdata` volume: one SQLite file.
+# murdr.ai development stack: `make dev`. Production does not use compose; it
+# runs murdr-server as a host binary under systemd (deploy/README.md).
 #
 #   cp .env.example .env   # then fill it in (see readme.md)
-#   docker compose up --build --remove-orphans
+#   make dev
 #
-# The server listens on 127.0.0.1:3000.
+# One container, the server (web UI, API, LLM proxy, agent workers), run from
+# the mounted source tree under air, which rebuilds and restarts the binary
+# inside the container when a Go file changes. The container itself stays up,
+# so the sandbox networks are left alone. All data is in the `murdrdata`
+# volume: one SQLite file. The server listens on 127.0.0.1:3000.
+#
+# RUN_ENV=DEV: views and static files are read from disk, CSS and the Vue app are
+# rebuilt on request, login codes are logged instead of emailed (`make logs`),
+# and the session cookie works over http, so you sign in at
+# http://localhost:3000 with no tunnel.
 #
 # Agent sandboxes are containers on this same Docker engine, run under gVisor
 # (`make sandbox-host` installs it). The server creates them through the
-# engine socket and joins each sandbox's own network, so sandboxes
-# call the server directly and cannot reach each other. On macOS `make up` runs
-# this stack inside a Lima VM, because gVisor needs Linux.
+# engine socket and joins each sandbox's own network, so sandboxes call the
+# server directly at http://murdr-server:3000 and cannot reach each other. On
+# macOS `make dev` runs this stack inside a Lima VM, because gVisor needs Linux.
 #
 # The socket gives the server container control of the engine. Run murdr.ai on
 # an engine you do not share with unrelated workloads.
 name: murdr
 
-x-app-env: &app-env
-  # Containers serve the embedded, prebuilt assets; DEV mode needs node and the
-  # source tree, so it only works for a host run (`./bin/air -c .air.toml`).
-  RUN_ENV: PRODUCTION
-  # The database file (murdr.db) lives here;
-  # the murdrdata volume is mounted on it.
-  MURDR_DATA_DIR: /data
-  # Container runtime for sandboxes. runsc is gVisor; set SANDBOX_RUNTIME=runc
-  # in .env to run sandboxes as plain containers on an engine without gVisor.
-  SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-runsc}
-  # The port the server listens on inside its container; sandboxes call it there.
-  SANDBOX_SERVER_PORT: "3000"
-
 services:
-  # Runs the schema migrations, then the web server, the agent workers, the
-  # scheduler and the cron jobs.
   server:
     build:
       context: .
-      dockerfile: Dockerfile.server
+      dockerfile: infra/dev/Dockerfile
+    image: murdr-dev
+    working_dir: /app
+    command: ["air", "-c", "infra/dev/air-server.toml"]
     env_file: .env
     environment:
-      <<: *app-env
+      RUN_ENV: DEV
+      # Used for links and sign-in redirects. Sandboxes do not use it.
+      HOST: ${DEV_HOST:-http://localhost:3000}
       PORT: ":3000"
+      # The database file (murdr.db) lives here; the murdrdata volume is mounted on it.
+      MURDR_DATA_DIR: /data
+      # Container runtime for sandboxes. runsc is gVisor; set SANDBOX_RUNTIME=runc
+      # in .env to run sandboxes as plain containers on an engine without gVisor.
+      SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-runsc}
+      # The port the server listens on inside its container; sandboxes call it there.
+      SANDBOX_SERVER_PORT: "3000"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - murdrdata:/data
+      - .:/app:ro
+      - gomod:/go/pkg/mod
+      - gobuild:/root/.cache/go-build
+      # Two writable volumes inside the read-only source mount; air fills them
+      # before each build (infra/dev/server-prebuild.sh). Static files: the
+      # server builds CSS and JS into dist/ and caches compressed copies there.
+      - devstatic:/app/pkg/static/files
+      - ./pkg/static/files:/mnt/static:ro
+      # node_modules: the image's Linux install, in place of the host's.
+      - devnodemodules:/app/frontend/node_modules
     labels:
       # Marks the container that joins sandbox networks, and at which address.
       murdr.sandbox-peer: server
     ports:
       - "127.0.0.1:3000:3000"
-    healthcheck:
-      # The server listens only after the schema migrations and the recovery
-      # of interrupted runs have finished.
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/healthcheck"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
     # Shutdown waits up to 30s for open event streams, then closes the database.
     stop_grace_period: 40s
-    restart: unless-stopped
 
 volumes:
   murdrdata:
+  gomod:
+  gobuild:
+  devstatic:
+  devnodemodules:

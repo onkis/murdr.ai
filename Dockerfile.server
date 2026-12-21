@@ -32,7 +32,6 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/murdr-server /usr/local/bin/murdr-server
-# `docker compose exec server murdr-server admin bootstrap ...` creates the
-# first admin.
+# `murdr-server admin bootstrap ...` creates the first admin.
 EXPOSE 3000
 CMD ["murdr-server"]

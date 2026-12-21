@@ -640,7 +640,7 @@
               <span class="qs-num">4</span>
               <div>
                 <h3>Start the stack &amp; add provider keys</h3>
-                <p>Run <code>make up</code> (or <code>make dev</code> for hot-reload at <code>http://localhost:3000</code>), sign in, and enter your OpenAI, Bedrock, or OpenRouter keys under Settings.</p>
+                <p>Run <code>make dev</code> (hot-reload at <code>http://localhost:3000</code>), sign in, and enter your OpenAI, Bedrock, or OpenRouter keys under Settings.</p>
               </div>
             </div>
           </div>
@@ -653,7 +653,7 @@ cd murdr
 cp .env.example .env
 make sandbox-host
 make build-agent-image
-make up">Copy commands</button>
+make dev">Copy commands</button>
             </div>
             <pre><code><span class="code-comment"># 1. Clone and configure .env</span>
 <span class="code-cmd">git clone</span> https://github.com/onkis/murder.ai.git murdr
@@ -665,8 +665,8 @@ make up">Copy commands</button>
 <span class="code-comment"># 3. Build the local agent sandbox image</span>
 <span class="code-cmd">make</span> build-agent-image
 
-<span class="code-comment"># 4. Launch murdr-server (or `make dev` for local dev)</span>
-<span class="code-cmd">make</span> up</code></pre>
+<span class="code-comment"># 4. Launch murdr-server with hot-reload</span>
+<span class="code-cmd">make</span> dev</code></pre>
           </div>
         </div>
       </div>

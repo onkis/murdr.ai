@@ -1,5 +1,5 @@
 # Development image for `make dev`: the Go toolchain, air and node, with no
-# source in it. docker-compose.dev.yml mounts the repository at /app and air
+# source in it. docker-compose.yml mounts the repository at /app and air
 # rebuilds and restarts the binary there when a Go file changes.
 # Build context is the repository root.
 

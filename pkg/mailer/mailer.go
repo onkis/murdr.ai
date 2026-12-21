@@ -29,7 +29,7 @@ func LogEmailsFlag() bool {
 
 // LogEmailsInsteadOfSending reports whether email goes to the server log
 // rather than Resend. That is the case when LOG_EMAILS=true (works with
-// RUN_ENV=PRODUCTION, which the compose containers use), or when RUN_ENV is not
+// RUN_ENV=PRODUCTION), or when RUN_ENV is not
 // PRODUCTION and SEND_EMAILS_IN_DEV is not "true".
 func LogEmailsInsteadOfSending() bool {
 	if LogEmailsFlag() {

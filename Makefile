@@ -1,9 +1,9 @@
 ##############
-# Stack
+# Dev stack
 ##############
 
 # Agent sandboxes are containers run under gVisor on the same Docker engine as
-# the stack. gVisor needs Linux, so on macOS that engine lives in a Lima VM
+# the dev stack. gVisor needs Linux, so on macOS that engine lives in a Lima VM
 # ($(LIMA_VM)) and the targets below that touch it set DOCKER_HOST to the VM's
 # socket. On Linux they use your normal Docker. Set SANDBOX_DOCKER_HOST yourself
 # to point them at another engine.
@@ -43,31 +43,23 @@ ifeq ($(UNAME_S),Darwin)
 	@limactl list --format '{{.Status}}' "$(LIMA_VM)" | grep -qx Running || limactl start "$(LIMA_VM)"
 endif
 
-# Runs the stack (the server) from docker-compose.yml
-# on the sandbox engine. On macOS, Lima forwards the server's port to this Mac.
-.PHONY: up
-up: sandbox-host-up
+# Development stack (docker-compose.yml) on the sandbox engine: the server runs
+# from the mounted source tree under air. Saving a Go file rebuilds and restarts
+# the binary inside its container in a few seconds; the sandboxes are left
+# alone. On macOS, Lima forwards the server's port to this Mac. RUN_ENV is DEV,
+# so sign in at http://localhost:3000 and read the login code from `make logs`.
+# frontend/node_modules must exist as a mount point; a volume covers it.
+.PHONY: dev
+dev: sandbox-host-up
+	@mkdir -p frontend/node_modules
 	$(ENGINE)docker compose up --build --remove-orphans
 
-# Stops the stack. Sandboxes keep running; they belong to agents, not to compose.
+# Stops the dev stack. Sandboxes keep running; they belong to agents, not to compose.
 .PHONY: down
 down:
 	$(ENGINE)docker compose down --remove-orphans
 
-# Development stack: the same containers, but the server runs from the mounted
-# source tree under air (docker-compose.dev.yml). Saving a Go file rebuilds and
-# restarts the binary inside its container in a few seconds; the sandboxes are
-# left alone. RUN_ENV is DEV, so
-# sign in at http://localhost:3000 and read the login code from the server log.
-# frontend/node_modules must exist as a mount point; a volume covers it.
-DEV_COMPOSE = $(ENGINE)docker compose -f docker-compose.yml -f docker-compose.dev.yml
-
-.PHONY: dev
-dev: sandbox-host-up
-	@mkdir -p frontend/node_modules
-	$(DEV_COMPOSE) up --build --remove-orphans
-
-# Follows the server log of a running stack (either mode).
+# Follows the dev server log.
 .PHONY: logs
 logs:
 	$(ENGINE)docker compose logs -f --tail 100 server

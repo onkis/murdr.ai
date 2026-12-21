@@ -11,17 +11,17 @@ murdr.ai is a self-hosted team AI workspace where every agent has a real sandbox
 - per-user and per-agent credit limits and a team-wide credit budget
 - a web search tool (`murdr_websearch`, ScrapingBee; optional)
 
-This revision runs locally with Docker Compose and uses Resend for email. Everything it stores is on local disk.
+This revision runs locally as a Docker Compose development stack (`make dev`) and in production as a host binary under systemd ([deploy/README.md](deploy/README.md)). It uses Resend for email. Everything it stores is on local disk.
 
 ## Prerequisites
 
 - **A machine for the stack and the sandboxes.** Everything runs on one Docker engine.
   - **Linux**: Docker Engine in its normal root mode (not rootless) with Compose v2. `make sandbox-host` installs gVisor into it.
-  - **macOS**: [Lima](https://lima-vm.io/) (`brew install lima`) and the `docker` command-line client. gVisor needs Linux, so `make sandbox-host` creates a Lima VM with Docker and gVisor in it, and `make up` runs the stack there. The VM takes 4 CPUs, 12 GB of memory and up to 60 GB of disk by default (`LIMA_CPUS`, `LIMA_MEMORY_GB`, `LIMA_DISK_GB`).
+  - **macOS**: [Lima](https://lima-vm.io/) (`brew install lima`) and the `docker` command-line client. gVisor needs Linux, so `make sandbox-host` creates a Lima VM with Docker and gVisor in it, and `make dev` runs the server there. The VM takes 4 CPUs, 12 GB of memory and up to 60 GB of disk by default (`LIMA_CPUS`, `LIMA_MEMORY_GB`, `LIMA_DISK_GB`).
   - Plan for up to 4 GB of memory per running agent.
 - **LLM credentials**: an OpenAI API key for OpenAI models, and an AWS access key with Bedrock model access for Anthropic and xAI (Grok) models, which go through AWS Bedrock. Its IAM user needs `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`. An OpenRouter API key is optional and adds the models listed under OpenRouter. You enter these in the app after you log in (step 8), not in `.env`.
 - **[Resend](https://resend.com)** for email: an API key (`RESEND_API_KEY`) and a sender address on a domain verified in Resend (`EMAIL_SENDER`). Login codes and invites are emailed from it. Without a key, or when a send fails, the email is printed to the server log instead.
-- **An https URL for the server** (`HOST`). People sign in through it: the stack runs in production mode, where the session cookie needs https. For a local install use a Cloudflare tunnel (below). Agent sandboxes do not use this URL; they call the server directly over a private network.
+- **An https URL for production** (`HOST`). People sign in through it: in production mode the session cookie needs https. The local `make dev` stack serves `http://localhost:3000` and needs none. Its sandboxes call the server directly over a private network.
 - **The agent image** (built once with `make build-agent-image`; no registry needed):
   - `make`
 - Optional: a [ScrapingBee](https://www.scrapingbee.com/) key for web search (added in Settings, see step 8); Google or Microsoft OIDC clients for single sign-on.
@@ -43,16 +43,16 @@ openssl rand -hex 16      # AES_SECRET
 openssl rand -hex 32      # LLM_PROXY_TOKEN_SECRET
 ```
 
-### 2. Get an https URL (Cloudflare tunnel)
+### 2. Optional: an https URL (Cloudflare tunnel)
 
-The server listens on `127.0.0.1:3000`. Point an https URL at it and set `HOST` to that URL.
+`make dev` serves `http://localhost:3000`, so you can skip this step. To reach the server from elsewhere (a phone, a teammate), point an https URL at `127.0.0.1:3000` and set `DEV_HOST` (for `make dev`) or `HOST` (for a host run) to that URL.
 
 **Quick tunnel** (no Cloudflare account; the URL changes every time you restart it):
 
 ```bash
 brew install cloudflared            # or see Cloudflare's docs for your OS
 cloudflared tunnel --url http://localhost:3000
-# prints https://<random-words>.trycloudflare.com -> put it in HOST
+# prints https://<random-words>.trycloudflare.com -> put it in DEV_HOST or HOST
 ```
 
 **Named tunnel** (stable hostname on a domain in your Cloudflare account):
@@ -74,9 +74,9 @@ ingress:
   - service: http_status:404
 ```
 
-Then run it with `make tunnel` (or `cloudflared tunnel --config ~/.cloudflared/murdr.yml run murdr`) and set `HOST` to `https://murdr.example.com`.
+Then run it with `make tunnel` (or `cloudflared tunnel --config ~/.cloudflared/murdr.yml run murdr`) and set `DEV_HOST` (or `HOST`) to `https://murdr.example.com`.
 
-If you change `.env` while the stack runs, apply it by running `make up` again.
+If you change `.env` while the stack runs, apply it by running `make dev` again.
 
 ### 3. Prepare the sandbox host
 
@@ -101,10 +101,10 @@ This builds `infra/agent-base.Dockerfile` straight into the sandbox engine, for 
 ### 5. Start the stack
 
 ```bash
-make up
+make dev
 ```
 
-This starts the server, on the sandbox engine. It is one process: it runs the database migrations, then the web server, the agent workers, the scheduler and the cron jobs. All data is in the `murdrdata` volume, one SQLite file (see [Data and backups](#data-and-backups)). The server refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
+This starts the server on the sandbox engine, from your source tree under air (see [Development](#development)). The first start compiles every dependency and takes a minute or two. It is one process: it runs the database migrations, then the web server, the agent workers, the scheduler and the cron jobs. All data is in the `murdrdata` volume, one SQLite file (see [Data and backups](#data-and-backups)). The server refuses to start if the engine has no gVisor runtime, and logs a warning if `AGENT_IMAGE` is missing. `make down` stops the stack; agent sandboxes keep running.
 
 On macOS these commands run against the Lima VM. To use `docker` yourself against it, set `DOCKER_HOST=unix://$HOME/.lima/murdr/sock/docker.sock`.
 
@@ -113,14 +113,14 @@ On macOS these commands run against the Lima VM. To use `docker` yourself agains
 Either set `BOOTSTRAP_ADMIN_EMAIL` (and optionally `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ORG_NAME`) in `.env` before starting — the server creates the team and its admin on first start — or run:
 
 ```bash
-docker compose exec server murdr-server admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"
+docker compose exec server go run ./cmd/server admin bootstrap --email you@example.com --name "Your Name" --org-name "My Team"
 ```
 
 Bootstrap runs once; it refuses when the instance already has a team.
 
 ### 7. Log in
 
-Open `HOST` (the public https URL, not `http://localhost:3000`: the containers run with `RUN_ENV=PRODUCTION`, so session cookies are `Secure` and need https). Enter your email; murdr.ai emails a login code from `EMAIL_SENDER`. Enter the code.
+Open `http://localhost:3000` (or your `DEV_HOST`). Enter your email. The container runs with `RUN_ENV=DEV`, so the login code is printed in the server log (`make logs`) instead of emailed. Enter the code.
 
 ### 8. Add your provider keys
 
@@ -158,7 +158,7 @@ There is no automated end-to-end test of a real install. After setting one up, c
 
 ## Configuration
 
-`.env.example` lists every variable the code reads, grouped as required, optional, and development/test, with what each one does. Docker Compose sets `RUN_ENV`, `MURDR_DATA_DIR` and `PORT` for the container itself.
+`.env.example` lists every variable the code reads, grouped as required, optional, and development/test, with what each one does. The `make dev` stack sets `RUN_ENV=DEV`, `HOST` (from `DEV_HOST`), `MURDR_DATA_DIR` and `PORT` for its container itself.
 
 ## Data and backups
 
@@ -169,7 +169,7 @@ Everything murdr.ai stores is in the directory `MURDR_DATA_DIR` (`/data` in the 
 Back up with the server's own command, which is safe while it is running:
 
 ```bash
-docker compose exec server murdr-server admin backup /data/backup-$(date +%F).db
+docker compose exec server go run ./cmd/server admin backup /data/backup-$(date +%F).db   # host run: murdr-server admin backup PATH
 docker compose cp server:/data/backup-$(date +%F).db .
 ```
 
@@ -207,7 +207,7 @@ make dev                          # the stack, with the server under air
 make logs                         # follow the server log from another terminal
 ```
 
-`make dev` runs the same containers as `make up`, on the same engine, but the server runs from your source tree (`docker-compose.dev.yml`). Save a Go file and [air](https://github.com/air-verse/air) rebuilds and restarts the binary inside its container, in a few seconds. The restart interrupts the agent runs in progress; the server picks them up again when it starts. The container stays up, so the sandbox networks are left alone, and sandboxes reach the server the same way as in production. The first start compiles every dependency and takes a minute or two; later starts reuse the build cache.
+`make dev` runs the server on the sandbox engine, from your source tree (`docker-compose.yml`). Save a Go file and [air](https://github.com/air-verse/air) rebuilds and restarts the binary inside its container, in a few seconds. The restart interrupts the agent runs in progress; the server picks them up again when it starts. The container stays up, so the sandbox networks are left alone, and sandboxes keep reaching the server directly. The first start compiles every dependency and takes a minute or two; later starts reuse the build cache.
 
 The containers run with `RUN_ENV=DEV`:
 
@@ -222,7 +222,7 @@ Things to know:
 - Files in `pkg/static/files` are copied into the container before each Go build, so a new image or icon shows up after the next rebuild (`docker compose restart server` forces one).
 - The container has its own Linux `node_modules`, built into the dev image. After changing `frontend/package-lock.json`, run `make dev` again to rebuild it.
 - A change to `.env` or to `infra/dev/air-*.toml` needs `make dev` again or `docker compose restart server`.
-- `make dev` and `make up` share containers and data. Running one replaces the other's server; `make down` stops either.
+- `make down` stops the stack; agent sandboxes keep running.
 
 ### The binaries on the host
 
