@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log"
 	"os"
 	"murdr/pkg/database"
@@ -72,13 +73,17 @@ func agentAppBuildId() string {
 	var fileBytes []byte
 	var err error
 
-	if os.Getenv("RUN_ENV") == "DEV" {
+	isDev := os.Getenv("RUN_ENV") == "DEV"
+	if isDev {
 		fileBytes, err = os.ReadFile("./pkg/static/files/dist/agent/build_id")
 	} else {
 		fileBytes, err = static.EmbedStaticDir.ReadFile("files/dist/agent/build_id")
 	}
 
 	if err != nil {
+		if isDev && errors.Is(err, fs.ErrNotExist) {
+			return ""
+		}
 		log.Println("agent app: failed to read build_id", err)
 		return ""
 	}

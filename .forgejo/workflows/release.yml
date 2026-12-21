@@ -37,6 +37,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install frontend dependencies
         run: cd frontend && npm ci --no-audit --no-fund
+      - name: Lint frontend
+        run: make lint
       - name: Run frontend tests
         run: make test-js
 

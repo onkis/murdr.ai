@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>murdr.ai — Self-Hosted Team AI Workspace with Real gVisor Sandboxes</title>
   <meta name="description" content="Clever, watchful, never alone. murdr.ai is an Apache-2.0 open-source, self-hosted team AI workspace where every agent runs in its own isolated gVisor sandbox.">
   <link rel="canonical" href="https://murdr.ai/">
@@ -40,7 +42,7 @@
       </nav>
 
       <div class="nav-actions">
-        <a class="btn btn-ghost btn-sm" href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">
+        <a class="btn btn-ghost btn-sm" href="https://github.com/onkis/murdr.ai" target="_blank" rel="noopener noreferrer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.35-3.88-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.98 10.98 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
           </svg>
@@ -64,7 +66,7 @@
         <a href="#tour" data-jump-tab="tab-ios">iOS App</a>
       </div>
       <div class="mobile-menu-actions">
-        <a class="btn btn-secondary btn-sm" href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="btn btn-secondary btn-sm" href="https://github.com/onkis/murdr.ai" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a class="btn btn-primary btn-sm" href="#quickstart">Self-Host Free</a>
       </div>
     </div>
@@ -91,7 +93,7 @@
 
           <div class="hero-cta-row">
             <a class="btn btn-primary btn-lg" href="#quickstart">Get Started in 5 Minutes</a>
-            <a class="btn btn-secondary btn-lg" href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">
+            <a class="btn btn-secondary btn-lg" href="https://github.com/onkis/murdr.ai" target="_blank" rel="noopener noreferrer">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.35-3.88-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.98 10.98 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
               </svg>
@@ -101,8 +103,8 @@
 
           <div class="clone-bar">
             <span class="prompt-char">$</span>
-            <code>git clone https://github.com/onkis/murder.ai.git murdr &amp;&amp; cd murdr</code>
-            <button class="copy-btn" type="button" data-copy-text="git clone https://github.com/onkis/murder.ai.git murdr && cd murdr">Copy</button>
+            <code>git clone https://github.com/onkis/murdr.ai.git murdr &amp;&amp; cd murdr</code>
+            <button class="copy-btn" type="button" data-copy-text="git clone https://github.com/onkis/murdr.ai.git murdr && cd murdr">Copy</button>
           </div>
         </div>
 
@@ -648,7 +650,7 @@
           <div class="code-card">
             <div class="code-card-head">
               <span>bash · quickstart</span>
-              <button class="copy-btn" type="button" data-copy-text="git clone https://github.com/onkis/murder.ai.git murdr
+              <button class="copy-btn" type="button" data-copy-text="git clone https://github.com/onkis/murdr.ai.git murdr
 cd murdr
 cp .env.example .env
 make sandbox-host
@@ -656,7 +658,7 @@ make build-agent-image
 make dev">Copy commands</button>
             </div>
             <pre><code><span class="code-comment"># 1. Clone and configure .env</span>
-<span class="code-cmd">git clone</span> https://github.com/onkis/murder.ai.git murdr
+<span class="code-cmd">git clone</span> https://github.com/onkis/murdr.ai.git murdr
 <span class="code-cmd">cd</span> murdr &amp;&amp; <span class="code-cmd">cp</span> .env.example .env
 
 <span class="code-comment"># 2. Install gVisor (Linux) or Lima + gVisor (macOS)</span>
@@ -702,8 +704,8 @@ make dev">Copy commands</button>
           </div>
 
           <div class="cta-band-actions">
-            <a class="btn btn-dark-on-bone btn-lg" href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
-            <a class="btn btn-outline-on-bone btn-lg" href="https://github.com/onkis/murder.ai#readme" target="_blank" rel="noopener noreferrer">Read the Docs</a>
+            <a class="btn btn-dark-on-bone btn-lg" href="https://github.com/onkis/murdr.ai" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
+            <a class="btn btn-outline-on-bone btn-lg" href="https://github.com/onkis/murdr.ai#readme" target="_blank" rel="noopener noreferrer">Read the Docs</a>
           </div>
         </div>
       </div>
@@ -718,10 +720,10 @@ make dev">Copy commands</button>
       </div>
 
       <div class="footer-links">
-        <a href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/onkis/murder.ai/issues" target="_blank" rel="noopener noreferrer">Issues</a>
-        <a href="https://github.com/onkis/murder.ai/blob/master/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
-        <a href="https://github.com/onkis/murder.ai/blob/master/ios/README.md" target="_blank" rel="noopener noreferrer">iOS App</a>
+        <a href="https://github.com/onkis/murdr.ai" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/onkis/murdr.ai/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://github.com/onkis/murdr.ai/blob/master/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+        <a href="https://github.com/onkis/murdr.ai/blob/master/ios/README.md" target="_blank" rel="noopener noreferrer">iOS App</a>
       </div>
     </div>
   </footer>
