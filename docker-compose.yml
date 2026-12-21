@@ -18,7 +18,7 @@ name: murdr
 
 x-app-env: &app-env
   # Containers serve the embedded, prebuilt assets; DEV mode needs node and the
-  # source tree, so it only works for `make run-web` on the host.
+  # source tree, so it only works for a host run (`./bin/air -c .air.toml`).
   RUN_ENV: PRODUCTION
   # The database file (murdr.db) lives here;
   # the murdrdata volume is mounted on it.

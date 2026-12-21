@@ -96,7 +96,7 @@ Set `AGENT_IMAGE` in `.env` (the example value `murdr-agent:v1` is fine), then:
 make build-agent-image
 ```
 
-This builds `infra/agent-base.Dockerfile` straight into the sandbox engine, for that engine's architecture. The server creates every sandbox from `AGENT_IMAGE` and finds the image there. To share an image through a registry instead, `make push-agent-image` pushes it for that one architecture, and `make push-agent-image-multiarch TAG=<tag>` pushes it for both amd64 and arm64 (slow; half the build runs under emulation). An engine that lacks the image pulls it by name. An image built for another architecture than the engine's is refused when a sandbox is created.
+This builds `infra/agent-base.Dockerfile` straight into the sandbox engine, for that engine's architecture. The server creates every sandbox from `AGENT_IMAGE` and finds the image there. To share an image through a registry instead, `make push-agent-image TAG=<tag>` pushes it for both amd64 and arm64 (slow; half the build runs under emulation). An engine that lacks the image pulls it by name. An image built for another architecture than the engine's is refused when a sandbox is created.
 
 ### 5. Start the stack
 
@@ -179,7 +179,7 @@ Do not copy `murdr.db` from a running server: recent writes are still in the `-w
 
 - **Database**: nothing is carried over. To keep the data, rename `tiga.db` to `murdr.db` and set `MURDR_DATA_DIR` (`TIGA_DATA_DIR` is no longer read).
 - **Sessions & API headers**: existing `tiga_bot_session` cookies and the `Tiga-Filter` and `Tiga-Pagination` headers are accepted during the transition. `X-Tiga-Auth` and the `TIGA_*` sandbox variables are gone.
-- **Agent image (one-time rebuild required)**: Docker labels changed from `tiga.*` to `murdr.*` (`murdr.sandboxd.api="1"`, `murdr.sandbox`, `murdr.instance`, `murdr-sbx-*`). Rebuild `AGENT_IMAGE` once with `make build-agent-image` (or push a new tag with `make push-agent-image-multiarch`) before starting the upgraded server, and remove any orphaned `tiga.sandbox` containers / `tiga-sbx-*` networks.
+- **Agent image (one-time rebuild required)**: Docker labels changed from `tiga.*` to `murdr.*` (`murdr.sandboxd.api="1"`, `murdr.sandbox`, `murdr.instance`, `murdr-sbx-*`). Rebuild `AGENT_IMAGE` once with `make build-agent-image` (or push a new tag with `make push-agent-image TAG=<tag>`) before starting the upgraded server, and remove any orphaned `tiga.sandbox` containers / `tiga-sbx-*` networks.
 
 ## The daemon inside a sandbox
 
@@ -229,10 +229,10 @@ Things to know:
 Run the binaries on the host with live reload:
 
 ```bash
-make run-web                      # server, via ./bin/air (runs the database migrations)
+./bin/air -c .air.toml           # server, with live reload (runs the database migrations)
 ```
 
-`make run-web` uses [air](https://github.com/air-verse/air) from `./bin/air`. Install it with `go install github.com/air-verse/air@latest`, then copy or link the binary to `bin/air`.
+This uses [air](https://github.com/air-verse/air) from `./bin/air`. Install it with `go install github.com/air-verse/air@latest`, then copy or link the binary to `bin/air`.
 
 A server run on the host is not on the sandbox networks. With `SANDBOX_RUNTIME` set it still drives sandboxes, through a port published on the engine's loopback, but those sandboxes call back over `HOST` and `LLM_PROXY_PUBLIC_URL`, which must then be public URLs. Leave `SANDBOX_RUNTIME` empty to work on the app without sandboxes.
 

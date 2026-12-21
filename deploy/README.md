@@ -33,7 +33,7 @@ git push forge v0.1.0
 
 `.forgejo/workflows/release.yml` runs `make test` + `make test-js`, builds `murdr-server` (`linux/amd64`), and publishes `murdr_v0.1.0_linux_amd64.tar.gz` + `SHA256SUMS` to Forgejo Releases.
 
-The agent sandbox image is pulled from Docker Hub (`docker.io/onkisdocker/open-agent-base:<tag>`, published via `make push-agent-image-multiarch TAG=<tag>`). Note: after upgrading from `tiga-bot`, rebuild and push a new agent image tag so it carries the `murdr.sandboxd.api="1"` label.
+The agent sandbox image is pulled from Docker Hub (`docker.io/onkisdocker/open-agent-base:<tag>`, published via `make push-agent-image TAG=<tag>`). Note: after upgrading from `tiga-bot`, rebuild and push a new agent image tag so it carries the `murdr.sandboxd.api="1"` label.
 
 ### 3. Add the Cloudflare Tunnel public hostname
 

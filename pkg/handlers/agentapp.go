@@ -66,7 +66,8 @@ func AgentApp(c fiber.Ctx) error {
 	})
 }
 
-// agentAppBuildId reads the build id `make build-js` writes next to the bundle.
+// agentAppBuildId reads the build id Dockerfile.server writes next to the bundle.
+// In DEV nothing writes it, so it is usually empty there.
 func agentAppBuildId() string {
 	var fileBytes []byte
 	var err error

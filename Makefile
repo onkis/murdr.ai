@@ -1,5 +1,5 @@
 ##############
-# Docker Commands
+# Stack
 ##############
 
 # Agent sandboxes are containers run under gVisor on the same Docker engine as
@@ -72,19 +72,6 @@ dev: sandbox-host-up
 logs:
 	$(ENGINE)docker compose logs -f --tail 100 server
 
-##############
-# Utility Commands
-##############
-.PHONY: clean
-clean:
-	rm -rf pkg/static/files/dist/
-	rm -rf build/*
-
-# Partial-clean exists to be used by the run commands.
-.PHONY: partial-clean
-partial-clean:
-	rm -rf pkg/static/files/dist/
-
 # A named Cloudflare tunnel that serves HOST for local development; see readme.md.
 CLOUDFLARED_CONFIG ?= $(HOME)/.cloudflared/murdr.yml
 CLOUDFLARED_TUNNEL ?= murdr
@@ -94,17 +81,22 @@ tunnel:
 	cloudflared tunnel --config $(CLOUDFLARED_CONFIG) run $(CLOUDFLARED_TUNNEL)
 
 ##############
-# Go Commands
+# Test
 ##############
-.PHONY: run-web
-run-web: partial-clean
-	./bin/air -c .air.toml
 
 # Each package opens its own temporary SQLite file, so packages run in parallel
 # and nothing needs to be started first.
 .PHONY: test
 test:
 	go test -cover ./pkg/ai ./pkg/util ./pkg/model ./pkg/handlers ./pkg/queue ./pkg/llmproxy/... ./pkg/agentruntime ./pkg/sandboxd ./pkg/oidcauth ./pkg/setup ./pkg/middleware ./pkg/router ./pkg/agentscheduler ./pkg/creditusage ./pkg/cronjobs ./pkg/cache ./pkg/database ./pkg/keylock ./pkg/mailer ./cmd/server
+
+.PHONY: test-js
+test-js:
+	cd frontend/agent && ../node_modules/.bin/vitest run --config vitest.config.js
+
+.PHONY: lint
+lint:
+	cd frontend && ./node_modules/.bin/eslint .
 
 # Runs the whole pkg/agentruntime suite with the integration tag: real sandboxes
 # on the sandbox engine plus the package's unit tests. Needs `make sandbox-host`
@@ -120,79 +112,18 @@ SANDBOX_RUNTIME ?= runsc
 test-sandbox-integration: sandbox-host-up
 	$(ENGINE)SANDBOX_RUNTIME=$(SANDBOX_RUNTIME) SANDBOX_INTEGRATION_LOG_LEVEL=$(LOG_LEVEL) go test -tags=sandbox_integration ./pkg/agentruntime -count=1 -v -timeout=15m
 
-.PHONY: update-go
-update-go:
-	go get -u ./...
-	go mod tidy
-
-GIT_SHA := $(shell git rev-parse --short=7 HEAD)
-
-# Docker image for the server. The image builds the front-end assets itself, so a stale local
-# pkg/static/files/dist can never be embedded (.dockerignore keeps it out too).
-.PHONY: build
-build:
-	docker build -f Dockerfile.server -t murdr-server:$(GIT_SHA) .
-
-# Cross-compiles the standalone Linux amd64 server binary with freshly embedded
-# minified front-end assets (matching Dockerfile.server), useful for local build
-# verification. Release binaries are built in CI (.forgejo/workflows/release.yml).
-.PHONY: build-linux-amd64
-build-linux-amd64: partial-clean
-	@mkdir -p pkg/static/files/dist build
-	node ./frontend/node_modules/.bin/tailwindcss -c ./frontend/tailwind/tailwind.config.js -i ./frontend/tailwind/core.css -o ./pkg/static/files/dist/app.css --minify
-	node frontend/agent/esbuild.js
-	node -e "process.stdout.write(require('crypto').randomUUID())" > ./pkg/static/files/dist/agent/build_id
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-X main.version=$(GIT_SHA)" -o build/murdr-server-linux-amd64 ./cmd/server
-
-##############
-# Front End Commands
-##############
-
-# Rebuilds every front-end asset from scratch; partial-clean first, so nothing
-# stale is left in pkg/static/files/dist for go:embed to pick up.
-.PHONY: build-assets
-build-assets: partial-clean build-css build-js
-
-.PHONY: build-css
-build-css:
-	node ./frontend/node_modules/.bin/tailwindcss -c ./frontend/tailwind/tailwind.config.js -i ./frontend/tailwind/core.css -o ./pkg/static/files/dist/app.css
-
-.PHONY: build-js
-build-js: lint
-	node frontend/agent/esbuild.js
-	uuidgen | tr -d '\n' > ./pkg/static/files/dist/agent/build_id
-
-.PHONY: lint
-lint:
-	cd frontend && ./node_modules/.bin/eslint .
-
-.PHONY: test-js
-test-js:
-	cd frontend/agent && ../node_modules/.bin/vitest run --config vitest.config.js
-
 ##############
 # Agent image
 ##############
+
+GIT_SHA := $(shell git rev-parse --short=7 HEAD)
 
 # Reads KEY from the environment, else from .env (KEY=value or KEY="value").
 dotenv = $(or $($(1)),$(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1 | tr -d '"'"'"' '))
 
 # The agent sandbox image. AGENT_IMAGE (environment or .env) names it, e.g.
-# murdr-agent:v1; the server creates every sandbox from that same name, so
-# set it once in .env.
-#
-# build-agent-image builds the image straight into the sandbox engine, for that
-# engine's architecture. The server finds it there, so no registry is involved.
-# After a rebuild, new sandboxes use the new image; the hourly pool sync replaces
-# warm sandboxes made from the old one. Existing agents keep their sandbox.
-#
-# push-agent-image is only for sharing the image through a registry:
-#   make push-agent-image TAG=v2
-# pushes $(AGENT_IMAGE_REPO):v2. An engine that lacks an image pulls it by name.
-# It pushes one architecture, the sandbox engine's. push-agent-image-multiarch
-# pushes the same name for both amd64 and arm64, so x86 Linux hosts and Apple
-# Silicon Macs can share one AGENT_IMAGE.
-#
+# murdr-agent:v1; the server creates every sandbox from that same name, so set
+# it once in .env. TAG=<tag> names $(AGENT_IMAGE_REPO):<tag> instead.
 # The build needs only Docker: the agent program (pi) and the browser are
 # installed from npm at pinned versions inside infra/agent-base.Dockerfile.
 AGENT_IMAGE_REPO ?= docker.io/onkisdocker/open-agent-base
@@ -201,9 +132,12 @@ PUSH_AGENT_IMAGE = $(if $(TAG),$(AGENT_IMAGE_REPO):$(TAG),$(call dotenv,AGENT_IM
 
 .PHONY: require-agent-image
 require-agent-image:
-	@test -n "$(PUSH_AGENT_IMAGE)" || { echo "No image name. Pass TAG=<tag> to push $(AGENT_IMAGE_REPO):<tag>, or set AGENT_IMAGE in .env or the environment, e.g. AGENT_IMAGE=murdr-agent:v1"; exit 1; }
+	@test -n "$(PUSH_AGENT_IMAGE)" || { echo "No image name. Pass TAG=<tag> to use $(AGENT_IMAGE_REPO):<tag>, or set AGENT_IMAGE in .env or the environment, e.g. AGENT_IMAGE=murdr-agent:v1"; exit 1; }
 
-# Builds the agent image into the sandbox engine under $(AGENT_IMAGE).
+# Builds the agent image straight into the sandbox engine, for that engine's
+# architecture. The server finds it there, so no registry is involved. After a
+# rebuild, new sandboxes use the new image; the hourly pool sync replaces warm
+# sandboxes made from the old one. Existing agents keep their sandbox.
 .PHONY: build-agent-image
 build-agent-image: require-agent-image sandbox-host-up
 	$(ENGINE)docker build \
@@ -212,20 +146,10 @@ build-agent-image: require-agent-image sandbox-host-up
 		-t $(PUSH_AGENT_IMAGE) \
 		.
 
-# Builds and pushes the agent image to $(AGENT_IMAGE). Run `docker login` first.
-.PHONY: push-agent-image
-push-agent-image: build-agent-image
-	$(ENGINE)docker push $(PUSH_AGENT_IMAGE)
-	@current="$(call dotenv,AGENT_IMAGE)"; \
-	if [ "$$current" != "$(PUSH_AGENT_IMAGE)" ]; then \
-		echo ""; \
-		echo "Pushed $(PUSH_AGENT_IMAGE). New sandboxes still use AGENT_IMAGE=$${current:-<unset>}."; \
-		echo "Set AGENT_IMAGE=\"$(PUSH_AGENT_IMAGE)\" in .env (and restart) to use it."; \
-	fi
-
-# Builds the agent image for amd64 and arm64 and pushes both under one name.
-# Run `docker login` first.
-#   make push-agent-image-multiarch TAG=v2
+# Builds the agent image for amd64 and arm64 and pushes both under one name, so
+# x86 Linux hosts and Apple Silicon Macs can share one AGENT_IMAGE. An engine
+# that lacks the image pulls it by name. Run `docker login` first.
+#   make push-agent-image TAG=v2
 #
 # It does not use the sandbox engine. It runs on your default Docker, which must
 # be able to emulate the other architecture (Docker Desktop can; on Linux run
@@ -240,8 +164,8 @@ MULTIARCH_BUILDER   ?= murdr-multiarch
 MULTIARCH_PLATFORMS ?= linux/amd64,linux/arm64
 MULTIARCH_OUTPUT    ?= --push
 
-.PHONY: push-agent-image-multiarch
-push-agent-image-multiarch: require-agent-image
+.PHONY: push-agent-image
+push-agent-image: require-agent-image
 	@docker buildx inspect $(MULTIARCH_BUILDER) >/dev/null 2>&1 || docker buildx create --name $(MULTIARCH_BUILDER) --driver docker-container
 	docker buildx build \
 		--builder $(MULTIARCH_BUILDER) \
