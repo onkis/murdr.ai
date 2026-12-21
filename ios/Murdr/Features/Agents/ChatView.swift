@@ -35,7 +35,7 @@ struct ChatView: View {
             // iOS drops the connection in the background; Last-Event-ID makes
             // the restart seamless.
             switch phase {
-            case .active: model.resumeStream(appState: appState)
+            case .active: model.resume(appState: appState)
             case .background: model.suspendStream()
             default: break
             }
@@ -456,8 +456,8 @@ final class ChatViewModel {
 
     func load(appState: AppState, thread: AgentThread?) async {
         guard threadId == nil else {
-            // Returning to a screen that already loaded: just reconnect.
-            resumeStream(appState: appState)
+            // Returning to a screen that already loaded.
+            await catchUp(appState: appState)
             return
         }
         threadId = thread?.id
@@ -578,6 +578,21 @@ final class ChatViewModel {
                 }
             }
         }
+    }
+
+    /// Picks up again after the app was in the background. `suspendStream`
+    /// also stopped the poll, and the stream alone never reports a prompt's
+    /// move to `completed`; without a fresh read a turn that finished while
+    /// away keeps its running indicator, with its answer already on screen.
+    func resume(appState: AppState) {
+        Task { await catchUp(appState: appState) }
+    }
+
+    /// Reconnects the stream and re-reads the newest turns, which restarts
+    /// the poll if one is still running.
+    private func catchUp(appState: AppState) async {
+        resumeStream(appState: appState)
+        await refreshRecent(appState: appState)
     }
 
     func suspendStream() {

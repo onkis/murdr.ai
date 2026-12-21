@@ -33,6 +33,24 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(transcript.turns[1].activityRows.map(\.id), ["t1"])
     }
 
+    /// After the app comes back from the background, the stream replays the
+    /// answer but not the prompt's status change; the re-read of recent turns
+    /// brings the completed prompt row, and that alone must end the turn.
+    func testRefreshedPromptStatusEndsATurnWhoseAnswerAlreadyArrived() {
+        var transcript = Transcript()
+        transcript.merge([
+            row("p1", kind: "user_prompt", status: "running", at: 1),
+            row("t1", kind: "tool_use", parent: "p1", at: 2),
+            row("a1", kind: "assistant_text", parent: "p1", content: "Here it is", at: 3),
+        ])
+        XCTAssertTrue(transcript.hasRunningTurn, "the answer row alone does not end the turn")
+
+        transcript.merge([row("p1", kind: "user_prompt", status: "completed", at: 1)])
+
+        XCTAssertFalse(transcript.hasRunningTurn)
+        XCTAssertEqual(transcript.turns.first?.children.map(\.id), ["t1", "a1"])
+    }
+
     func testMergeIsIdempotentAndReplacesById() {
         var transcript = Transcript()
         let prompt = row("p1", kind: "user_prompt", status: "running", at: 1)

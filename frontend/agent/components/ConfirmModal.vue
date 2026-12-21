@@ -50,13 +50,13 @@ TransitionRoot(
 									p.text-sm.text-murdr-muted {{ message || "Are you sure you want to do this?"}}
 
 						.mt-4.flex.justify-end.gap-x-2
-							tgButton(
+							AppButton(
 								v-if="!hideCancelButton"
 								@click="cancel"
 								type="standard"
 							) {{ cancelButtonText || "Cancel" }}
 
-							tgButton(
+							AppButton(
 								@click="confirm"
 								:type="buttonStyle"
 							) {{ confirmButtonText || "Confirm" }}
