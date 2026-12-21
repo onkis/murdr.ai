@@ -252,6 +252,13 @@ Repository layout: `cmd/` (server, and sandboxd, which is built into the agent i
 
 A native iPhone client (sign in, agent list, chat) lives in `ios/`. It talks to the same server and needs no server changes; see [ios/README.md](ios/README.md).
 
+## Contributors
+
+Thanks to everyone who has helped build murdr.ai:
+
+- [@christianjbolus](https://github.com/christianjbolus)
+- [@michaelJyee](https://github.com/michaelJyee)
+
 ## License
 
 murdr.ai is licensed under the [Apache License, Version 2.0](LICENSE).
