@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="gViolet" cx="22%" cy="18%" r="60%">
+      <stop offset="0%" stop-color="#7C6CF2" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0E0F13" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gTeal" cx="85%" cy="85%" r="55%">
+      <stop offset="0%" stop-color="#3FB8AF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0E0F13" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#0E0F13"/>
+  <rect width="1200" height="630" fill="url(#gViolet)"/>
+  <rect width="1200" height="630" fill="url(#gTeal)"/>
+  <rect x="44" y="44" width="1112" height="542" rx="28" fill="#121318" stroke="#2A2D38" stroke-width="2"/>
+  <g transform="translate(96 108) scale(1.75)">
+    <path d="M3 44 Q32 50 61 44" stroke="#7C6CF2" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <g transform="translate(3 23.5) scale(0.42)">
+      <path d="M14 40 C14 28 24 20 34 20 C40 20 44 23 46 27 L56 29 L47 32 C47 40 42 46 34 48 L24 50 L9 56 L16 46 C14 44 14 42 14 40 Z" fill="#B9B2FF"/>
+      <path d="M30 48 L29 56 M36 47 L36 56" stroke="#B9B2FF" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="40" cy="26" r="2.6" fill="#3FB8AF"/>
+    </g>
+    <g transform="translate(19 12) scale(0.6)">
+      <path d="M14 40 C14 28 24 20 34 20 C40 20 44 23 46 27 L56 29 L47 32 C47 40 42 46 34 48 L24 50 L9 56 L16 46 C14 44 14 42 14 40 Z" fill="#EDEBE6"/>
+      <path d="M30 48 L29 56 M36 47 L36 56" stroke="#EDEBE6" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="40" cy="26" r="2.6" fill="#3FB8AF"/>
+    </g>
+    <g transform="translate(41 23.5) scale(0.42)">
+      <path d="M14 40 C14 28 24 20 34 20 C40 20 44 23 46 27 L56 29 L47 32 C47 40 42 46 34 48 L24 50 L9 56 L16 46 C14 44 14 42 14 40 Z" fill="#B9B2FF"/>
+      <path d="M30 48 L29 56 M36 47 L36 56" stroke="#B9B2FF" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="40" cy="26" r="2.6" fill="#3FB8AF"/>
+    </g>
+  </g>
+  <text x="100" y="295" font-family="Sora, Inter, system-ui, sans-serif" font-size="76" font-weight="700" letter-spacing="-2">
+    <tspan fill="#B9B2FF">murdr</tspan><tspan fill="#3FB8AF">.ai</tspan>
+  </text>
+  <text x="100" y="368" font-family="Sora, Inter, system-ui, sans-serif" font-size="38" font-weight="600" fill="#EDEBE6">Clever, watchful, never alone.</text>
+  <text x="100" y="424" font-family="Inter, system-ui, sans-serif" font-size="25" fill="#A3A6B4">Self-hosted team AI workspace where every agent has a real gVisor sandbox.</text>
+  <rect x="100" y="478" width="218" height="44" rx="22" fill="#12332F" stroke="#245B54" stroke-width="1.5"/>
+  <text x="126" y="507" font-family="JetBrains Mono, monospace" font-size="18" font-weight="600" fill="#7FE0D6">Apache-2.0 Open Source</text>
+  <rect x="336" y="478" width="248" height="44" rx="22" fill="#2A2550" stroke="#4D4294" stroke-width="1.5"/>
+  <text x="362" y="507" font-family="JetBrains Mono, monospace" font-size="18" font-weight="600" fill="#CFC8FF">Go · SQLite · gVisor</text>
+</svg>

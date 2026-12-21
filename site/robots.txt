@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://murdr.ai/sitemap.xml

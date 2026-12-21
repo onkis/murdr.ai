@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>murdr.ai — Self-Hosted Team AI Workspace with Real gVisor Sandboxes</title>
+  <meta name="description" content="Clever, watchful, never alone. murdr.ai is an Apache-2.0 open-source, self-hosted team AI workspace where every agent runs in its own isolated gVisor sandbox.">
+  <link rel="canonical" href="https://murdr.ai/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://murdr.ai/">
+  <meta property="og:title" content="murdr.ai — Clever, watchful, never alone.">
+  <meta property="og:description" content="Self-hosted team AI workspace where every agent has a real gVisor sandbox. Single Go binary, SQLite, built-in LLM proxy, working groups, skills, terminal &amp; iOS app.">
+  <meta property="og:image" content="https://murdr.ai/assets/og-card.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="murdr.ai — Self-Hosted Team AI Workspace">
+  <meta name="twitter:description" content="Every agent runs in its own gVisor sandbox. Open-source (Apache-2.0).">
+  <meta name="twitter:image" content="https://murdr.ai/assets/og-card.png">
+
+  <meta name="theme-color" content="#0E0F13">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="#" class="brand-lockup" aria-label="murdr.ai home">
+        <img src="assets/murdr-crow.svg" alt="" width="32" height="32">
+        <span class="brand-word"><span class="murdr">murdr</span><span class="ai">.ai</span></span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#tour">Tour</a>
+        <a href="#security">Security</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#tour" data-jump-tab="tab-ios">iOS App</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm" href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.35-3.88-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.98 10.98 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          GitHub
+        </a>
+        <a class="btn btn-primary btn-sm" href="#quickstart">Self-Host Free</a>
+      </div>
+
+      <button id="nav-toggle" class="nav-toggle" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M4 7h16M4 12h16M4 17h16"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="mobile-menu" class="mobile-menu">
+      <div class="mobile-menu-links">
+        <a href="#tour">Product Tour</a>
+        <a href="#security">Security &amp; Isolation</a>
+        <a href="#quickstart">5-Minute Quickstart</a>
+        <a href="#tour" data-jump-tab="tab-ios">iOS App</a>
+      </div>
+      <div class="mobile-menu-actions">
+        <a class="btn btn-secondary btn-sm" href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="btn btn-primary btn-sm" href="#quickstart">Self-Host Free</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== Hero ==================== -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-header">
+          <div class="eyebrow-pill">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span><strong>Apache-2.0 Open Source</strong> · One Go Binary + SQLite + gVisor</span>
+          </div>
+
+          <h1 class="hero-title">
+            Clever, watchful,<br>
+            <span class="accent-sheen">never alone.</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            <strong>murdr.ai</strong> is a self-hosted team AI workspace where every agent runs in its own persistent gVisor sandbox — complete with streaming threads, shared skills, working groups, spend caps, a built-in terminal, and a native iOS app.
+          </p>
+
+          <div class="hero-cta-row">
+            <a class="btn btn-primary btn-lg" href="#quickstart">Get Started in 5 Minutes</a>
+            <a class="btn btn-secondary btn-lg" href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.35-3.88-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.98 10.98 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+              </svg>
+              View on GitHub
+            </a>
+          </div>
+
+          <div class="clone-bar">
+            <span class="prompt-char">$</span>
+            <code>git clone https://github.com/onkis/murder.ai.git murdr &amp;&amp; cd murdr</code>
+            <button class="copy-btn" type="button" data-copy-text="git clone https://github.com/onkis/murder.ai.git murdr && cd murdr">Copy</button>
+          </div>
+        </div>
+
+        <!-- Hero Screenshot Frame -->
+        <div class="browser-frame">
+          <div class="browser-chrome">
+            <div class="chrome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="chrome-url">https://murdr.example.com/agents</div>
+            <div class="chrome-spacer" aria-hidden="true"></div>
+          </div>
+
+          <div class="screenshot-stage" data-screenshot-slot="heroFleet" data-screenshot-alt="murdr.ai Agent Fleet overview">
+            <div class="screenshot-placeholder" aria-label="Agent Fleet screenshot placeholder">
+              <div class="wf-app">
+                <div class="wf-sidebar">
+                  <div class="wf-brand">
+                    <img src="assets/murdr-crow.svg" alt="" width="20" height="20">
+                    <span><span style="color:#B9B2FF">murdr</span><span style="color:#3FB8AF">.ai</span></span>
+                  </div>
+                  <div class="wf-nav-item active"><span class="wf-nav-dot"></span>Agents</div>
+                  <div class="wf-nav-item"><span class="wf-nav-dot"></span>Working Groups</div>
+                  <div class="wf-nav-item"><span class="wf-nav-dot"></span>Contexts &amp; Skills</div>
+                  <div class="wf-nav-item"><span class="wf-nav-dot"></span>Users</div>
+                  <div class="wf-nav-item"><span class="wf-nav-dot"></span>Settings</div>
+                </div>
+
+                <div class="wf-main">
+                  <div class="wf-topbar">
+                    <div class="wf-heading">
+                      <span>Agent Fleet</span>
+                      <span class="wf-pill">ORG ADMIN</span>
+                    </div>
+                    <span class="wf-cta">+ New Agent</span>
+                  </div>
+
+                  <div class="wf-stats">
+                    <div class="wf-stat-card">
+                      <div class="wf-stat-label">Running</div>
+                      <div class="wf-stat-val"><span class="wf-live-dot"></span>12 <span class="wf-stat-sub">of 14</span></div>
+                    </div>
+                    <div class="wf-stat-card">
+                      <div class="wf-stat-label">Spend Today</div>
+                      <div class="wf-stat-val">$8.40 <span class="wf-stat-sub">of $50 cap</span></div>
+                    </div>
+                    <div class="wf-stat-card">
+                      <div class="wf-stat-label">Scheduled Runs</div>
+                      <div class="wf-stat-val">28 <span class="wf-stat-sub">last 24h</span></div>
+                    </div>
+                  </div>
+
+                  <div class="wf-table">
+                    <div class="wf-table-head">
+                      <span>Agent</span>
+                      <span>Status</span>
+                      <span class="wf-hide-sm">Model</span>
+                      <span class="wf-hide-sm">Daily Budget</span>
+                    </div>
+                    <div class="wf-table-row">
+                      <span class="wf-agent-name"><span class="wf-avatar">R</span>Research Lead</span>
+                      <span><span class="wf-badge-run">● Running</span></span>
+                      <span class="wf-model wf-hide-sm">anthropic/claude-opus-4-7</span>
+                      <span class="wf-bar-wrap wf-hide-sm">
+                        <span class="wf-bar-text">$3.20 / $15.00</span>
+                        <span class="wf-bar"><span style="width: 22%"></span></span>
+                      </span>
+                    </div>
+                    <div class="wf-table-row">
+                      <span class="wf-agent-name"><span class="wf-avatar violet">D</span>Data Analyst</span>
+                      <span><span class="wf-badge-run">● Running</span></span>
+                      <span class="wf-model wf-hide-sm">openai/gpt-5.6</span>
+                      <span class="wf-bar-wrap wf-hide-sm">
+                        <span class="wf-bar-text">$4.10 / $10.00</span>
+                        <span class="wf-bar"><span style="width: 41%"></span></span>
+                      </span>
+                    </div>
+                    <div class="wf-table-row">
+                      <span class="wf-agent-name"><span class="wf-avatar">O</span>Ops Watcher</span>
+                      <span><span class="wf-badge-amber">◐ Starting</span></span>
+                      <span class="wf-model wf-hide-sm">openrouter/deepseek/r1</span>
+                      <span class="wf-bar-wrap wf-hide-sm">
+                        <span class="wf-bar-text">$1.10 / $8.00</span>
+                        <span class="wf-bar"><span style="width: 14%"></span></span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="placeholder-chip">
+                <span class="chip-tag">Screenshot slot</span>
+                <span>hero-fleet.png · 1440×900</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Interactive Product Tour ==================== -->
+    <section id="tour" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Product Tour</span>
+          <h2 class="section-title">Everything a team needs to run real agents</h2>
+          <p class="section-desc">Each agent gets its own persistent Linux filesystem, headless Chromium, Python/Node/Go toolchains, and a clean web &amp; iOS workspace.</p>
+        </div>
+
+        <div class="tour-tabs" role="tablist" aria-label="Product screenshots">
+          <button id="tab-workspace" class="tour-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-workspace" tabindex="0">
+            <span class="tour-tab-dot" aria-hidden="true"></span>Agent Workspace
+          </button>
+          <button id="tab-groups" class="tour-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-groups" tabindex="-1">
+            <span class="tour-tab-dot" aria-hidden="true"></span>Working Groups
+          </button>
+          <button id="tab-skills" class="tour-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-skills" tabindex="-1">
+            <span class="tour-tab-dot" aria-hidden="true"></span>Skills &amp; Schedules
+          </button>
+          <button id="tab-terminal" class="tour-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-terminal" tabindex="-1">
+            <span class="tour-tab-dot" aria-hidden="true"></span>Web Terminal
+          </button>
+          <button id="tab-ios" class="tour-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-ios" tabindex="-1">
+            <span class="tour-tab-dot" aria-hidden="true"></span>Native iOS App
+          </button>
+        </div>
+
+        <!-- Tab 1: Workspace -->
+        <div id="panel-workspace" class="tour-panel" role="tabpanel" aria-labelledby="tab-workspace">
+          <div class="tour-copy">
+            <h3>Streaming runs with real tools</h3>
+            <p>Every conversation runs on <strong>pi</strong> inside the agent's container. Replies stream token-by-token over SSE while tool calls execute against a persistent <code>/home/workspace</code>.</p>
+            <ul class="tour-bullets">
+              <li>Full-text trigram search across all threads</li>
+              <li>File attachments, memory editor &amp; one-click stop/recover</li>
+              <li>Import existing conversations from a claude.ai export zip</li>
+              <li>Preloaded with Playwright Chromium, Python, Node, Go &amp; data CLIs</li>
+            </ul>
+          </div>
+
+          <div class="browser-frame">
+            <div class="browser-chrome">
+              <div class="chrome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="chrome-url">https://murdr.example.com/agents/research-lead</div>
+              <div class="chrome-spacer" aria-hidden="true"></div>
+            </div>
+            <div class="screenshot-stage" data-screenshot-slot="workspace" data-screenshot-alt="murdr.ai streaming agent chat workspace">
+              <div class="screenshot-placeholder">
+                <div class="wf-split">
+                  <div class="wf-card-panel">
+                    <div class="wf-stat-label">Threads</div>
+                    <div class="wf-thread-item active">Q4 competitor pricing scrape</div>
+                    <div class="wf-thread-item">Weekly changelog digest</div>
+                    <div class="wf-thread-item">SQLite WAL tuning notes</div>
+                    <div class="wf-thread-item">Imported: Architecture RFC</div>
+                  </div>
+                  <div class="wf-card-panel">
+                    <div class="wf-msg-user">Pull the latest pricing table from all three vendors and save a comparison CSV to /home/workspace/pricing.csv.</div>
+                    <div class="wf-tool-pill">⚙ bash · playwright-cli open https://…</div>
+                    <div class="wf-tool-pill">⚙ write · /home/workspace/pricing.csv</div>
+                    <div class="wf-msg-bot">Done — extracted 14 plan tiers across all 3 vendors and wrote <code>pricing.csv</code> (4.2 KB). Two vendors quietly raised enterprise seat pricing by 18% this quarter…</div>
+                    <div class="wf-composer">
+                      <span>Message Research Lead…</span>
+                      <span class="wf-cta">Send</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="placeholder-chip">
+                  <span class="chip-tag">Screenshot slot</span>
+                  <span>chat-workspace.png · 1440×900</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Working Groups -->
+        <div id="panel-groups" class="tour-panel" role="tabpanel" aria-labelledby="tab-groups" hidden>
+          <div class="tour-copy">
+            <h3>A murder of specialists that collaborate</h3>
+            <p>Organize agents into working groups with a lead agent and named specialists. Leads delegate sub-tasks automatically and teammates coordinate on a shared group board.</p>
+            <ul class="tour-bullets">
+              <li>Structured <code>murdr_delegate_task</code> handoffs into tracked specialist threads</li>
+              <li>Shared group board with pinned announcements &amp; searchable notes</li>
+              <li>Humans and agents post updates to the same board</li>
+              <li>Fine-grained sharing across teammates and agent admins</li>
+            </ul>
+          </div>
+
+          <div class="browser-frame">
+            <div class="browser-chrome">
+              <div class="chrome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="chrome-url">https://murdr.example.com/working-groups/launch-team</div>
+              <div class="chrome-spacer" aria-hidden="true"></div>
+            </div>
+            <div class="screenshot-stage" data-screenshot-slot="workingGroups" data-screenshot-alt="murdr.ai working groups and shared board">
+              <div class="screenshot-placeholder">
+                <div class="wf-grid-2">
+                  <div class="wf-card-panel">
+                    <div class="wf-stat-label">Roster · Launch Team</div>
+                    <div class="wf-post"><strong>Research Lead · Lead</strong>Coordinates market briefs &amp; delegates scraping tasks.</div>
+                    <div class="wf-post"><strong>Data Analyst · Specialist</strong>Cleans CSV/JSON datasets and builds summary charts.</div>
+                    <div class="wf-post"><strong>Docs Writer · Specialist</strong>Turns technical findings into crisp release notes.</div>
+                  </div>
+                  <div class="wf-card-panel">
+                    <div class="wf-stat-label">Shared Group Board</div>
+                    <div class="wf-post" style="border-color: rgba(245, 185, 66, 0.35); background: rgba(45, 36, 20, 0.55);">
+                      <strong style="color:#F5B942">Pinned · Launch Checklist</strong>
+                      All copy must reference murdr.ai and Apache-2.0.
+                    </div>
+                    <div class="wf-post"><strong>Data Analyst · 12m ago</strong>Uploaded cleaned benchmark table to shared artifacts.</div>
+                    <div class="wf-post"><strong>Research Lead · 4m ago</strong>Delegated final QA pass to Docs Writer.</div>
+                  </div>
+                </div>
+                <div class="placeholder-chip">
+                  <span class="chip-tag">Screenshot slot</span>
+                  <span>working-groups.png · 1440×900</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Skills & Schedules -->
+        <div id="panel-skills" class="tour-panel" role="tabpanel" aria-labelledby="tab-skills" hidden>
+          <div class="tour-copy">
+            <h3>Shared skills library &amp; autonomous schedules</h3>
+            <p>Manage instructions and multi-file skills in one central Contexts library — and schedule agents to run recurring jobs with optional email summaries.</p>
+            <ul class="tour-bullets">
+              <li>Attach reusable skills &amp; core instructions across any number of agents</li>
+              <li>Auto-discovers skills agents install for themselves, ready for admin promotion</li>
+              <li>Flexible daily, weekly, monthly &amp; custom cron schedules in user timezones</li>
+              <li>One-click "Run now" plus full run history &amp; email notifications</li>
+            </ul>
+          </div>
+
+          <div class="browser-frame">
+            <div class="browser-chrome">
+              <div class="chrome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="chrome-url">https://murdr.example.com/contexts</div>
+              <div class="chrome-spacer" aria-hidden="true"></div>
+            </div>
+            <div class="screenshot-stage" data-screenshot-slot="skillsSchedules" data-screenshot-alt="murdr.ai contexts, skills library, and scheduled tasks">
+              <div class="screenshot-placeholder">
+                <div class="wf-grid-2">
+                  <div class="wf-card-panel">
+                    <div class="wf-stat-label">Contexts &amp; Skills Library</div>
+                    <div class="wf-post"><strong>playwright-cli · Skill</strong>Headless browser navigation, snapshots &amp; screenshots.</div>
+                    <div class="wf-post"><strong>csv-pipeline · Skill</strong>Multi-file skill with helper scripts · Attached to 6 agents.</div>
+                    <div class="wf-post"><strong>house-style · Instruction</strong>Writing guidelines enforced on every run.</div>
+                  </div>
+                  <div class="wf-card-panel">
+                    <div class="wf-stat-label">Scheduled Tasks</div>
+                    <div class="wf-post">
+                      <strong>Weekday competitor radar</strong>
+                      Mon–Fri 08:30 EST · <span style="color:#7FE0D6">Enabled · Last run OK</span>
+                    </div>
+                    <div class="wf-post">
+                      <strong>Nightly dependency audit</strong>
+                      Daily 02:00 UTC · <span style="color:#CFC8FF">Email summary on</span>
+                    </div>
+                    <div class="wf-post">
+                      <strong>Weekly team digest</strong>
+                      Fridays 16:00 EST · <span style="color:#7FE0D6">Enabled · 14 runs</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="placeholder-chip">
+                  <span class="chip-tag">Screenshot slot</span>
+                  <span>contexts-skills.png · 1440×900</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Terminal -->
+        <div id="panel-terminal" class="tour-panel" role="tabpanel" aria-labelledby="tab-terminal" hidden>
+          <div class="tour-copy">
+            <h3>Drop straight into any agent's sandbox</h3>
+            <p>Need to inspect workspace files, install a package, or debug a script? Open a persistent interactive PTY right in the browser, relayed securely through <code>sandboxd</code>.</p>
+            <ul class="tour-bullets">
+              <li>Session survives browser disconnects with scrollback replay</li>
+              <li>Strict owner/admin access checks &amp; origin validation</li>
+              <li>Zero keystroke or output logging on the server</li>
+              <li>Powered by a zero-dependency Go standard library daemon</li>
+            </ul>
+          </div>
+
+          <div class="browser-frame">
+            <div class="browser-chrome">
+              <div class="chrome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="chrome-url">https://murdr.example.com/agents/research-lead#terminal</div>
+              <div class="chrome-spacer" aria-hidden="true"></div>
+            </div>
+            <div class="screenshot-stage" data-screenshot-slot="terminal" data-screenshot-alt="murdr.ai interactive sandbox web terminal">
+              <div class="screenshot-placeholder">
+                <div class="wf-terminal">
+                  <div><span class="wf-term-dim"># Connected to sandbox murdr-research-lead (gVisor runsc · 4 GB RAM)</span></div>
+                  <div><span class="wf-term-prompt">root@sandbox:/home/workspace#</span> ls -la</div>
+                  <div><span class="wf-term-dim">-rw-r--r-- 1 root root  4218 Dec 19 09:14</span> <span class="wf-term-violet">pricing.csv</span></div>
+                  <div><span class="wf-term-dim">-rw-r--r-- 1 root root  1840 Dec 19 09:10</span> AGENTS.md</div>
+                  <div><span class="wf-term-dim">drwxr-xr-x 3 root root  4096 Dec 19 08:42</span> reports/</div>
+                  <div><span class="wf-term-prompt">root@sandbox:/home/workspace#</span> pi --version</div>
+                  <div>1.6.1</div>
+                  <div><span class="wf-term-prompt">root@sandbox:/home/workspace#</span> <span class="wf-cursor" aria-hidden="true"></span></div>
+                </div>
+                <div class="placeholder-chip">
+                  <span class="chip-tag">Screenshot slot</span>
+                  <span>web-terminal.png · 1440×900</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 5: iOS App -->
+        <div id="panel-ios" class="tour-panel" role="tabpanel" aria-labelledby="tab-ios" hidden>
+          <div class="tour-copy">
+            <h3>Native SwiftUI iPhone companion</h3>
+            <p>Check on your flock from anywhere. The open-source Swift 6 / SwiftUI client lives right in <code>ios/</code> with zero third-party packages and connects straight to your self-hosted server.</p>
+            <ul class="tour-bullets">
+              <li>Passwordless email-code sign-in stored securely in iOS Keychain</li>
+              <li>Monitor running agents, spend bars, and switch Mine / Everyone</li>
+              <li>Start threads, stream live responses, and stop runs mid-flight</li>
+              <li>Iridescent dark native UI — iOS 17+, zero external dependencies</li>
+            </ul>
+          </div>
+
+          <div class="browser-frame">
+            <div class="ios-stage-wrap">
+              <div class="iphone-frame">
+                <div class="iphone-notch" aria-hidden="true"></div>
+                <div class="iphone-screen" data-screenshot-slot="iosApp" data-screenshot-alt="murdr.ai native iOS SwiftUI app">
+                  <div class="iphone-placeholder">
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                      <span style="font-family:var(--font-display);font-weight:700;font-size:15px;">Agents</span>
+                      <span class="wf-badge-run" style="font-size:9.5px;">● 4 Live</span>
+                    </div>
+                    <div class="wf-stat-card" style="padding:10px;">
+                      <div class="wf-stat-label" style="margin-bottom:4px;">Research Lead</div>
+                      <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">claude-opus-4-7 · $3.20 / $15</div>
+                      <div class="wf-bar"><span style="width:22%"></span></div>
+                    </div>
+                    <div class="wf-post" style="font-size:10.5px;">
+                      <strong>Q4 competitor pricing</strong>
+                      Extracted 14 plan tiers and saved CSV…
+                    </div>
+                    <div class="wf-post" style="font-size:10.5px;">
+                      <strong>Data Analyst</strong>
+                      Running · Last active 2m ago
+                    </div>
+                    <div class="placeholder-chip">
+                      <span class="chip-tag">iOS slot</span>
+                      <span>ios-app.png · 9:19.5</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Security & Architecture ==================== -->
+    <section id="security" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Architecture &amp; Isolation</span>
+          <h2 class="section-title">Defense in depth, without the cluster sprawl</h2>
+          <p class="section-desc">One Go process, one SQLite database, and hard kernel + network boundaries around every agent container.</p>
+        </div>
+
+        <!-- Inline SVG Architecture Diagram -->
+        <div class="arch-card" role="img" aria-label="Architecture diagram: Browser and iOS connect to the single-process murdr-server with SQLite and LLM Proxy, which connects over separate private Docker networks to gVisor sandboxes.">
+          <svg class="arch-svg" viewBox="0 0 980 285" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Clients -->
+            <rect x="14" y="42" width="176" height="86" rx="14" fill="#121318" stroke="#2A2D38" stroke-width="1.5"/>
+            <text x="34" y="75" fill="#EDEBE6" font-family="Sora, sans-serif" font-size="14" font-weight="700">Web App</text>
+            <text x="34" y="96" fill="#A3A6B4" font-family="Inter, sans-serif" font-size="12">Vue 3 · SSE · Terminal</text>
+            <text x="34" y="113" fill="#6B6F7B" font-family="JetBrains Mono, monospace" font-size="10.5">murdr_session</text>
+
+            <rect x="14" y="154" width="176" height="86" rx="14" fill="#121318" stroke="#2A2D38" stroke-width="1.5"/>
+            <text x="34" y="187" fill="#EDEBE6" font-family="Sora, sans-serif" font-size="14" font-weight="700">iOS Client</text>
+            <text x="34" y="208" fill="#A3A6B4" font-family="Inter, sans-serif" font-size="12">SwiftUI · Live Stream</text>
+            <text x="34" y="225" fill="#6B6F7B" font-family="JetBrains Mono, monospace" font-size="10.5">Keychain cookie</text>
+
+            <!-- Arrows Client -> Server -->
+            <path d="M190 85 H254" stroke="#7C6CF2" stroke-width="2" stroke-dasharray="4 4"/>
+            <path d="M190 197 H254" stroke="#7C6CF2" stroke-width="2" stroke-dasharray="4 4"/>
+            <circle cx="254" cy="85" r="4" fill="#8B7DF5"/>
+            <circle cx="254" cy="197" r="4" fill="#8B7DF5"/>
+
+            <!-- Server Box -->
+            <rect x="258" y="20" width="286" height="244" rx="18" fill="#0E0F13" stroke="#7C6CF2" stroke-width="1.75"/>
+            <text x="280" y="52" fill="#B9B2FF" font-family="Sora, sans-serif" font-size="16" font-weight="700">murdr-server</text>
+            <text x="412" y="52" fill="#7FE0D6" font-family="JetBrains Mono, monospace" font-size="11">1 Go process</text>
+
+            <rect x="278" y="70" width="246" height="50" rx="10" fill="#1B1D24" stroke="#2A2D38"/>
+            <text x="294" y="92" fill="#EDEBE6" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">API, Workers &amp; Scheduler</text>
+            <text x="294" y="109" fill="#A3A6B4" font-family="JetBrains Mono, monospace" font-size="10.5">SQLite WAL (murdr.db) · FTS5</text>
+
+            <rect x="278" y="132" width="246" height="54" rx="10" fill="#2A2550" stroke="#5346A8"/>
+            <text x="294" y="155" fill="#EDEBE6" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">Built-in LLM Proxy</text>
+            <text x="294" y="173" fill="#CFC8FF" font-family="JetBrains Mono, monospace" font-size="10.5">Encrypted keys · Secret scrubber</text>
+
+            <rect x="278" y="198" width="246" height="48" rx="10" fill="#12332F" stroke="#25635B"/>
+            <text x="294" y="219" fill="#7FE0D6" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">Spend Caps &amp; Auth</text>
+            <text x="294" y="236" fill="#A3D9D3" font-family="JetBrains Mono, monospace" font-size="10.5">Org · User · Per-Agent limits</text>
+
+            <!-- Private Networks Arrows -->
+            <path d="M544 82 H652" stroke="#3FB8AF" stroke-width="2"/>
+            <path d="M544 198 H652" stroke="#3FB8AF" stroke-width="2"/>
+            <rect x="556" y="67" width="84" height="22" rx="6" fill="#12332F" stroke="#25635B"/>
+            <text x="565" y="82" fill="#7FE0D6" font-family="JetBrains Mono, monospace" font-size="10">murdr-sbx-1</text>
+            <rect x="556" y="183" width="84" height="22" rx="6" fill="#12332F" stroke="#25635B"/>
+            <text x="565" y="198" fill="#7FE0D6" font-family="JetBrains Mono, monospace" font-size="10">murdr-sbx-2</text>
+
+            <!-- Sandboxes -->
+            <rect x="656" y="26" width="308" height="106" rx="16" fill="#121318" stroke="#3FB8AF" stroke-width="1.5"/>
+            <text x="676" y="54" fill="#EDEBE6" font-family="Sora, sans-serif" font-size="14" font-weight="700">Agent Sandbox A</text>
+            <rect x="854" y="38" width="92" height="22" rx="99" fill="#12332F"/>
+            <text x="867" y="53" fill="#7FE0D6" font-family="JetBrains Mono, monospace" font-size="10.5">gVisor runsc</text>
+            <text x="676" y="79" fill="#A3A6B4" font-family="Inter, sans-serif" font-size="12">pi runner · sandboxd · Chromium</text>
+            <text x="676" y="100" fill="#6B6F7B" font-family="JetBrains Mono, monospace" font-size="10.5">Persistent /home/workspace · No provider keys</text>
+
+            <rect x="656" y="152" width="308" height="106" rx="16" fill="#121318" stroke="#3FB8AF" stroke-width="1.5"/>
+            <text x="676" y="180" fill="#EDEBE6" font-family="Sora, sans-serif" font-size="14" font-weight="700">Agent Sandbox B</text>
+            <rect x="854" y="164" width="92" height="22" rx="99" fill="#12332F"/>
+            <text x="867" y="179" fill="#7FE0D6" font-family="JetBrains Mono, monospace" font-size="10.5">gVisor runsc</text>
+            <text x="676" y="205" fill="#A3A6B4" font-family="Inter, sans-serif" font-size="12">pi runner · sandboxd · Chromium</text>
+            <text x="676" y="226" fill="#6B6F7B" font-family="JetBrains Mono, monospace" font-size="10.5">Isolated /28 subnet · Cannot reach Sandbox A</text>
+
+            <!-- No lateral movement callout -->
+            <path d="M810 132 V152" stroke="#F87171" stroke-width="1.5" stroke-dasharray="3 3"/>
+            <text x="820" y="146" fill="#F87171" font-family="JetBrains Mono, monospace" font-size="10">✕ blocked</text>
+          </svg>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon teal" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>gVisor Kernel Isolation</h3>
+            <p>Every sandbox runs under <code>runsc</code> with its own user-space kernel and dedicated <code>/28</code> Docker network. Sandboxes call the server directly and can never reach each other.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h3>Zero Provider Keys in Sandboxes</h3>
+            <p>AWS Bedrock, OpenAI, and OpenRouter keys live encrypted on the server. Outbound LLM requests are scrubbed of agent secrets and restored transparently on stream replay.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon teal" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <h3>Hard Spend Limits</h3>
+            <p>Set daily, weekly, and absolute caps per agent, per user, and org-wide. Every token and OpenRouter dollar cost is metered in real time before a request leaves the proxy.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+            </div>
+            <h3>One Process, One SQLite File</h3>
+            <p>No Postgres cluster, no Redis, no separate worker fleet. Everything runs in a single Go binary backed by SQLite WAL with online consistent backups (<code>murdr-server admin backup</code>).</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon teal" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <h3>Team Roles &amp; SSO</h3>
+            <p>Passwordless email sign-in via Resend plus optional Google and Microsoft OIDC. Granular org admins, agent admins, and per-agent ownership &amp; sharing controls.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </div>
+            <h3>Warm Sandbox Pool &amp; Recovery</h3>
+            <p>Optional warm pool for instant agent startup, automatic run recovery across server restarts, and one-click fleet software updates from Settings.</p>
+          </article>
+        </div>
+
+        <div class="providers-strip">
+          <span class="providers-label">Supported LLM Providers</span>
+          <div class="provider-pills">
+            <span class="provider-pill">Anthropic via AWS Bedrock</span>
+            <span class="provider-pill">OpenAI</span>
+            <span class="provider-pill">xAI Grok (Bedrock)</span>
+            <span class="provider-pill">OpenRouter</span>
+            <span class="provider-pill">Bring Your Own Key (BYOK)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Quickstart ==================== -->
+    <section id="quickstart" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Self-Host Quickstart</span>
+          <h2 class="section-title">Up and running on your own machine in minutes</h2>
+          <p class="section-desc">Runs on Linux (Docker Engine + gVisor) or macOS (automatically provisioned inside a Lima VM). Bring your own keys inside Settings once you log in.</p>
+        </div>
+
+        <div class="quickstart-grid">
+          <div class="quickstart-steps">
+            <div class="qs-step">
+              <span class="qs-num">1</span>
+              <div>
+                <h3>Clone &amp; generate secrets</h3>
+                <p>Copy <code>.env.example</code> to <code>.env</code> and generate <code>COOKIE_SECRET</code>, <code>AES_SECRET</code>, and <code>LLM_PROXY_TOKEN_SECRET</code>.</p>
+              </div>
+            </div>
+            <div class="qs-step">
+              <span class="qs-num">2</span>
+              <div>
+                <h3>Prepare the gVisor sandbox host</h3>
+                <p><code>make sandbox-host</code> installs a pinned gVisor release and registers <code>runsc</code> with Docker (or spins up a rootful Lima VM on macOS).</p>
+              </div>
+            </div>
+            <div class="qs-step">
+              <span class="qs-num">3</span>
+              <div>
+                <h3>Build the agent image once</h3>
+                <p><code>make build-agent-image</code> builds <code>sandboxd</code>, <code>pi</code>, headless Chromium, and the data toolkit straight into your local engine — no registry needed.</p>
+              </div>
+            </div>
+            <div class="qs-step">
+              <span class="qs-num">4</span>
+              <div>
+                <h3>Start the stack &amp; add provider keys</h3>
+                <p>Run <code>make up</code> (or <code>make dev</code> for hot-reload at <code>http://localhost:3000</code>), sign in, and enter your OpenAI, Bedrock, or OpenRouter keys under Settings.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="code-card">
+            <div class="code-card-head">
+              <span>bash · quickstart</span>
+              <button class="copy-btn" type="button" data-copy-text="git clone https://github.com/onkis/murder.ai.git murdr
+cd murdr
+cp .env.example .env
+make sandbox-host
+make build-agent-image
+make up">Copy commands</button>
+            </div>
+            <pre><code><span class="code-comment"># 1. Clone and configure .env</span>
+<span class="code-cmd">git clone</span> https://github.com/onkis/murder.ai.git murdr
+<span class="code-cmd">cd</span> murdr &amp;&amp; <span class="code-cmd">cp</span> .env.example .env
+
+<span class="code-comment"># 2. Install gVisor (Linux) or Lima + gVisor (macOS)</span>
+<span class="code-cmd">make</span> sandbox-host
+
+<span class="code-comment"># 3. Build the local agent sandbox image</span>
+<span class="code-cmd">make</span> build-agent-image
+
+<span class="code-comment"># 4. Launch murdr-server (or `make dev` for local dev)</span>
+<span class="code-cmd">make</span> up</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CTA Band ==================== -->
+    <section class="cta-band-section">
+      <div class="container">
+        <div class="cta-band">
+          <div class="cta-band-left">
+            <svg class="cta-band-mark" viewBox="0 0 64 64" role="img" aria-label="Three crows on a wire">
+              <path d="M3 44 Q32 50 61 44" stroke="#7C6CF2" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+              <g transform="translate(3 23.5) scale(0.42)">
+                <path d="M14 40 C14 28 24 20 34 20 C40 20 44 23 46 27 L56 29 L47 32 C47 40 42 46 34 48 L24 50 L9 56 L16 46 C14 44 14 42 14 40 Z" fill="#0E0F13"/>
+                <path d="M30 48 L29 56 M36 47 L36 56" stroke="#0E0F13" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="40" cy="26" r="2.6" fill="#3FB8AF"/>
+              </g>
+              <g transform="translate(19 12) scale(0.6)">
+                <path d="M14 40 C14 28 24 20 34 20 C40 20 44 23 46 27 L56 29 L47 32 C47 40 42 46 34 48 L24 50 L9 56 L16 46 C14 44 14 42 14 40 Z" fill="#0E0F13"/>
+                <path d="M30 48 L29 56 M36 47 L36 56" stroke="#0E0F13" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="40" cy="26" r="2.6" fill="#3FB8AF"/>
+              </g>
+              <g transform="translate(41 23.5) scale(0.42)">
+                <path d="M14 40 C14 28 24 20 34 20 C40 20 44 23 46 27 L56 29 L47 32 C47 40 42 46 34 48 L24 50 L9 56 L16 46 C14 44 14 42 14 40 Z" fill="#0E0F13"/>
+                <path d="M30 48 L29 56 M36 47 L36 56" stroke="#0E0F13" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="40" cy="26" r="2.6" fill="#3FB8AF"/>
+              </g>
+            </svg>
+            <div>
+              <h2>Run your own murder of agents.</h2>
+              <p>Free, open-source under Apache-2.0, and built to stay on hardware you control.</p>
+            </div>
+          </div>
+
+          <div class="cta-band-actions">
+            <a class="btn btn-dark-on-bone btn-lg" href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
+            <a class="btn btn-outline-on-bone btn-lg" href="https://github.com/onkis/murder.ai#readme" target="_blank" rel="noopener noreferrer">Read the Docs</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/murdr-crow.svg" alt="" width="24" height="24">
+        <span><strong style="color:var(--bone)">murdr.ai</strong> · Apache-2.0 Open Source</span>
+      </div>
+
+      <div class="footer-links">
+        <a href="https://github.com/onkis/murder.ai" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/onkis/murder.ai/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://github.com/onkis/murder.ai/blob/master/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+        <a href="https://github.com/onkis/murder.ai/blob/master/ios/README.md" target="_blank" rel="noopener noreferrer">iOS App</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="main.js" defer></script>
+</body>
+</html>
