@@ -136,6 +136,19 @@ As an admin, open **Users** and use **Invite a user**. The invitee gets an email
 
 Open **Agents** and click **New Agent**, pick a model, and send it a prompt. Creating the agent starts its sandbox from `AGENT_IMAGE`.
 
+## Platform access for agents
+
+An agent can set up other agents for you: "create a researcher and a writer and put them in a working group with you as lead". This is off by default. An agent admin turns it on per agent, under **Customize → Platform access**; it applies from the agent's next message.
+
+With it on, the agent can list and create agents, and list, create and change the membership of working groups. It acts with its owner's permissions:
+
+- Agents it creates belong to its owner, use the team's provider keys, and do not have platform access themselves.
+- Working groups and agent roles need the owner to be an agent admin, as they do in the app.
+- It cannot delete agents or groups, or change settings, secrets or credit limits.
+- One agent can create at most 10 agents in 24 hours.
+
+An agent created this way shows which agent created it on its Customize tab.
+
 ## Manual end-to-end checklist
 
 There is no automated end-to-end test of a real install. After setting one up, check each of these by hand:
@@ -145,6 +158,7 @@ There is no automated end-to-end test of a real install. After setting one up, c
 - [ ] **Delegate**: in **Working Groups**, create a group with a lead and a specialist (give the specialist a role). Ask the lead to hand a task to the specialist; the specialist gets a "Task from …" thread and the lead's thread receives the result.
 - [ ] **Board post**: in the group's board, post an update by hand, and ask an agent in the group to post one; both show on the board.
 - [ ] **Scheduled task, run now**: on an agent's **Scheduled Tasks** tab, create a task and click its **Run now** (play) button; a run starts and finishes in a new thread.
+- [ ] **Platform access**: as an agent admin, turn on **Platform access** on an agent's **Customize** tab and ask it to create two agents and a working group with itself as lead; the agents and the group appear, the new agents have platform access off, and the lead can delegate to them.
 - [ ] **Import conversations**: on an agent's **Customize** tab, choose the `conversations-000.zip` of a claude.ai export and click **Import**; the conversations appear as threads, and choosing the file again imports nothing new. Send a message in one and check the agent knows what was said before.
 
 ## How sandboxes are isolated

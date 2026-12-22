@@ -38,11 +38,18 @@ func buildAgentsDotMD(cfg model.AgentConfig, coreInstructions []string, board *m
 	if webSearch {
 		webSearchSection = agentsMDWebSearch
 	}
+	// Only an agent with platform access is told about the platform tools;
+	// prepareSandboxEnv writes the tool file from the same setting.
+	platformSection := ""
+	if cfg.Settings.PlatformAccess {
+		platformSection = agentsMDPlatform
+	}
 	sections := []string{
 		fmt.Sprintf(agentsMDMain, sandboxMurdrBase()),
 		webSearchSection,
 		agentsMDMemory,
 		boardSection(board),
+		platformSection,
 		secretsSection(&cfg),
 	}
 	return joinAgentsMDSections(append(sections, coreInstructions...)...)

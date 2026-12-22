@@ -532,6 +532,13 @@
 							@click="resetSecretForm"
 						)
 							span Cancel
+			AgentPlatformAccessCard(
+				:agent-id="agent.id"
+				:enabled="!!agent.settings?.platform_access"
+				:can-edit="isAgentAdmin"
+				:created-by-agent-name="agent.created_by_agent_name || ''"
+				@changed="handlePlatformAccessChanged"
+			)
 			AgentImportCard(
 				:agent-id="agent.id"
 				@imported="_fetchThreads"
@@ -588,6 +595,7 @@ import AttachmentTextarea from "./AttachmentTextarea.vue"
 import AgentThreadSidebar from "./AgentThreadSidebar.vue"
 import AgentThreadSearchResults from "./AgentThreadSearchResults.vue"
 import AgentImportCard from "./AgentImportCard.vue"
+import AgentPlatformAccessCard from "./AgentPlatformAccessCard.vue"
 import SearchInput from "../components/SearchInput.vue"
 import EditAgentModal from "./EditAgentModal.vue"
 import { formatSize } from "./fileSize.js"
@@ -1052,6 +1060,7 @@ export default {
 		AgentThreadSidebar,
 		AgentThreadSearchResults,
 		AgentImportCard,
+		AgentPlatformAccessCard,
 		SearchInput,
 		UsageMetrics,
 		ScheduledTasksPanel,
@@ -1721,6 +1730,14 @@ export default {
 			} else {
 				AlertManager.success("Credit limits updated")
 			}
+		},
+
+		// --- Customize: platform access ---
+		// The card saved the setting through its own route; mirror it on the
+		// loaded agent so the switch and any later settings save agree with it.
+		handlePlatformAccessChanged (enabled) {
+			if (!this.agent) { return }
+			this.agent.settings = { ...(this.agent.settings || {}), platform_access: enabled }
 		},
 
 		// --- Customize: secrets ---

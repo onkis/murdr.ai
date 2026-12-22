@@ -109,6 +109,26 @@ func createOpenHandsAgentForUser(
 	// Secrets are writable only through the secrets endpoints, which validate
 	// and encrypt each value. A create request must not store them directly.
 	settings.Secrets = nil
+	// Platform access is granted only by an agent admin through its own
+	// route, and CreatedByAgentId only by the platform create route, which
+	// calls createAgentForUser directly.
+	settings.PlatformAccess = false
+	settings.CreatedByAgentId = ""
+	return createAgentForUser(ctx, db, orgID, userID, name, settings, creditLimits)
+}
+
+// createAgentForUser creates the agent row, its API key and its sandbox from
+// settings the server trusts. Handlers that take settings from a request call
+// createOpenHandsAgentForUser instead.
+func createAgentForUser(
+	ctx context.Context,
+	db *gorm.DB,
+	orgID uuid.UUID,
+	userID uuid.UUID,
+	name string,
+	settings model.AgentSettings,
+	creditLimits model.AgentCreditLimitSettings,
+) (model.AgentConfig, error) {
 	config := model.AgentConfig{
 		OrgId:        orgID,
 		UserId:       userID,
@@ -498,6 +518,18 @@ func GetOpenHandsAgent(c fiber.Ctx) error {
 	} else {
 		cfg.WorkingGroup = summary
 	}
+	if creatorId, perr := uuid.Parse(cfg.Settings.CreatedByAgentId); perr == nil {
+		// Unscoped: the creator may have been deleted since; its name still says where this agent came from.
+		creator := model.AgentConfig{}
+		cerr := database.DB.Unscoped().
+			Select("name").
+			Where("id = ?", creatorId).
+			Where("org_id = ?", cfg.OrgId).
+			First(&creator).Error
+		if cerr == nil {
+			cfg.CreatedByAgentName = creator.Name
+		}
+	}
 	return c.JSON(redactAgent(*cfg))
 }
 
@@ -543,8 +575,14 @@ func UpdateOpenHandsAgent(c fiber.Ctx) error {
 		prevSandbox := cfg.Settings.SandboxName
 		prevKey := cfg.Settings.APIKey
 		prevSecrets := cfg.Settings.Secrets
+		prevPlatformAccess := cfg.Settings.PlatformAccess
+		prevCreatedBy := cfg.Settings.CreatedByAgentId
 		cfg.Settings = *req.Settings
 		cfg.Settings.SandboxName = prevSandbox
+		// Server-managed: only the platform-access route and the platform
+		// create route write these, so a settings save keeps what is stored.
+		cfg.Settings.PlatformAccess = prevPlatformAccess
+		cfg.Settings.CreatedByAgentId = prevCreatedBy
 		// Secrets are writable only through the secrets endpoints. The client
 		// never receives them, so a settings save would otherwise drop them.
 		cfg.Settings.Secrets = prevSecrets

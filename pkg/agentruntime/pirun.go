@@ -41,6 +41,7 @@ const (
 	piBoardPostToolPath = piExtensionsDir + "murdr_board_post.ts"
 	piBoardReadToolPath = piExtensionsDir + "murdr_board_read.ts"
 	piDelegateToolPath  = piExtensionsDir + "murdr_delegate_task.ts"
+	piPlatformToolPath  = piExtensionsDir + "murdr_platform.ts"
 
 	legacyWebSearchToolPath = piExtensionsDir + "tiga_websearch.ts"
 	legacyBoardPostToolPath = piExtensionsDir + "tiga_board_post.ts"
@@ -152,6 +153,7 @@ func writePiFiles(ctx context.Context, bx *SandboxClient, sandbox string, in san
 		toolFile(piBoardPostToolPath, boardPostToolSource, in.Tools.Board),
 		toolFile(piBoardReadToolPath, boardReadToolSource, in.Tools.Board),
 		toolFile(piDelegateToolPath, delegateToolSource, in.Tools.Delegate),
+		toolFile(piPlatformToolPath, platformToolSource, in.Tools.Platform),
 		// Clean up legacy extension filenames from before the murdr.ai rename.
 		{path: legacyWebSearchToolPath, remove: true},
 		{path: legacyBoardPostToolPath, remove: true},

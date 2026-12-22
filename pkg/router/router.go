@@ -37,6 +37,7 @@ func Initialize(app *fiber.App) {
 	app.Put("/api/openhands/agents/:id", middleware.RequiresUser, handlers.UpdateOpenHandsAgent)
 	app.Delete("/api/openhands/agents/:id", middleware.RequiresUser, handlers.DeleteOpenHandsAgent)
 	app.Put("/api/openhands/agents/:id/role", middleware.RequiresUser, handlers.SetOpenHandsAgentRole)
+	app.Put("/api/openhands/agents/:id/platform-access", middleware.RequiresUser, handlers.SetOpenHandsAgentPlatformAccess)
 	app.Get("/api/openhands/agents/:id/usage-metrics", middleware.RequiresUser, handlers.GetOpenHandsAgentUsageMetrics)
 	app.Get("/api/openhands/agents/:id/terminal", middleware.RequiresUser, handlers.OpenHandsAgentTerminal)
 	app.Get("/api/openhands/agents/:id/secrets", middleware.RequiresUser, handlers.ListOpenHandsAgentSecrets)
@@ -117,6 +118,13 @@ func Initialize(app *fiber.App) {
 	app.Get("/api/v1/agent/board", middleware.RequireApiKey, handlers.ApiListAgentBoardPosts)
 	app.Post("/api/v1/agent/board", middleware.RequireApiKey, handlers.ApiCreateAgentBoardPost)
 	app.Post("/api/v1/agent/delegations", middleware.RequireApiKey, handlers.ApiCreateAgentDelegation)
+	app.Get("/api/v1/agent/platform/agents", middleware.RequireApiKey, handlers.ApiListPlatformAgents)
+	app.Post("/api/v1/agent/platform/agents", middleware.RequireApiKey, handlers.ApiCreatePlatformAgent)
+	app.Get("/api/v1/agent/platform/working-groups", middleware.RequireApiKey, handlers.ApiListPlatformWorkingGroups)
+	app.Post("/api/v1/agent/platform/working-groups", middleware.RequireApiKey, handlers.ApiCreatePlatformWorkingGroup)
+	app.Post("/api/v1/agent/platform/working-groups/:id/members", middleware.RequireApiKey, handlers.ApiAddPlatformWorkingGroupMember)
+	app.Patch("/api/v1/agent/platform/working-groups/:id/members/:memberId", middleware.RequireApiKey, handlers.ApiUpdatePlatformWorkingGroupMember)
+	app.Delete("/api/v1/agent/platform/working-groups/:id/members/:memberId", middleware.RequireApiKey, handlers.ApiRemovePlatformWorkingGroupMember)
 
 	/* Login */
 	app.Get("/login", handlers.HandleLogin)

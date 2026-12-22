@@ -25,6 +25,13 @@ func registerApiKeyRoutes(app *fiber.App) {
 	app.Get("/api/v1/agent/board", middleware.RequireApiKey, handlers.ApiListAgentBoardPosts)
 	app.Post("/api/v1/agent/board", middleware.RequireApiKey, handlers.ApiCreateAgentBoardPost)
 	app.Post("/api/v1/agent/delegations", middleware.RequireApiKey, handlers.ApiCreateAgentDelegation)
+	app.Get("/api/v1/agent/platform/agents", middleware.RequireApiKey, handlers.ApiListPlatformAgents)
+	app.Post("/api/v1/agent/platform/agents", middleware.RequireApiKey, handlers.ApiCreatePlatformAgent)
+	app.Get("/api/v1/agent/platform/working-groups", middleware.RequireApiKey, handlers.ApiListPlatformWorkingGroups)
+	app.Post("/api/v1/agent/platform/working-groups", middleware.RequireApiKey, handlers.ApiCreatePlatformWorkingGroup)
+	app.Post("/api/v1/agent/platform/working-groups/:id/members", middleware.RequireApiKey, handlers.ApiAddPlatformWorkingGroupMember)
+	app.Patch("/api/v1/agent/platform/working-groups/:id/members/:memberId", middleware.RequireApiKey, handlers.ApiUpdatePlatformWorkingGroupMember)
+	app.Delete("/api/v1/agent/platform/working-groups/:id/members/:memberId", middleware.RequireApiKey, handlers.ApiRemovePlatformWorkingGroupMember)
 }
 
 // setupApiTest is a convenience wrapper used by all API test files.

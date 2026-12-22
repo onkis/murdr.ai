@@ -621,6 +621,7 @@ type toolFlags struct {
 	Board     bool // active working-group member
 	Delegate  bool // active working-group lead
 	WebSearch bool // webSearchEnabled: the org has a web search key
+	Platform  bool // AgentSettings.PlatformAccess: an agent admin turned it on
 }
 
 // runProcessEnv builds the env of the harness process.
@@ -668,6 +669,7 @@ func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentC
 			Board:     board != nil,
 			Delegate:  board != nil && board.MemberRole == model.WorkingGroupRoleLead,
 			WebSearch: webSearch,
+			Platform:  cfg.Settings.PlatformAccess,
 		},
 	}
 	if cfg.Settings.APIKey != "" {

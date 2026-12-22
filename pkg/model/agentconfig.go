@@ -89,6 +89,10 @@ type AgentConfig struct {
 	// (GetOpenHandsAgent fills it). gorm:"-" — never stored on this row.
 	WorkingGroup *AgentWorkingGroupSummary `gorm:"-" json:"working_group"`
 
+	// CreatedByAgentName is the name of the agent that created this one
+	// (Settings.CreatedByAgentId), filled in by GET /agents/:id for the page.
+	CreatedByAgentName string `gorm:"-" json:"created_by_agent_name,omitempty"`
+
 	// SetupStage and SetupError describe a new agent's sandbox setup, for API
 	// responses only (the handlers fill them from agentruntime.SandboxSetupStatus).
 	// SetupStage is the current step while the sandbox is being created;
@@ -223,6 +227,18 @@ type AgentSettings struct {
 	// secrets endpoints write this field, and redactAgent removes it from
 	// every agent response.
 	Secrets []AgentSecret `json:"secrets,omitempty"`
+
+	// PlatformAccess gives the agent the platform tools (murdr_agent_create,
+	// murdr_group_create and so on), which call /api/v1/agent/platform/* with
+	// its owner's rights. Only an agent admin sets it, through
+	// PUT /api/openhands/agents/:id/platform-access; no client-sent settings
+	// may change it, and an agent created through those tools never has it.
+	PlatformAccess bool `json:"platform_access,omitempty"`
+
+	// CreatedByAgentId is the id of the agent that created this one through
+	// the platform tools, or "" for an agent a person created. Set only by
+	// the server.
+	CreatedByAgentId string `json:"created_by_agent_id,omitempty"`
 }
 
 type AgentCreditLimitSettings struct {
