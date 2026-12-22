@@ -140,7 +140,7 @@ Open **Agents** and click **New Agent**, pick a model, and send it a prompt. Cre
 
 An agent can set up other agents for you: "create a researcher and a writer and put them in a working group with you as lead". This is off by default. An agent admin turns it on per agent, under **Customize → Platform access**; it applies from the agent's next message.
 
-With it on, the agent can list and create agents, and list, create and change the membership of working groups. It acts with its owner's permissions:
+With it on, the agent can list and create agents, list and create working groups, and add group members and switch them on or off. It acts with its owner's permissions:
 
 - Agents it creates belong to its owner, use the team's provider keys, and do not have platform access themselves.
 - Working groups and agent roles need the owner to be an agent admin, as they do in the app.
