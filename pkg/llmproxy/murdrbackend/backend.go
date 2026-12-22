@@ -18,6 +18,7 @@ import (
 	"murdr/pkg/ai"
 	"murdr/pkg/creditusage"
 	"murdr/pkg/database"
+	"murdr/pkg/keylock"
 	"murdr/pkg/llmproxy"
 	"murdr/pkg/model"
 	"murdr/pkg/util"
@@ -41,6 +42,25 @@ func New() *Backend { return &Backend{} }
 
 var _ llmproxy.Backend = (*Backend)(nil)
 
+func authCacheKey(raw string) string {
+	return authCachePrefix + raw[:min(len(raw), 48)]
+}
+
+// ClearAgentTokenCache invalidates the old proxy credential after an ownership
+// transfer. The caller passes the agent's pre-transfer nonce.
+func ClearAgentTokenCache(previous *model.AgentConfig) {
+	if len(previous.ProxyTokenNonce) == 0 {
+		return
+	}
+	secret, err := tokenSecret()
+	if err != nil {
+		return // Authenticate also rejects all tokens without a configured secret.
+	}
+	key := authCacheKey(previous.DeriveToken(secret))
+	defer keylock.Lock(key)()
+	cache.Del(key)
+}
+
 // Authenticate verifies a bearer token, checks the org-level kill switch, and
 // returns the resolved agent context. Positive results are cached in memory for
 // 30s to avoid DB hits during streamed conversations.
@@ -62,7 +82,7 @@ func (b *Backend) Authenticate(ctx context.Context, raw string) (llmproxy.AgentC
 	}
 
 	// Fast path — cached positive verification.
-	cacheKey := authCachePrefix + raw[:min(len(raw), 48)]
+	cacheKey := authCacheKey(raw)
 	if cached, ok := cache.Get(cacheKey); ok {
 		var ac llmproxy.AgentCtx
 		if unmarshalAgentCtx(cached, &ac) == nil {
@@ -70,6 +90,8 @@ func (b *Backend) Authenticate(ctx context.Context, raw string) (llmproxy.AgentC
 		}
 	}
 
+	// An in-flight cache fill must finish before a transfer evicts the token.
+	defer keylock.Lock(cacheKey)()
 	var cfg model.AgentConfig
 	if dberr := database.DB.Where("id = ?", agentID).First(&cfg).Error; dberr != nil {
 		return llmproxy.AgentCtx{}, fmt.Errorf("load agent: %w", dberr)
@@ -223,14 +245,13 @@ func (b *Backend) LoadSecrets(ctx context.Context, ac llmproxy.AgentCtx, bearer 
 	err := database.DB.WithContext(ctx).
 		Where("id = ?", ac.AgentID).
 		Where("org_id = ?", ac.OrgID).
+		Where("user_id = ?", ac.UserID).
 		First(&cfg).Error
 	if err != nil {
 		return nil, fmt.Errorf("load agent: %w", err)
 	}
 	if cfg.Settings.TigaApiKeyId != "" {
-		orgDB := database.DB.WithContext(ctx).
-			Where("org_id = ?", ac.OrgID)
-		key, err := cfg.Settings.TigaAPIKey(orgDB)
+		key, err := cfg.TigaAPIKey(database.DB.WithContext(ctx))
 		switch {
 		case err == nil:
 			add("MURDR_API_KEY", key)

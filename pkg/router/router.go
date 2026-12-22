@@ -124,7 +124,6 @@ func Initialize(app *fiber.App) {
 	app.Post("/api/v1/agent/platform/working-groups", middleware.RequireApiKey, handlers.ApiCreatePlatformWorkingGroup)
 	app.Post("/api/v1/agent/platform/working-groups/:id/members", middleware.RequireApiKey, handlers.ApiAddPlatformWorkingGroupMember)
 	app.Patch("/api/v1/agent/platform/working-groups/:id/members/:memberId", middleware.RequireApiKey, handlers.ApiUpdatePlatformWorkingGroupMember)
-	app.Delete("/api/v1/agent/platform/working-groups/:id/members/:memberId", middleware.RequireApiKey, handlers.ApiRemovePlatformWorkingGroupMember)
 
 	/* Login */
 	app.Get("/login", handlers.HandleLogin)

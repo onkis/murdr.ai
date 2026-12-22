@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"murdr/pkg/database"
 	"murdr/pkg/handlers"
+	"murdr/pkg/llmproxy/murdrbackend"
 	"murdr/pkg/model"
 	"murdr/pkg/testhelper"
 
@@ -30,6 +33,8 @@ func seedPlatformAgent(t *testing.T, orgID, userID uuid.UUID, name string, platf
 	require.NoError(t, database.DB.Create(&cfg).Error)
 	key := model.ApiKey{OrgId: orgID, UserId: userID, AgentId: cfg.ID}
 	require.NoError(t, database.DB.Create(&key).Error)
+	cfg.Settings.TigaApiKeyId = key.ID.String()
+	require.NoError(t, database.DB.Model(&cfg).Update("settings", cfg.Settings).Error)
 	return cfg, key.Key
 }
 
@@ -77,7 +82,6 @@ func TestApiAgentPlatform_NeedsPlatformAccess(t *testing.T) {
 		{"POST", "/working-groups", fiber.Map{"name": "x"}},
 		{"POST", "/working-groups/" + id + "/members", fiber.Map{"agent_id": id, "role": "lead"}},
 		{"PATCH", "/working-groups/" + id + "/members/" + id, fiber.Map{"is_active": true}},
-		{"DELETE", "/working-groups/" + id + "/members/" + id, nil},
 	}
 	for _, r := range routes {
 		testhelper.AssertRequiresApiKey(t, setup.App, r.method, platformBase+r.path)
@@ -186,7 +190,7 @@ func TestApiAgentPlatform_AdminOwnerBuildsAGroup(t *testing.T) {
 	code, _ = platformCall(t, setup.App, "POST", members, key, fiber.Map{"agent_id": created["Writer Bot"], "role": "lead"})
 	assert.Equal(t, 409, code)
 
-	// Switch the specialist off, then remove it.
+	// An agent may deactivate a member but cannot delete the membership.
 	code, body = platformCall(t, setup.App, "PATCH", members+"/"+specialist.ID.String(), key, fiber.Map{"is_active": false})
 	require.Equal(t, 200, code, string(body))
 	require.NoError(t, json.Unmarshal(body, &group))
@@ -196,9 +200,12 @@ func TestApiAgentPlatform_AdminOwnerBuildsAGroup(t *testing.T) {
 		}
 	}
 	code, body = platformCall(t, setup.App, "DELETE", members+"/"+specialist.ID.String(), key, nil)
-	require.Equal(t, 200, code, string(body))
-	require.NoError(t, json.Unmarshal(body, &group))
-	assert.Len(t, group.Members, 1)
+	require.Contains(t, []int{404, 405}, code, string(body))
+	view, err := model.GetWorkingGroupView(database.DB, setup.Org.ID, group.ID)
+	require.NoError(t, err)
+	require.Len(t, view.Members, 2)
+	assert.Equal(t, specialist.ID, view.Members[1].ID)
+	assert.False(t, view.Members[1].IsActive)
 
 	code, body = platformCall(t, setup.App, "GET", "/working-groups", key, nil)
 	require.Equal(t, 200, code, string(body))
@@ -241,7 +248,6 @@ func TestApiAgentPlatform_NonAdminOwner(t *testing.T) {
 		{"POST", "/working-groups", fiber.Map{"name": "Mine"}},
 		{"POST", "/working-groups/" + gid + "/members", fiber.Map{"agent_id": otherAgent.ID, "role": "lead"}},
 		{"PATCH", "/working-groups/" + gid + "/members/" + mid, fiber.Map{"is_active": true}},
-		{"DELETE", "/working-groups/" + gid + "/members/" + mid, nil},
 	} {
 		code, body := platformCall(t, setup.App, r.method, r.path, key, r.body)
 		assert.Equal(t, 403, code, "%s %s: %s", r.method, r.path, body)
@@ -298,6 +304,161 @@ func TestApiAgentPlatform_CreateLimit(t *testing.T) {
 	// The limit is per creating agent.
 	code, body = platformCall(t, setup.App, "POST", "/agents", otherKey, fiber.Map{"name": "From Another"})
 	assert.Equal(t, 200, code, string(body))
+}
+
+func TestApiAgentPlatform_ConcurrentCreates(t *testing.T) {
+	setup, err := setupApiTest()
+	require.NoError(t, err)
+	owner := setup.Users[0]
+	_, key := seedPlatformAgent(t, setup.Org.ID, owner.ID, "Creator", true)
+	_, otherKey := seedPlatformAgent(t, setup.Org.ID, owner.ID, "Other creator", true)
+
+	// Race requests on the same SQLite file, not separate parallel tests.
+	race := func(keys []string, name func(int) string) map[int]int {
+		start := make(chan struct{})
+		results := make(chan int, len(keys))
+		for i, k := range keys {
+			go func() {
+				<-start
+				body := strings.NewReader(fmt.Sprintf(`{"name":%q}`, name(i)))
+				res, err := testhelper.MakeApiRequest(setup.App, "POST", platformBase+"/agents", k, body)
+				if err != nil {
+					t.Errorf("create: %v", err)
+					results <- 0
+					return
+				}
+				res.Body.Close()
+				results <- res.StatusCode
+			}()
+		}
+		close(start)
+		counts := map[int]int{}
+		for range keys {
+			counts[<-results]++
+		}
+		return counts
+	}
+	// Two creators with one owner share the same name check.
+	assert.Equal(t, map[int]int{200: 1, 409: 1}, race([]string{key, otherKey}, func(int) string { return "Shared" }))
+
+	creator, limitKey := seedPlatformAgent(t, setup.Org.ID, owner.ID, "Near limit", true)
+	for i := range 9 {
+		code, body := platformCall(t, setup.App, "POST", "/agents", limitKey, fiber.Map{"name": fmt.Sprintf("Prior %d", i)})
+		require.Equal(t, 200, code, string(body))
+	}
+	keys := []string{limitKey, limitKey, limitKey, limitKey, limitKey, limitKey}
+	assert.Equal(t, map[int]int{200: 1, 429: 5}, race(keys, func(i int) string { return fmt.Sprintf("Concurrent %d", i) }))
+	var count int64
+	require.NoError(t, database.DB.Model(&model.AgentConfig{}).
+		Where("org_id = ?", setup.Org.ID).
+		Where("settings ->> 'created_by_agent_id' = ?", creator.ID.String()).
+		Count(&count).Error)
+	assert.EqualValues(t, 10, count)
+}
+
+func TestApiAgentPlatform_CreateRollsBackOnInvalidRole(t *testing.T) {
+	setup, err := setupApiTest()
+	require.NoError(t, err)
+	owner := setup.Users[0]
+	makeAgentAdmin(t, setup.Org.ID, owner.ID)
+	_, key := seedPlatformAgent(t, setup.Org.ID, owner.ID, "Creator", true)
+	var before, after int64
+	keys := database.DB.Model(&model.ApiKey{}).Where("org_id = ?", setup.Org.ID)
+	require.NoError(t, keys.Count(&before).Error)
+	code, body := platformCall(t, setup.App, "POST", "/agents", key, fiber.Map{
+		"name": "Helper", "role_name": strings.Repeat("x", model.AgentRoleNameMaxLen+1),
+	})
+	require.Equal(t, 400, code, string(body))
+	require.NoError(t, keys.Count(&after).Error)
+	assert.Equal(t, before, after)
+	code, body = platformCall(t, setup.App, "POST", "/agents", key, fiber.Map{"name": "Helper"})
+	require.Equal(t, 200, code, string(body))
+}
+
+func TestPlatformAccessReassignment(t *testing.T) {
+	const secret = "platform-transfer-test-secret-32-bytes"
+	t.Setenv("LLM_PROXY_TOKEN_SECRET", secret)
+	setup, err := setupApiTest()
+	require.NoError(t, err)
+	owner, admin := setup.Users[1], setup.Users[0]
+	makeAgentAdmin(t, setup.Org.ID, admin.ID)
+	agent, oldKey := seedPlatformAgent(t, setup.Org.ID, owner.ID, "Transferred", true)
+	oldToken := agent.DeriveToken([]byte(secret))
+	proxy := murdrbackend.New()
+	// Prime both authentication caches before the transfer.
+	_, err = proxy.Authenticate(t.Context(), oldToken)
+	require.NoError(t, err)
+	code, _ := platformCall(t, setup.App, "GET", "/agents", oldKey, nil)
+	require.Equal(t, 200, code)
+
+	app := newOpenHandsAdminTestApp(admin.ID, setup.Org.ID, false, true)
+	move := func(to uuid.UUID) {
+		res, _ := bulkAssignAgentsOwner(t, app, handlers.BulkAssignAgentsOwnerRequest{
+			AgentIds: []uuid.UUID{agent.ID}, NewOwnerId: to,
+		})
+		require.Equal(t, 200, res.StatusCode)
+	}
+	move(owner.ID)
+	code, _ = platformCall(t, setup.App, "GET", "/agents", oldKey, nil)
+	require.Equal(t, 200, code, "assigning the existing owner should be a no-op")
+	move(admin.ID)
+	var current model.AgentConfig
+	require.NoError(t, database.DB.First(&current, "id = ?", agent.ID).Error)
+	require.False(t, current.Settings.PlatformAccess)
+	_, err = agent.TigaAPIKey(database.DB)
+	require.Error(t, err, "stale runs cannot fetch the replacement key")
+	newKey, err := current.TigaAPIKey(database.DB)
+	require.NoError(t, err)
+	_, err = proxy.Authenticate(t.Context(), oldToken)
+	require.Error(t, err)
+	ac, err := proxy.Authenticate(t.Context(), current.DeriveToken([]byte(secret)))
+	require.NoError(t, err)
+	assert.Equal(t, admin.ID, ac.UserID)
+	code, _ = platformCall(t, setup.App, "GET", "/agents", newKey, nil)
+	require.Equal(t, 403, code)
+
+	// Explicitly grant access to the new owner. The old key must still fail.
+	_, code, _ = doJSON(t, newPlatformAccessTestApp(admin.ID, setup.Org.ID, true), "PUT",
+		"/agents/"+agent.ID.String()+"/platform-access", fiber.Map{"enabled": true})
+	require.Equal(t, 200, code)
+	code, _ = platformCall(t, setup.App, "GET", "/working-groups", oldKey, nil)
+	assert.Equal(t, 401, code)
+	code, _ = platformCall(t, setup.App, "GET", "/working-groups", newKey, nil)
+	assert.Equal(t, 200, code)
+}
+
+func TestPlatformAccessRevokedDuringSettingsSave(t *testing.T) {
+	setup, err := setupApiTest()
+	require.NoError(t, err)
+	owner := setup.Users[1]
+	agent, key := seedPlatformAgent(t, setup.Org.ID, owner.ID, "Changing provider", true)
+	admin := newPlatformAccessTestApp(setup.Users[0].ID, setup.Org.ID, true)
+	path := "/agents/" + agent.ID.String()
+	// Revoke after the handler reads the agent, while it validates the new key.
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		req := httptest.NewRequest("PUT", path+"/platform-access", strings.NewReader(`{"enabled":false}`))
+		req.Header.Set("Content-Type", "application/json")
+		res, err := admin.Test(req)
+		if err != nil {
+			t.Errorf("revoke: %v", err)
+			w.WriteHeader(500)
+			return
+		}
+		res.Body.Close()
+		w.WriteHeader(res.StatusCode)
+	}))
+	defer provider.Close()
+	_, code, body := doJSON(t, newPlatformAccessTestApp(owner.ID, setup.Org.ID, false), "PUT", path,
+		fiber.Map{"settings": fiber.Map{"model": "openai/gpt-5.5", "api_key": "test-key", "base_url": provider.URL,
+			"platform_access": true, "tiga_api_key_id": uuid.NewString()}})
+	require.Equal(t, 200, code, string(body))
+	var saved model.AgentConfig
+	require.NoError(t, json.Unmarshal(body, &saved))
+	assert.True(t, saved.HasApiKey)
+	assert.False(t, saved.Settings.PlatformAccess)
+	assert.Equal(t, agent.Settings.TigaApiKeyId, saved.Settings.TigaApiKeyId)
+	code, _ = platformCall(t, setup.App, "GET", "/agents", key, nil)
+	assert.Equal(t, 403, code)
 }
 
 func newPlatformAccessTestApp(userID, orgID uuid.UUID, isAgentAdmin bool) *fiber.App {

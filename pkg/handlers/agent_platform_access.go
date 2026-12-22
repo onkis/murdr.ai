@@ -31,15 +31,20 @@ func SetOpenHandsAgentPlatformAccess(c fiber.Ctx) error {
 		value = "true"
 	}
 	// Table, not Model(&AgentConfig{}): the save hooks validate a whole row.
-	err = database.DB.Table("agent_configs").
+	result := database.DB.Table("agent_configs").
 		Where("id = ?", cfg.ID).
 		Where("org_id = ?", cfg.OrgId).
+		Where("user_id = ?", cfg.UserId).
+		Where("deleted_at IS NULL").
 		Updates(map[string]any{
 			"settings":   gorm.Expr("json_set(settings, '$.platform_access', json(?))", value),
 			"updated_at": time.Now(),
-		}).Error
-	if err != nil {
+		})
+	if result.Error != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("Failed to update platform access")
+	}
+	if result.RowsAffected == 0 {
+		return fiber.NewError(fiber.StatusNotFound, "Agent not found")
 	}
 	return c.JSON(fiber.Map{"platform_access": req.Enabled})
 }

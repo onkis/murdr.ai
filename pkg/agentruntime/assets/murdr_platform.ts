@@ -188,20 +188,4 @@ Only create an agent when the user asked for one in this conversation. An agent 
       })
     },
   })
-
-  pi.registerTool({
-    name: "murdr_group_remove_member",
-    label: "Remove group member",
-    description: "Remove a member from a working group. The agent itself is kept.",
-    parameters: Type.Object({
-      group_id: Type.String({ description: "The working group's id" }),
-      member_id: Type.String({ description: "The member id from murdr_groups_list (not the agent id)" }),
-    }),
-    async execute(_id, args: any) {
-      return text(async () => {
-        const path = `/working-groups/${encodeURIComponent(args.group_id)}/members/${encodeURIComponent(args.member_id)}`
-        return groupText((await call("DELETE", path)) as Group)
-      })
-    },
-  })
 }

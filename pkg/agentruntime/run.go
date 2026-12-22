@@ -690,8 +690,7 @@ func prepareSandboxEnv(ctx context.Context, bx *SandboxClient, cfg *model.AgentC
 
 	// The caller adds agentKey to the process environment as $MURDR_API_KEY.
 	// AGENTS.md refers only to the variable and does not contain the key.
-	agentKey, err = cfg.Settings.TigaAPIKey(database.DB.
-		Where("org_id = ?", cfg.OrgId))
+	agentKey, err = cfg.TigaAPIKey(database.DB)
 	if err != nil {
 		return "", err
 	}

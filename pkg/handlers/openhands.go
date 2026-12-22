@@ -3,6 +3,7 @@ package handlers
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 
 	"murdr/pkg/agentruntime"
 	"murdr/pkg/database"
+	"murdr/pkg/llmproxy/murdrbackend"
 	"murdr/pkg/middleware"
 	"murdr/pkg/model"
 	"murdr/pkg/util"
@@ -27,7 +29,6 @@ import (
 	"github.com/valyala/fasthttp"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // --- Agent Config CRUD ---
@@ -110,25 +111,10 @@ func createOpenHandsAgentForUser(
 	// and encrypt each value. A create request must not store them directly.
 	settings.Secrets = nil
 	// Platform access is granted only by an agent admin through its own
-	// route, and CreatedByAgentId only by the platform create route, which
-	// calls createAgentForUser directly.
+	// route, and CreatedByAgentId only by the platform create route.
 	settings.PlatformAccess = false
 	settings.CreatedByAgentId = ""
-	return createAgentForUser(ctx, db, orgID, userID, name, settings, creditLimits)
-}
-
-// createAgentForUser creates the agent row, its API key and its sandbox from
-// settings the server trusts. Handlers that take settings from a request call
-// createOpenHandsAgentForUser instead.
-func createAgentForUser(
-	ctx context.Context,
-	db *gorm.DB,
-	orgID uuid.UUID,
-	userID uuid.UUID,
-	name string,
-	settings model.AgentSettings,
-	creditLimits model.AgentCreditLimitSettings,
-) (model.AgentConfig, error) {
+	settings.SandboxName = ""
 	config := model.AgentConfig{
 		OrgId:        orgID,
 		UserId:       userID,
@@ -137,21 +123,35 @@ func createAgentForUser(
 		Settings:     settings,
 		CreditLimits: creditLimits,
 	}
-	if err := db.Create(&config).Error; err != nil {
-		return config, fmt.Errorf("%w: %v", errCreateOpenHandsAgentConfig, err)
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		return insertAgent(tx, &config)
+	}); err != nil {
+		return config, err
 	}
+	return startAgentSandbox(ctx, db, config)
+}
 
+// insertAgent creates the key and the agent together in the caller's transaction.
+// The platform route also checks its creation quota in this transaction.
+func insertAgent(tx *gorm.DB, config *model.AgentConfig) error {
+	config.ID = uuid.New()
 	key := model.ApiKey{
 		UserId:  config.UserId,
 		OrgId:   config.OrgId,
 		AgentId: config.ID,
 	}
-	if err := db.Create(&key).Error; err != nil {
-		return config, fmt.Errorf("%w: %v", errCreateOpenHandsAgentAPIKey, err)
+	if err := tx.Create(&key).Error; err != nil {
+		return fmt.Errorf("%w: %v", errCreateOpenHandsAgentAPIKey, err)
 	}
-
 	config.Settings.TigaApiKeyId = key.ID.String()
+	if err := tx.Create(config).Error; err != nil {
+		return fmt.Errorf("%w: %v", errCreateOpenHandsAgentConfig, err)
+	}
+	return nil
+}
 
+// startAgentSandbox runs only after insertAgent's transaction commits.
+func startAgentSandbox(ctx context.Context, db *gorm.DB, config model.AgentConfig) (model.AgentConfig, error) {
 	// Get the sandbox without waiting for it. A warm pool sandbox is already
 	// running, so the agent starts RUNNING. Otherwise the sandbox is created in
 	// the background: the agent starts STARTING, the UI polls GET /agents/:id,
@@ -159,7 +159,11 @@ func createAgentForUser(
 	// While sandboxes are turned off (local/dev/test) nothing is created and the
 	// agent keeps NOTFOUND with no sandbox name. An error leaves the agent
 	// ERRORED with no sandbox name rather than a dangling reference.
+	// A fast background setup can finish before STARTING is persisted.
+	saved := make(chan struct{})
+	defer close(saved)
 	warm, pending, err := agentruntime.StartSandbox(ctx, db, &config, func(serr error) {
+		<-saved
 		finishSandboxSetup(db, config.ID, serr)
 	})
 	switch {
@@ -173,9 +177,20 @@ func createAgentForUser(
 	case pending:
 		config.Status = model.OH_AGENT_STATUS_STARTING
 		config.SetupStage = agentruntime.SetupStagePreparing
+	default:
+		return config, nil
 	}
 
-	if err := db.Save(&config).Error; err != nil {
+	// The agent is already visible. Never overwrite an intervening admin edit.
+	if err := db.Table("agent_configs").
+		Where("org_id = ?", config.OrgId).
+		Where("id = ?", config.ID).
+		Where("deleted_at IS NULL").
+		Updates(map[string]any{
+			"status":     config.Status,
+			"settings":   gorm.Expr("json_set(settings, '$.sandbox_name', ?)", config.Settings.SandboxName),
+			"updated_at": time.Now(),
+		}).Error; err != nil {
 		return config, err
 	}
 
@@ -554,38 +569,64 @@ func UpdateOpenHandsAgent(c fiber.Ctx) error {
 	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Failed to parse request body")
 	}
+	// Provider validation can block. Do it before taking SQLite's write lock.
+	if s := req.Settings; s != nil && !req.ClearAPIKey && s.APIKey != "" && s.APIKey != cfg.Settings.APIKey {
+		if verr := agentruntime.ValidateProviderKey(c.RequestCtx(), *s); verr != nil {
+			return c.Status(fiber.StatusBadRequest).SendString(verr.Error())
+		}
+	}
+	isAgentAdmin, _ := c.Locals("is_agent_admin").(bool)
+	var updated model.AgentConfig
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		// Reload under the write lock. An intervening revocation or owner
+		// transfer must win over an edit started with the previous permissions.
+		if err := tx.
+			Where("org_id = ?", cfg.OrgId).
+			Where("user_id = ?", cfg.UserId).
+			Where("id = ?", cfg.ID).
+			First(&updated).Error; err != nil {
+			return err
+		}
+		return updateAgentFields(tx, &updated, req, isAgentAdmin)
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return fiber.NewError(fiber.StatusNotFound, "Agent not found")
+	}
+	if errors.Is(err, fiber.ErrForbidden) {
+		return c.Status(fiber.StatusForbidden).SendString("Credit limits are locked by your agent admin")
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).SendString("Failed to update agent")
+	}
+	return c.JSON(redactAgent(updated))
+}
+
+func updateAgentFields(tx *gorm.DB, cfg *model.AgentConfig, req UpdateOpenHandsAgentRequest, isAgentAdmin bool) error {
+	fields := []string{"UpdatedAt"}
 	if req.Name != "" {
 		cfg.Name = req.Name
+		fields = append(fields, "Name")
 	}
 	if req.CreditLimits != nil {
-		isAgentAdmin, _ := c.Locals("is_agent_admin").(bool)
 		if !isAgentAdmin {
 			if cfg.CreditLimits.IsCreditLimitLockedByAdmin {
-				return c.Status(fiber.StatusForbidden).SendString("Credit limits are locked by your agent admin")
+				return fiber.ErrForbidden
 			}
 			// Only an agent admin may ever turn the lock on/off — a
 			// non-admin's payload can't smuggle it in, whatever it contains.
 			req.CreditLimits.IsCreditLimitLockedByAdmin = false
 		}
 		cfg.CreditLimits = *req.CreditLimits
+		fields = append(fields, "CreditLimits")
 	}
 	if req.Settings != nil {
-		// Preserve sandbox lifecycle fields — those are managed by the
-		// session manager, not the client.
-		prevSandbox := cfg.Settings.SandboxName
-		prevKey := cfg.Settings.APIKey
-		prevSecrets := cfg.Settings.Secrets
-		prevPlatformAccess := cfg.Settings.PlatformAccess
-		prevCreatedBy := cfg.Settings.CreatedByAgentId
+		prev := cfg.Settings
 		cfg.Settings = *req.Settings
-		cfg.Settings.SandboxName = prevSandbox
-		// Server-managed: only the platform-access route and the platform
-		// create route write these, so a settings save keeps what is stored.
-		cfg.Settings.PlatformAccess = prevPlatformAccess
-		cfg.Settings.CreatedByAgentId = prevCreatedBy
-		// Secrets are writable only through the secrets endpoints. The client
-		// never receives them, so a settings save would otherwise drop them.
-		cfg.Settings.Secrets = prevSecrets
+		cfg.Settings.SandboxName = prev.SandboxName
+		cfg.Settings.TigaApiKeyId = prev.TigaApiKeyId
+		cfg.Settings.PlatformAccess = prev.PlatformAccess
+		cfg.Settings.CreatedByAgentId = prev.CreatedByAgentId
+		cfg.Settings.Secrets = prev.Secrets
 
 		switch {
 		case req.ClearAPIKey:
@@ -594,21 +635,14 @@ func UpdateOpenHandsAgent(c fiber.Ctx) error {
 			cfg.Settings.BaseURL = ""
 		case cfg.Settings.APIKey == "":
 			// Empty incoming key + no clear flag → "leave blank to keep existing".
-			cfg.Settings.APIKey = prevKey
+			cfg.Settings.APIKey = prev.APIKey
 		}
-
-		// Re-validate only when the resulting key is non-empty AND it
-		// actually changed. Renaming the agent shouldn't hit the provider.
-		if cfg.Settings.APIKey != "" && cfg.Settings.APIKey != prevKey {
-			if verr := agentruntime.ValidateProviderKey(c.RequestCtx(), cfg.Settings); verr != nil {
-				return c.Status(fiber.StatusBadRequest).SendString(verr.Error())
-			}
-		}
+		// BeforeSave mints a nonce when switching from BYOK to proxy mode.
+		fields = append(fields, "Settings", "ProxyTokenNonce")
 	}
-	if err := database.DB.Save(cfg).Error; err != nil {
-		return c.Status(fiber.StatusInternalServerError).SendString("Failed to update agent")
-	}
-	return c.JSON(redactAgent(*cfg))
+	return tx.Model(cfg).
+		Where("org_id = ?", cfg.OrgId).
+		Select(fields).Updates(cfg).Error
 }
 
 // DeleteOpenHandsAgent soft-deletes an OpenHands agent config and deletes its
@@ -798,31 +832,55 @@ func BulkAssignAgentsOwner(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"updated": 0})
 	}
 
-	// Each agent has one API key, and RequireApiKey acts as the key's user,
-	// so the key must follow the owner.
+	// A former owner could have kept either sandbox credential. Rotate both
+	// and revoke the platform grant atomically with the ownership change.
+	var changed []model.AgentConfig
 	var agentKeys []model.ApiKey
-	var rowsAffected int64
 	err = database.DB.Transaction(func(tx *gorm.DB) error {
-		// Table (not Model) — Model(&model.AgentConfig{}) would run AgentConfig's
-		// BeforeSave/Validate hooks against that throwaway zero-value struct
-		// (empty Name, etc.) instead of the rows actually being updated, failing
-		// validation every time. A plain scoped table update needs no hooks.
-		result := tx.
-			Table("agent_configs").
+		if err := tx.Select("id", "proxy_token_nonce").
 			Where("org_id = ?", orgId).
 			Where("id IN ?", agentIds).
-			Update("user_id", body.NewOwnerId)
-		if result.Error != nil {
-			return result.Error
+			Where("user_id <> ?", body.NewOwnerId).
+			Find(&changed).Error; err != nil || len(changed) == 0 {
+			return err
 		}
-		rowsAffected = result.RowsAffected
-
-		return tx.
-			Model(&agentKeys).
-			Clauses(clause.Returning{Columns: []clause.Column{{Name: "key"}}}).
+		ids := make([]uuid.UUID, len(changed))
+		for i, agent := range changed {
+			ids[i] = agent.ID
+			fields := map[string]any{
+				"user_id":    body.NewOwnerId,
+				"settings":   gorm.Expr("json_remove(settings, '$.platform_access')"),
+				"updated_at": time.Now(),
+			}
+			if len(agent.ProxyTokenNonce) > 0 {
+				nonce := make([]byte, 8)
+				rand.Read(nonce)
+				fields["proxy_token_nonce"] = nonce
+			}
+			if err := tx.Table("agent_configs").
+				Where("org_id = ?", orgId).
+				Where("id = ?", agent.ID).
+				Updates(fields).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Select("id", "key").
 			Where("org_id = ?", orgId).
-			Where("agent_id IN ?", agentIds).
-			Update("user_id", body.NewOwnerId).Error
+			Where("agent_id IN ?", ids).
+			Find(&agentKeys).Error; err != nil {
+			return err
+		}
+		// Keep the row IDs: settings.tiga_api_key_id still names the right
+		// key, and the next run will fetch its new value.
+		for _, key := range agentKeys {
+			if err := tx.Table("api_keys").
+				Where("org_id = ?", orgId).
+				Where("id = ?", key.ID).
+				Updates(map[string]any{"user_id": body.NewOwnerId, "key": model.NewAPIKeyValue()}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return err
@@ -830,12 +888,14 @@ func BulkAssignAgentsOwner(c fiber.Ctx) error {
 	// New spend on these agents now counts toward the new owner.
 	model.InvalidateAgentOwnerCache(orgId, agentIds...)
 
-	// Drop the cached key identity so the new owner applies immediately.
+	for i := range changed {
+		murdrbackend.ClearAgentTokenCache(&changed[i])
+	}
 	for _, key := range agentKeys {
 		middleware.ClearApiKeyCache(key.Key)
 	}
 
-	return c.JSON(fiber.Map{"updated": rowsAffected})
+	return c.JSON(fiber.Map{"updated": len(changed)})
 }
 
 // BulkSetAgentsModelRequest mirrors BulkDestroyAgentsRequest's

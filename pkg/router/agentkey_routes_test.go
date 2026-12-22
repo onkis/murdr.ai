@@ -3,6 +3,7 @@ package router
 import (
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"murdr/pkg/middleware"
@@ -24,6 +25,9 @@ func TestEveryApiKeyRouteIsAgentScoped(t *testing.T) {
 	found := 0
 	var outside []string
 	for _, r := range app.GetRoutes(true) {
+		if r.Method == fiber.MethodDelete && strings.HasPrefix(r.Path, "/api/v1/agent/platform/") {
+			t.Errorf("platform tools must not delete resources: %s", r.Path)
+		}
 		usesApiKey := false
 		for _, h := range r.Handlers {
 			if reflect.ValueOf(h).Pointer() == requireApiKey {

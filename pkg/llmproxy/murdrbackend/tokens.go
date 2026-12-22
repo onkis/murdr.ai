@@ -92,8 +92,15 @@ func EnsureAgentToken(cfg *model.AgentConfig) (string, error) {
 			return "", fmt.Errorf("mint nonce: %w", rerr)
 		}
 		cfg.ProxyTokenNonce = nonce
-		if dberr := database.DB.Save(cfg).Error; dberr != nil {
-			return "", fmt.Errorf("persist nonce: %w", dberr)
+		result := database.DB.Model(cfg).
+			Where("org_id = ?", cfg.OrgId).
+			Where("user_id = ?", cfg.UserId).
+			UpdateColumn("proxy_token_nonce", nonce)
+		if result.Error != nil {
+			return "", fmt.Errorf("persist nonce: %w", result.Error)
+		}
+		if result.RowsAffected == 0 {
+			return "", errors.New("agent no longer belongs to this owner")
 		}
 	}
 	return cfg.DeriveToken(secret), nil

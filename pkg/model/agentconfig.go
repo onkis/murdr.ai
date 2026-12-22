@@ -818,20 +818,21 @@ func (a AgentSettings) ProviderFromModel() string {
 	return ""
 }
 
-// TigaAPIKey returns the key value of the api_keys row named by
-// TigaApiKeyId. db must already be scoped to the owning org
-// (Where("org_id = ?", orgId)); this helper only adds the id filter, so an
-// unscoped db would return a key belonging to any organization.
-func (a AgentSettings) TigaAPIKey(db *gorm.DB) (string, error) {
-	if a.TigaApiKeyId == "" {
+// TigaAPIKey only returns this agent's key for its current owner. A stale
+// run must not pick up the new owner's key after a transfer.
+func (a *AgentConfig) TigaAPIKey(db *gorm.DB) (string, error) {
+	if a.Settings.TigaApiKeyId == "" {
 		return "", errors.New("no TigaAPIKey Set")
 	}
-	id, err := uuid.Parse(a.TigaApiKeyId)
+	id, err := uuid.Parse(a.Settings.TigaApiKeyId)
 	if err != nil {
 		return "", errors.New("TigaAPIKey not set correctly")
 	}
 	apiKey := ApiKey{}
 	err = db.
+		Where("org_id = ?", a.OrgId).
+		Where("agent_id = ?", a.ID).
+		Where("user_id = ?", a.UserId).
 		Where("id = ?", id).
 		First(&apiKey).Error
 	if err != nil {

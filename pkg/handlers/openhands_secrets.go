@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"murdr/pkg/agentruntime"
@@ -9,6 +10,7 @@ import (
 	"murdr/pkg/model"
 
 	"github.com/gofiber/fiber/v3"
+	"gorm.io/gorm"
 )
 
 // syncSecretsFile writes the secrets of an agent into its sandbox .env file.
@@ -90,9 +92,26 @@ func applyAgentSecretChange(c fiber.Ctx, cfg *model.AgentConfig, change func(*mo
 		log.Printf("openhands secrets: sync .env for agent %s: %v", cfg.ID, err)
 		return c.Status(fiber.StatusBadGateway).SendString("Failed to update the agent sandbox. Try again.")
 	}
-	if err := database.DB.Save(&next).Error; err != nil {
+	// Only the secrets belong to this write. The owner or platform access
+	// may have changed while the sandbox was writing its file.
+	settings := gorm.Expr("json_remove(settings, '$.secrets')")
+	if len(next.Settings.Secrets) > 0 {
+		raw, err := json.Marshal(next.Settings.Secrets)
+		if err != nil {
+			return err
+		}
+		settings = gorm.Expr("json_set(settings, '$.secrets', json(?))", string(raw))
+	}
+	result := database.DB.Model(cfg).
+		Where("org_id = ?", cfg.OrgId).
+		Where("user_id = ?", cfg.UserId).
+		Update("settings", settings)
+	if err := result.Error; err != nil {
 		log.Printf("openhands secrets: save agent %s: %v", cfg.ID, err)
 		return c.Status(fiber.StatusInternalServerError).SendString("Failed to save secret")
+	}
+	if result.RowsAffected == 0 {
+		return fiber.NewError(fiber.StatusNotFound, "Agent not found")
 	}
 	return c.JSON(next.Settings.SecretViews())
 }

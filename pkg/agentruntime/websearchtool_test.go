@@ -101,10 +101,11 @@ func seedEnvAgent(t *testing.T) *model.AgentConfig {
 	org := model.Org{Name: "env-" + uuid.NewString()[:6]}
 	require.NoError(t, database.DB.Create(&org).Error)
 	orgID, userID := org.ID, uuid.New()
-	key := model.ApiKey{OrgId: orgID, UserId: userID}
+	agentID := uuid.New()
+	key := model.ApiKey{OrgId: orgID, UserId: userID, AgentId: agentID}
 	require.NoError(t, database.DB.Create(&key).Error)
 	cfg := model.AgentConfig{
-		OrgId: orgID, UserId: userID, Name: "env-" + uuid.NewString()[:6], Status: model.OH_AGENT_STATUS_RUNNING,
+		ID: agentID, OrgId: orgID, UserId: userID, Name: "env-" + uuid.NewString()[:6], Status: model.OH_AGENT_STATUS_RUNNING,
 		Settings: model.AgentSettings{SandboxName: "sb-test", APIKey: "sk-test", TigaApiKeyId: key.ID.String()},
 	}
 	require.NoError(t, database.DB.Create(&cfg).Error)

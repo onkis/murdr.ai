@@ -144,7 +144,8 @@ With it on, the agent can list and create agents, and list, create and change th
 
 - Agents it creates belong to its owner, use the team's provider keys, and do not have platform access themselves.
 - Working groups and agent roles need the owner to be an agent admin, as they do in the app.
-- It cannot delete agents or groups, or change settings, secrets or credit limits.
+- It can deactivate group members. Only a person in the app can remove members, delete agents or groups, or change settings, secrets or credit limits.
+- Transferring an agent to a different owner turns off platform access and rotates its sandbox credentials. An agent admin can grant access again.
 - One agent can create at most 10 agents in 24 hours.
 
 An agent created this way shows which agent created it on its Customize tab.

@@ -90,6 +90,27 @@ func loadAgentSecrets(t *testing.T, id uuid.UUID) []model.AgentSecret {
 	return cfg.Settings.Secrets
 }
 
+func TestSecretSavePreservesPlatformRevocation(t *testing.T) {
+	t.Setenv("AES_SECRET", "handlers-test-aes-secret")
+	setup, err := testhelper.SetupOrgAndUsersForTesting()
+	require.NoError(t, err)
+	agent := seedRunningSecretsAgent(t, setup.Org.ID, setup.Users[0].ID)
+	agent.Settings.PlatformAccess = true
+	require.NoError(t, database.DB.Model(&agent).Update("settings", agent.Settings).Error)
+	t.Cleanup(handlers.SetSyncSecretsFileForTest(func(_ context.Context, cfg *model.AgentConfig) error {
+		// An admin revokes access while the sandbox write is in flight.
+		return database.DB.Exec(`UPDATE agent_configs SET settings = json_remove(settings, '$.platform_access')
+			WHERE org_id = ? AND id = ?`, cfg.OrgId, cfg.ID).Error
+	}))
+	app := newOpenHandsSecretsTestApp(agent.UserId, agent.OrgId)
+	res := secretsReq(t, app, "PUT", "/agents/"+agent.ID.String()+"/secrets/TOKEN", fiber.Map{"value": secretsTestValue})
+	require.Equal(t, 200, res.StatusCode, secretsBody(t, res))
+	var saved model.AgentConfig
+	require.NoError(t, database.DB.First(&saved, "id = ?", agent.ID).Error)
+	assert.False(t, saved.Settings.PlatformAccess)
+	assert.Len(t, saved.Settings.Secrets, 1)
+}
+
 func TestOpenHandsAgentSecrets(t *testing.T) {
 	t.Setenv("AES_SECRET", "handlers-test-aes-secret")
 	setup, err := testhelper.SetupOrgAndUsersForTesting()

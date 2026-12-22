@@ -3,6 +3,7 @@ package middleware
 import (
 	"strings"
 	"murdr/pkg/cache"
+	"murdr/pkg/keylock"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -30,7 +31,9 @@ func ClearApiKeyCache(apiKeyValue string) {
 	if apiKeyValue == "" {
 		return
 	}
-	cache.Del(apiKeyCacheKey(apiKeyValue))
+	key := apiKeyCacheKey(apiKeyValue)
+	defer keylock.Lock(key)()
+	cache.Del(key)
 }
 
 // apiKeyCacheKey is the cache key of RequireApiKey's entry for a key value.

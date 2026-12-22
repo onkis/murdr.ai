@@ -13,6 +13,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // The platform routes (/api/v1/agent/platform/*) let an agent with platform
@@ -211,51 +212,75 @@ func ApiCreatePlatformAgent(c fiber.Ctx) error {
 	}
 	settings.CreatedByAgentId = cfg.ID.String()
 
+	created := model.AgentConfig{OrgId: cfg.OrgId, UserId: cfg.UserId, Name: name, Settings: settings}
 	var existing model.AgentConfig
-	err := database.DB.
-		Where("org_id = ?", cfg.OrgId).
-		Where("user_id = ?", cfg.UserId).
-		Where("name = ?", name).
-		First(&existing).Error
-	if err == nil {
+	// BEGIN IMMEDIATE serializes both checks with the insert, even for two
+	// different agents creating the same name for their shared owner.
+	err := database.DB.Transaction(func(tx *gorm.DB) error {
+		var allowed int64
+		if err := tx.Model(&model.AgentConfig{}).
+			Where("org_id = ?", cfg.OrgId).
+			Where("user_id = ?", cfg.UserId).
+			Where("id = ?", cfg.ID).
+			Where("settings ->> 'platform_access' = 1").
+			Count(&allowed).Error; err != nil {
+			return err
+		}
+		if allowed == 0 {
+			return fiber.ErrForbidden
+		}
+		err := tx.Select("id").
+			Where("org_id = ?", cfg.OrgId).
+			Where("user_id = ?", cfg.UserId).
+			Where("name = ?", name).
+			First(&existing).Error
+		if err == nil {
+			return fiber.ErrConflict
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+
+		var recent int64
+		if err := tx.Model(&model.AgentConfig{}).
+			Unscoped().
+			Where("org_id = ?", cfg.OrgId).
+			Where("settings ->> 'created_by_agent_id' = ?", cfg.ID.String()).
+			Where("created_at >= ?", time.Now().Add(-platformAgentCreateWindow)).
+			Count(&recent).Error; err != nil {
+			return err
+		}
+		if recent >= platformAgentCreateLimit {
+			return fiber.ErrTooManyRequests
+		}
+		if err := insertAgent(tx, &created); err != nil {
+			return err
+		}
+		if hasRole {
+			created.RoleName = strings.TrimSpace(req.RoleName)
+			created.RoleDescription = strings.TrimSpace(req.RoleDescription)
+			return model.SetAgentRole(tx, cfg.OrgId, created.ID, created.RoleName, created.RoleDescription)
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, fiber.ErrForbidden):
+		return platformError(c, fiber.StatusForbidden, "platform access is no longer enabled for this owner")
+	case errors.Is(err, fiber.ErrConflict):
 		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
 			"error":    "an agent with this name already exists; use it, or pick another name",
 			"agent_id": existing.ID,
 		})
-	}
-
-	var recent int64
-	err = database.DB.Model(&model.AgentConfig{}).
-		Unscoped().
-		Where("org_id = ?", cfg.OrgId).
-		Where("settings ->> 'created_by_agent_id' = ?", cfg.ID.String()).
-		Where("created_at >= ?", time.Now().Add(-platformAgentCreateWindow)).
-		Count(&recent).Error
-	if err != nil {
-		log.Printf("agent platform: count agents created by %s: %v", cfg.ID, err)
-		return platformError(c, fiber.StatusInternalServerError, "failed to create agent")
-	}
-	if recent >= platformAgentCreateLimit {
+	case errors.Is(err, fiber.ErrTooManyRequests):
 		return platformError(c, fiber.StatusTooManyRequests, fmt.Sprintf("this agent has created %d agents in the last 24 hours, which is the limit; tell the user", platformAgentCreateLimit))
+	case errors.Is(err, model.ErrAgentRoleTooLong):
+		return platformGroupError(c, err)
+	case err == nil:
+		created, err = startAgentSandbox(c.RequestCtx(), database.DB, created)
 	}
-
-	created, err := createAgentForUser(c.RequestCtx(), database.DB, cfg.OrgId, cfg.UserId, name, settings, model.AgentCreditLimitSettings{})
 	if err != nil {
 		log.Printf("agent platform: create agent for %s: %v", cfg.ID, err)
 		return platformError(c, fiber.StatusInternalServerError, "failed to create agent")
-	}
-	if hasRole {
-		if err := model.SetAgentRole(database.DB, cfg.OrgId, created.ID, req.RoleName, req.RoleDescription); err != nil {
-			if errors.Is(err, model.ErrAgentRoleTooLong) {
-				return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-					"error":    "the agent was created, but its role was not set: " + err.Error(),
-					"agent_id": created.ID,
-				})
-			}
-			return platformGroupError(c, err)
-		}
-		created.RoleName = strings.TrimSpace(req.RoleName)
-		created.RoleDescription = strings.TrimSpace(req.RoleDescription)
 	}
 	return c.JSON(platformAgentView{
 		ID: created.ID, Name: created.Name, Model: created.Settings.Model,
@@ -345,23 +370,6 @@ func ApiUpdatePlatformWorkingGroupMember(c fiber.Ctx) error {
 		return platformError(c, fiber.StatusBadRequest, "invalid request body")
 	}
 	if _, err := model.UpdateWorkingGroupMember(database.DB, cfg.OrgId, groupId, memberId, req.Role, req.IsActive); err != nil {
-		return platformGroupError(c, err)
-	}
-	return respondPlatformGroup(c, cfg.OrgId, groupId)
-}
-
-// ApiRemovePlatformWorkingGroupMember handles DELETE /api/v1/agent/platform/working-groups/:id/members/:memberId.
-func ApiRemovePlatformWorkingGroupMember(c fiber.Ctx) error {
-	cfg := loadPlatformGroupAgent(c)
-	if cfg == nil {
-		return nil
-	}
-	groupId, ok := parseUUIDParam(c, "id")
-	memberId, ok2 := parseUUIDParam(c, "memberId")
-	if !ok || !ok2 {
-		return platformError(c, fiber.StatusBadRequest, "invalid id")
-	}
-	if err := model.RemoveWorkingGroupMember(database.DB, cfg.OrgId, groupId, memberId); err != nil {
 		return platformGroupError(c, err)
 	}
 	return respondPlatformGroup(c, cfg.OrgId, groupId)

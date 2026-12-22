@@ -14,13 +14,14 @@ import (
 func TestPlatformToolSourceEmbed(t *testing.T) {
 	for _, name := range []string{
 		"murdr_agents_list", "murdr_agent_create", "murdr_groups_list", "murdr_group_create",
-		"murdr_group_add_member", "murdr_group_update_member", "murdr_group_remove_member",
+		"murdr_group_add_member", "murdr_group_update_member",
 	} {
 		assert.Contains(t, platformToolSource, `name: "`+name+`"`)
 		assert.Contains(t, agentsMDPlatform, name, "the instructions name every tool")
 	}
 	assert.Contains(t, platformToolSource, "/api/v1/agent/platform")
-	assert.NotContains(t, platformToolSource, "DELETE\", `/agents", "agents cannot be deleted through the tools")
+	assert.NotContains(t, platformToolSource, `"DELETE"`)
+	assert.NotContains(t, agentsMDPlatform, "murdr_group_remove_member")
 }
 
 // The platform tools exist exactly while the agent has platform access:

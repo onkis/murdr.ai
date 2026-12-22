@@ -8,6 +8,7 @@ import (
 	"strings"
 	"murdr/pkg/cache"
 	"murdr/pkg/database"
+	"murdr/pkg/keylock"
 	"murdr/pkg/model"
 	"murdr/pkg/util"
 	"time"
@@ -55,7 +56,10 @@ func RequireApiKey(c fiber.Ctx) error {
 		}
 	}
 
-	// Cache miss — look up in the database
+	// Serialize cache fills with revocation. A lookup started before an
+	// ownership transfer must not put the old key back after invalidation.
+	unlock := keylock.Lock(cacheKey)
+	defer unlock()
 	var apiKey model.ApiKey
 	if err := db.Where("key = ? AND deleted_at IS NULL", authToken).First(&apiKey).Error; err != nil {
 		return c.SendStatus(401)
@@ -86,6 +90,7 @@ func RequireApiKey(c fiber.Ctx) error {
 		cache.Set(cacheKey, string(entryJSON), 5*time.Minute)
 	}
 
+	unlock() // Do not hold the lock while running the handler.
 	return authorizeAgentKey(c, user, role, apiKey.AgentId)
 }
 

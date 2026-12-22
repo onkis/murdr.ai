@@ -1719,7 +1719,7 @@ func TestBulkAssignAgentsOwner(t *testing.T) {
 		assert.False(t, cache.Exists(cacheKey), "cached key identity must be cleared")
 	})
 
-	t.Run("RequireApiKey resolves the agent's key to the new owner after reassignment", func(t *testing.T) {
+	t.Run("RequireApiKey rejects the previous owner's key after reassignment", func(t *testing.T) {
 		agent := seedOpenHandsAgentWithKey(t, org.ID, bob.ID)
 		key := model.ApiKey{UserId: bob.ID, OrgId: org.ID, AgentId: agent.ID}
 		require.NoError(t, database.DB.Create(&key).Error)
@@ -1745,7 +1745,12 @@ func TestBulkAssignAgentsOwner(t *testing.T) {
 		})
 		require.Equal(t, fiber.StatusOK, res.StatusCode)
 
-		assert.Equal(t, carol.ID.String(), whoAmI(), "agent must now act as the new owner")
+		res, err := testhelper.MakeApiRequest(whoami, "GET", "/api/v1/agent/whoami", key.Key, nil)
+		require.NoError(t, err)
+		res.Body.Close()
+		require.Equal(t, fiber.StatusUnauthorized, res.StatusCode)
+		require.NoError(t, database.DB.First(&key, "id = ?", key.ID).Error)
+		assert.Equal(t, carol.ID.String(), whoAmI(), "the rotated key must act as the new owner")
 	})
 
 	t.Run("missing new_owner_id is a bad request", func(t *testing.T) {

@@ -1,7 +1,8 @@
 package model
 
 import (
-	"murdr/pkg/util"
+	"crypto/rand"
+	"encoding/base64"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -20,10 +21,16 @@ type ApiKey struct {
 	CreatedAt time.Time      `gorm:"autoCreateTime;" json:"created_at"`
 }
 
-// BeforeCreate - Set role.ID => UUID
+// NewAPIKeyValue returns a fresh 48-character bearer key for creation or rotation.
+func NewAPIKeyValue() string {
+	var raw [36]byte
+	rand.Read(raw[:])
+	return base64.RawURLEncoding.EncodeToString(raw[:])
+}
+
 func (k *ApiKey) BeforeCreate(tx *gorm.DB) (err error) {
 	k.ID = uuid.New()
-	k.Key = util.RandomString(48)
+	k.Key = NewAPIKeyValue()
 	vErr := k.Validate()
 	if vErr != nil {
 		return vErr
