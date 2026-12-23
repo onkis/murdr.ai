@@ -20,7 +20,7 @@ extension AttributedString {
     ///
     /// Agent replies cite record URLs as plain text rather than markdown, so
     /// without this the sequence and person links in a transcript are dead
-    /// text. Text that already has a link, and code, is left alone.
+    /// text. Text that already has a link, code and formulas are left alone.
     func linkingBareURLs() -> AttributedString {
         let plain = String(characters)
         // Every address has a dot; most paragraphs, list items and cells do
@@ -41,7 +41,7 @@ extension AttributedString {
             else { continue }
 
             let isTaken = attributed[lower..<upper].runs.contains {
-                $0.link != nil || $0.inlinePresentationIntent?.contains(.code) == true
+                $0.link != nil || $0[MathStyleAttribute.self] != nil || $0.inlinePresentationIntent?.contains(.code) == true
             }
             if isTaken { continue }
             attributed[lower..<upper].link = url

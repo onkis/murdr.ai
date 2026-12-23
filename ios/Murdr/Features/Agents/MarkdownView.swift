@@ -48,18 +48,21 @@ private struct BlockView: View {
     private var content: some View {
         switch block.content {
         case .paragraph(let text):
-            Text(text.markingCode())
+            Text(text.markingCode().stylingMath(size: 17))
                 .font(Typography.font(size: 17))
                 .foregroundStyle(block.quoteDepth > 0 ? Palette.inkSecondary : Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
         case .heading(let level, let text):
-            Text(text.markingCode())
-                .font(Typography.font(size: level == 1 ? 21 : level == 2 ? 19 : 17, weight: .bold))
+            let size: CGFloat = level == 1 ? 21 : level == 2 ? 19 : 17
+            Text(text.markingCode().stylingMath(size: size, weight: .bold))
+                .font(Typography.font(size: size, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, block.id == 0 ? 0 : 6)
                 .accessibilityAddTraits(.isHeader)
         case .code(let language, let code):
             CodeBlockView(language: language, code: code)
+        case .math(let formula, let source):
+            DisplayMathView(formula: formula, source: source)
         case .table(let table):
             TableView(table: table)
         case .rule:
@@ -148,8 +151,9 @@ private struct TableView: View {
     }
 
     private func cell(row: Int, column: Int) -> some View {
-        Text(table.rows[row][column].markingCode())
-            .font(Typography.font(size: 15, weight: row == 0 ? .semibold : .regular))
+        let weight: Font.Weight = row == 0 ? .semibold : .regular
+        return Text(table.rows[row][column].markingCode().stylingMath(size: 15, weight: weight))
+            .font(Typography.font(size: 15, weight: weight))
             .multilineTextAlignment(table.alignments[column].textAlignment)
             .padding(.horizontal, 10)
             .padding(.vertical, 7)

@@ -8,6 +8,7 @@ final class MarkdownDocumentTests: XCTestCase {
         switch block.content {
         case .paragraph(let text), .heading(_, let text): String(text.characters)
         case .code(_, let code): code
+        case .math(let formula, _): String(formula.inline.characters)
         case .table(let table): table.rows.map { $0.map { String($0.characters) }.joined(separator: "|") }.joined(separator: "\n")
         case .rule: "---"
         }
@@ -70,22 +71,50 @@ final class MarkdownDocumentTests: XCTestCase {
         XCTAssertTrue(content.runs.allSatisfy { $0.imageURL == nil })
     }
 
-    func testInlineMathStaysAsWritten() {
-        let source = #"weights \( \theta_i \) and \(a_b * c_d\)"#
-        XCTAssertEqual(blocks(source).map(text), [source])
+    func testTypesetsInlineMathWhereverTextGoes() {
+        let source = #"""
+            # On \(\sigma\)
+
+            weights \( \theta_i \)\(x\) and **\(a_b\)**, `\(x\)`
+
+            - item \(\alpha\)
+
+            | \(|x|\) |
+            |---|
+            | \(\mu\) |
+            """#
+        XCTAssertEqual(blocks(source).map(text), ["On σ", #"weights θix and ab, \(x\)"#, "item α", "|x|\nμ"])
+
+        guard case .paragraph(let content) = blocks(source)[1].content else { return XCTFail("not a paragraph") }
+        let code = content.runs.filter { $0.inlinePresentationIntent?.contains(.code) == true }
+        XCTAssertEqual(code.map { String(content[$0.range].characters) }, [#"\(x\)"#])
+        XCTAssertTrue(code.allSatisfy { $0[MathStyleAttribute.self] == nil })
+        let bold = content.runs.filter { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }
+        XCTAssertEqual(bold.map { String(content[$0.range].characters) }, ["a", "b"])
     }
 
-    func testDisplayMathInAListBecomesACodeBlock() {
+    func testUnsupportedMathKeepsItsSource() {
+        let source = #"see \(\unknown{x}\) here"#
+        XCTAssertEqual(blocks(source).map(text), [source])
+        let display = "\\begin{aligned}\na &= b\n\\end{aligned}"
+        XCTAssertEqual(blocks("\\[\n\(display)\n\\]")[0].content, .code(language: "latex", display))
+    }
+
+    func testDisplayMathStaysInItsListItem() {
         let result = blocks("1. evaluate:\n   \\[\n   R_i\n   = R(\\theta)\n   \\]\n2. next")
-        XCTAssertEqual(result.map(text), ["evaluate:", "R_i\n= R(\\theta)", "next"])
-        XCTAssertEqual(result[1].content, .code(language: "latex", "R_i\n= R(\\theta)"))
+        XCTAssertEqual(result.map(text), ["evaluate:", "Ri\u{A0}= R(θ)", "next"])
+        guard case .math(_, source: "R_i\n= R(\\theta)") = result[1].content else { return XCTFail("not math") }
+        XCTAssertEqual(result[1].listDepth, 1)
         XCTAssertEqual(result.map(\.marker), ["1.", nil, "2."])
-        XCTAssertEqual(blocks("$$x^2$$")[0].content, .code(language: "latex", "x^2"))
+        guard case .math(_, source: "x^2") = blocks("$$x^2$$")[0].content else { return XCTFail("not math") }
     }
 
     func testMathInsideCodeAndPricesAreLeftAlone() {
-        let source = "`\\(x\\)` from $5 to $10\n```\n\\[\nx\n\\]\n```"
-        XCTAssertEqual(MarkdownDocument.protectingMath(source), source)
+        let source = "`\\(x\\)` from $5 to $10\n```latex\n\\[\nx\n\\]\n```"
+        XCTAssertEqual(MarkdownDocument.protectingMath(source), .init(markdown: source))
+        XCTAssertEqual(blocks(source)[1].content, .code(language: "latex", "\\[\nx\n\\]"))
+        // Indented code, which only the parser can recognize.
+        XCTAssertEqual(blocks("    f \\(x\\)")[0].content, .code(language: nil, "f \\(x\\)"))
     }
 
     func testUnfinishedMathKeepsItsDelimiter() {
