@@ -9,6 +9,8 @@ SwiftUI, iOS 17+, Swift 6, no third-party packages.
 
 - Sign in with your email and the code the server sends (the same flow as the
   web login page).
+- Stay signed in to several servers and switch between them in the Account tab.
+  The app shows one server at a time.
 - List your agents (agent admins can switch between Mine and Everyone), with
   status and today's usage.
 - Open a thread or start a new one, send prompts, watch the reply stream, and
@@ -42,7 +44,7 @@ server must be `https`.
       -destination 'platform=iOS Simulator,name=<a simulator>' test
 
 The tests need no server. They cover the sign-in response mapping, the
-session cookie, the stream parser, turn grouping, and JSON decoding.
+session cookie, the server list, the stream parser, turn grouping, and JSON decoding.
 
 ## How sign-in works
 
@@ -51,8 +53,13 @@ and a `murdr_session` cookie.
 The app posts to the same two endpoints as the web login form (`POST /auth/login`,
 `POST /auth/enter-code`) and reads the result from the status code (see
 `Networking/LoginService.swift`). The cookie is stored in the Keychain and
-attached to each request; it lasts 30 days. A 401 from any request signs the
-app out.
+attached to each request; it lasts 30 days.
+
+Each server has its own session, with one account per server
+(`Networking/ServerList.swift`). A 401 ends only the session it was for: that
+server stays in the list, marked "Sign in again". Signing out removes it. When
+the active session ends and other servers are saved, the app asks which one to
+use next.
 
 ## Project file
 

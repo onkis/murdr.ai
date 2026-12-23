@@ -10,7 +10,13 @@ import Observation
 /// thing you almost always want from here.
 struct AgentsHomeView: View {
     @Environment(AppState.self) private var appState
-    @State private var model = AgentsHomeViewModel()
+    @State private var model: AgentsHomeViewModel
+    private let server: URL
+
+    init(server: URL) {
+        self.server = server
+        _model = State(initialValue: AgentsHomeViewModel(server: server))
+    }
 
     var body: some View {
         NavigationStack {
@@ -49,7 +55,7 @@ struct AgentsHomeView: View {
             // row in the fleet showed the wrong agent's name and model above
             // the right agent's messages.
             .navigationDestination(item: $model.chatTarget) { target in
-                ChatView(agent: target.agent, thread: target.thread)
+                ChatView(server: server, agent: target.agent, thread: target.thread)
             }
         }
     }
@@ -61,9 +67,18 @@ struct AgentsHomeView: View {
                 .scaledToFit()
                 .frame(width: 30, height: 30)
                 .clipShape(RoundedRectangle(cornerRadius: 7))
-            Text("Agents")
-                .font(Typography.font(size: 28, weight: .bold))
-                .foregroundStyle(Palette.ink)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Agents")
+                    .font(Typography.font(size: 28, weight: .bold))
+                    .foregroundStyle(Palette.ink)
+                // Which server this is, once there is more than one.
+                if appState.auth.servers.count > 1, let saved = appState.auth.saved(server) {
+                    Text(saved.title)
+                        .font(Typography.meta)
+                        .foregroundStyle(Palette.inkSecondary)
+                        .lineLimit(1)
+                }
+            }
             Spacer()
             if appState.auth.user?.isAgentAdmin == true {
                 ownerFilter
@@ -328,6 +343,9 @@ struct AgentsHomeView: View {
 @MainActor
 @Observable
 final class AgentsHomeViewModel {
+    /// The server these agents live on, whichever one is active.
+    let server: URL
+
     var agent: Agent?
     var threads: [AgentThread] = []
     var erroredCount = 0
@@ -361,21 +379,25 @@ final class AgentsHomeViewModel {
         Array(agents.dropFirst())
     }
 
+    init(server: URL) {
+        self.server = server
+    }
+
     func load(appState: AppState) async {
         defer { hasLoaded = true }
         do {
             // Narrowing to one owner only means something for an agent admin;
             // the server gives everyone else their own agents regardless.
             var ownerId: String?
-            if scope == .mine, appState.auth.user?.isAgentAdmin == true {
-                ownerId = appState.auth.user?.id
+            if scope == .mine, let user = appState.auth.saved(server)?.user, user.isAgentAdmin {
+                ownerId = user.id
             }
-            let fetched = try await appState.client.agents(ownedBy: ownerId)
+            let fetched = try await appState.auth.client(for: server).agents(ownedBy: ownerId)
             agents = fetched
             agent = fetched.first
             erroredCount = fetched.dropFirst().filter(\.isErrored).count
             if let id = agent?.id {
-                threads = try await appState.client.threads(agentId: id)
+                threads = try await appState.auth.client(for: server).threads(agentId: id)
             } else {
                 threads = []
             }
@@ -420,7 +442,7 @@ final class AgentsHomeViewModel {
         }
 
         do {
-            let fetched = try await appState.client.threads(agentId: selected.id)
+            let fetched = try await appState.auth.client(for: server).threads(agentId: selected.id)
             chatTarget = ChatTarget(agent: selected, thread: Self.mostRecent(of: fetched))
         } catch {
             loadError = error.localizedDescription

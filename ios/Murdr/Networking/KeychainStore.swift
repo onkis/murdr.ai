@@ -2,12 +2,14 @@ import Foundation
 import Security
 
 /// Minimal Keychain wrapper for the one thing that genuinely needs it: the
-/// signed-in session (`SessionCookieStore`).
+/// signed-in sessions (`ServerListStore`).
 ///
 /// `kSecAttrAccessibleAfterFirstUnlock` rather than `...WhenUnlocked` so a
 /// stream that reconnects while the device is locked can still authenticate.
 enum KeychainStore {
     enum Account: String {
+        case serverList = "ai.murdr.app.serverList"
+        // One session, from before the server list. Read once, to migrate it.
         case sessionCookie = "ai.murdr.app.sessionCookie"
         case sessionExpiry = "ai.murdr.app.sessionExpiry"
         case sessionServer = "ai.murdr.app.sessionServer"

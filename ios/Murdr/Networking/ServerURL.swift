@@ -1,9 +1,10 @@
 import Foundation
 
-/// The murdr.ai instance this app talks to.
+/// The address of a murdr.ai instance.
 ///
 /// murdr.ai is self-hosted, so there is no address to compile in: the person
-/// types their team's server on the login screen and it is remembered here.
+/// types their team's server on the login screen. The last one typed is
+/// remembered here to pre-fill that field; signed-in servers are in `ServerList`.
 ///
 /// `UserDefaults` reads `-key value` pairs off the launch arguments, so the
 /// field can be pre-filled from the command line:
@@ -21,6 +22,9 @@ enum ServerURL {
     }
 
     /// Turns what someone typed into an origin: scheme, host and port only.
+    ///
+    /// Spellings of the same origin give the same URL (lowercase host, no
+    /// default port), because the URL is what identifies a saved server.
     ///
     /// A missing scheme becomes `https`, except for loopback and LAN-style
     /// hosts, which are almost always a dev server on plain `http` (the only
@@ -42,12 +46,20 @@ enum ServerURL {
         else { return nil }
 
         components.scheme = scheme
+        components.encodedHost = components.encodedHost?.lowercased()
+        if components.port == (scheme == "https" ? 443 : 80) { components.port = nil }
         components.path = ""
         components.query = nil
         components.fragment = nil
         components.user = nil
         components.password = nil
         return components.url
+    }
+
+    /// How a server is named on screen: its host, and the port if unusual.
+    static func label(for url: URL) -> String {
+        let host = url.host() ?? url.absoluteString
+        return url.port.map { "\(host):\($0)" } ?? host
     }
 
     private static func isLocal(_ host: String) -> Bool {

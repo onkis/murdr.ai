@@ -3,7 +3,7 @@ import Foundation
 enum APIError: LocalizedError {
     /// No session to send. Raised before a request leaves the device.
     case notAuthenticated
-    /// 401: the session is gone or expired. `AuthStore` signs the app out.
+    /// 401: the session is gone or expired. `AuthStore` ends that session.
     case unauthorized
     /// 403: signed in, but not allowed to do this. Does not sign out.
     case forbidden

@@ -1,12 +1,12 @@
 import Foundation
 import Observation
 
-/// Owns the signed-in session.
+/// Owns the signed-in sessions: one per saved server, one of them active.
 ///
 /// murdr.ai authenticates people with a server-side session and a cookie
 /// (`middleware.RequiresUser`); there is no token endpoint. So the app signs in
 /// the way the web login page does — email, then an emailed code — and keeps
-/// the resulting `murdr_session` cookie in the Keychain as its credential.
+/// the resulting `murdr_session` cookie in the Keychain as its credential for that server.
 ///
 /// Google and Microsoft sign-in are not available here: that flow finishes on a
 /// web page and has no way to hand a session back to an app.
@@ -17,58 +17,79 @@ final class AuthStore {
         /// Launch: checking whether the saved session still works.
         case restoring
         case signedOut
+        /// No active server, but others are saved to pick from.
+        case choosingServer
         case signedIn
     }
 
-    private(set) var phase: Phase = .restoring
-    private(set) var cookie: SessionCookie?
-    private(set) var user: CurrentUser?
-    private(set) var org: Org?
+    private var isRestoring = true
+    private var list = ServerList()
 
-    /// Shown on the login screen, e.g. after the session expired.
+    /// Shown on the login and server screens, e.g. after a session expired.
     var notice: String?
 
-    var isAuthenticated: Bool { phase == .signedIn }
-    var serverURL: URL? { cookie?.server }
+    var phase: Phase {
+        if isRestoring { return .restoring }
+        return switch list.landing {
+        case .signedIn: .signedIn
+        case .choose: .choosingServer
+        case .login: .signedOut
+        }
+    }
 
-    /// A client carrying the current session. Built on demand, so it always
-    /// reflects the latest sign-in state.
-    var client: APIClient {
+    var servers: [SavedServer] { list.servers }
+    var active: SavedServer? { list.active }
+    var user: CurrentUser? { active?.user }
+    var org: Org? { active?.org }
+    var serverURL: URL? { list.activeServer }
+
+    func saved(_ server: URL) -> SavedServer? { list[server] }
+
+    /// A client carrying the current session on `server`. Built on demand, so
+    /// it always reflects the latest sign-in state.
+    ///
+    /// Screens name the server they were opened for instead of asking for the
+    /// active one: a task that outlives a switch must not send one server's ids
+    /// to another.
+    func client(for server: URL) -> APIClient {
+        client(cookie: list[server]?.cookie)
+    }
+
+    private func client(cookie: SessionCookie?) -> APIClient {
         APIClient(
             cookie: cookie,
             onUnauthorized: { [weak self] rejected in
                 Task { @MainActor in self?.sessionRejected(rejected) }
             },
             onCookieRefreshed: { [weak self] refreshed in
-                Task { @MainActor in self?.adoptRefreshed(refreshed) }
+                guard let cookie else { return }
+                Task { @MainActor in self?.update { $0.refresh(cookie, with: refreshed) } }
             }
         )
     }
 
     // MARK: - Launch
 
-    /// Reloads the saved session and asks the server whether it still holds.
+    /// Reloads the saved servers and asks the active one whether its session
+    /// still holds.
     ///
-    /// Only a 401 signs out. Any other failure (no network, server down) keeps
+    /// Only a 401 ends it. Any other failure (no network, server down) keeps
     /// the session, so being offline at launch does not throw away a login.
     func restore() async {
-        guard let saved = SessionCookieStore.load(), !saved.isExpired else {
-            SessionCookieStore.clear()
-            phase = .signedOut
-            return
-        }
-        cookie = saved
+        guard isRestoring else { return }
+        list = ServerListStore.load()
+        expireOutdated()
+        defer { isRestoring = false }
+        guard let active, let cookie = active.cookie else { return }
         do {
-            user = try await client.currentUser()
-            phase = .signedIn
-            await loadOrg()
+            let user = try await client(for: active.server).currentUser()
+            update { $0.updateProfile(of: active.server, signInID: active.signInID, user: user, org: nil) }
         } catch APIError.unauthorized {
-            clear()
-            notice = "Your session has expired. Sign in again."
-            phase = .signedOut
+            sessionRejected(cookie)
         } catch {
-            phase = .signedIn
+            // Kept; see above.
         }
+        Task { await refreshProfile() }
     }
 
     // MARK: - Sign in
@@ -83,58 +104,88 @@ final class AuthStore {
         return server
     }
 
-    /// Step 2. Trades the code for a session and saves it.
-    func submitCode(_ code: String, server: URL) async throws {
+    /// Step 2. Trades the code for a session, saves it and makes it active.
+    func submitCode(_ code: String, email: String, server: URL) async throws {
         let issued = try await LoginService(server: server)
             .submitCode(code.trimmingCharacters(in: .whitespacesAndNewlines))
-        SessionCookieStore.save(issued)
-        cookie = issued
+
+        // The profile comes first: the agents list needs the user's id to ask
+        // for "Mine". Going without it is still better than failing a sign-in.
+        let fresh = client(cookie: issued)
+        async let user = try? fresh.currentUser()
+        async let org = try? fresh.org()
+        let entry = await SavedServer(
+            server: server,
+            cookie: issued,
+            email: email.trimmingCharacters(in: .whitespacesAndNewlines),
+            user: user,
+            org: org
+        )
+
+        let replaced = list[server]?.cookie
+        update { $0.signIn(entry) }
         notice = nil
-        phase = .signedIn
-        await refreshProfile()
+        if let replaced {
+            let old = client(cookie: replaced)
+            Task { await old.logout() }
+        }
     }
 
-    /// Reloads the signed-in user and org. Failures are left for the screens
-    /// to surface; identity is not required to use the app.
+    /// Reloads the active server's user and org. Failures are left for the
+    /// screens to surface; identity is not required to use the app.
     func refreshProfile() async {
-        if let fetched = try? await client.currentUser() { user = fetched }
-        await loadOrg()
+        guard let active else { return }
+        let client = client(for: active.server)
+        async let user = try? client.currentUser()
+        async let org = try? client.org()
+        let (fetchedUser, fetchedOrg) = await (user, org)
+        update {
+            $0.updateProfile(of: active.server, signInID: active.signInID, user: fetchedUser, org: fetchedOrg)
+        }
     }
 
-    private func loadOrg() async {
-        if let fetched = try? await client.org() { org = fetched }
+    // MARK: - Switching
+
+    func switchTo(_ server: URL) {
+        update { $0.activate(server) }
+        if serverURL == server { notice = nil }
     }
 
-    // MARK: - Sign out
+    // MARK: - Ending sessions
 
-    func signOut() async {
-        let ending = client
-        clear()
-        phase = .signedOut
+    /// Signs out of one server and takes it off the list.
+    func signOut(of server: URL) async {
+        let ending = client(for: server)
+        if server == serverURL { notice = nil }
+        update { $0.remove(server) }
         // Best effort: the local session is gone either way.
         await ending.logout()
     }
 
-    /// The server answered 401 for `rejected`. Ignored when that session has
-    /// already been replaced, so a slow request from before a fresh sign-in
-    /// cannot sign the new session out.
+    /// Ends sessions that ran out while the app was not looking. Requests are
+    /// not sent with an outdated cookie, so no 401 would report them.
+    func expireOutdated() {
+        endSessions { $0.expireOutdated() }
+    }
+
+    /// The server answered 401 for `rejected`.
     private func sessionRejected(_ rejected: SessionCookie) {
-        guard phase == .signedIn, cookie?.value == rejected.value else { return }
-        clear()
-        notice = "Your session has expired. Sign in again."
-        phase = .signedOut
+        endSessions { $0.expire(rejected) }
     }
 
-    private func adoptRefreshed(_ refreshed: SessionCookie) {
-        guard phase == .signedIn, cookie?.server == refreshed.server else { return }
-        cookie = refreshed
-        SessionCookieStore.save(refreshed)
+    private func endSessions(_ change: (inout ServerList) -> Void) {
+        let before = active
+        update(change)
+        if let before, serverURL == nil {
+            notice = "Your session on \(before.title) has expired. Sign in again."
+        }
     }
 
-    private func clear() {
-        SessionCookieStore.clear()
-        cookie = nil
-        user = nil
-        org = nil
+    private func update(_ change: (inout ServerList) -> Void) {
+        var changed = list
+        change(&changed)
+        guard changed != list else { return }
+        list = changed
+        ServerListStore.save(changed)
     }
 }

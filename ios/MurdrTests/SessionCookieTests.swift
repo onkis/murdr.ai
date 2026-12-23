@@ -48,23 +48,4 @@ final class SessionCookieTests: XCTestCase {
         XCTAssertFalse(future.isExpired)
         XCTAssertFalse(none.isExpired)
     }
-
-    func testKeychainRoundTrip() throws {
-        SessionCookieStore.clear()
-        addTeardownBlock { SessionCookieStore.clear() }
-        XCTAssertNil(SessionCookieStore.load())
-
-        let expiresAt = Date(timeIntervalSince1970: 4_000_000_000)
-        let saved = SessionCookie(value: "abc+/=123", expiresAt: expiresAt, server: server)
-        SessionCookieStore.save(saved)
-        XCTAssertEqual(SessionCookieStore.load(), saved)
-
-        // Saving a cookie with no expiry must not leave the old one behind.
-        let sessionOnly = SessionCookie(value: "next", expiresAt: nil, server: URL(string: "http://localhost:3000")!)
-        SessionCookieStore.save(sessionOnly)
-        XCTAssertEqual(SessionCookieStore.load(), sessionOnly)
-
-        SessionCookieStore.clear()
-        XCTAssertNil(SessionCookieStore.load())
-    }
 }

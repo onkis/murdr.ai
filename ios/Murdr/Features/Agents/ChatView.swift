@@ -18,8 +18,15 @@ struct ChatView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
-    @State private var model = ChatViewModel()
+    @State private var model: ChatViewModel
     @State private var draft = ""
+    @State private var isVisible = false
+
+    init(server: URL, agent: Agent, thread: AgentThread?) {
+        self.agent = agent
+        self.thread = thread
+        _model = State(initialValue: ChatViewModel(server: server))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,12 +37,19 @@ struct ChatView: View {
         .background(Palette.canvas)
         .toolbar(.hidden, for: .navigationBar)
         .task { await model.load(appState: appState, thread: thread) }
-        .onDisappear { model.suspendStream() }
+        .onAppear { isVisible = true }
+        .onDisappear {
+            isVisible = false
+            model.suspendStream()
+        }
         .onChange(of: scenePhase) { _, phase in
             // iOS drops the connection in the background; Last-Event-ID makes
             // the restart seamless.
             switch phase {
-            case .active: model.resume(appState: appState)
+            case .active:
+                // Behind another tab it stays quiet; `task` picks it up again
+                // when it is next shown.
+                if isVisible { model.resume(appState: appState) }
             case .background: model.suspendStream()
             default: break
             }
@@ -421,6 +435,9 @@ private struct MessageRow: View {
 @MainActor
 @Observable
 final class ChatViewModel {
+    /// The server this thread lives on. Every request goes there, even one from
+    /// a task still running after the app switched to another server.
+    private let server: URL
     private var transcript = Transcript()
     /// Text of replies in progress, updated with every delta. The screen shows
     /// `shownLive`, a copy that follows at most ten times a second: each change
@@ -449,6 +466,10 @@ final class ChatViewModel {
     private var pollTask: Task<Void, Never>?
     private var lastEventId: String?
 
+    init(server: URL) {
+        self.server = server
+    }
+
     var turns: [Turn] { transcript.turns }
     var hasRunningTurn: Bool { transcript.hasRunningTurn }
 
@@ -472,7 +493,7 @@ final class ChatViewModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            let page = try await appState.client.history(threadId: id)
+            let page = try await appState.auth.client(for: server).history(threadId: id)
             transcript.merge(page.messages)
             hasEarlier = page.hasMore
             resumeStream(appState: appState)
@@ -488,7 +509,7 @@ final class ChatViewModel {
         isLoadingEarlier = true
         defer { isLoadingEarlier = false }
         do {
-            let page = try await appState.client.history(threadId: id, before: oldest.id)
+            let page = try await appState.auth.client(for: server).history(threadId: id, before: oldest.id)
             transcript.merge(page.messages)
             hasEarlier = page.hasMore
         } catch {
@@ -507,7 +528,7 @@ final class ChatViewModel {
         errorMessage = nil
         defer { isSending = false }
         do {
-            let stored = try await appState.client.submit(
+            let stored = try await appState.auth.client(for: server).submit(
                 message: trimmed, agentId: agent.id, threadId: threadId
             )
             transcript.merge([stored])
@@ -532,7 +553,7 @@ final class ChatViewModel {
         isStopping = true
         errorMessage = nil
         do {
-            try await appState.client.stopRun(threadId: id)
+            try await appState.auth.client(for: server).stopRun(threadId: id)
             await refreshRecent(appState: appState)
         } catch {
             report(error)
@@ -551,7 +572,7 @@ final class ChatViewModel {
             while !Task.isCancelled {
                 guard let self else { return }
                 let stream = AgentMessageStream(
-                    client: appState.client,
+                    client: appState.auth.client(for: self.server),
                     threadId: id,
                     lastEventId: self.lastEventId,
                     since: self.transcript.resumeDate
@@ -674,7 +695,7 @@ final class ChatViewModel {
 
     private func refreshRecent(appState: AppState) async {
         guard let id = threadId else { return }
-        guard let page = try? await appState.client.history(threadId: id, turns: 3) else { return }
+        guard let page = try? await appState.auth.client(for: server).history(threadId: id, turns: 3) else { return }
         transcript.merge(page.messages)
         for message in page.messages { settleLiveText(for: message) }
         pollWhileRunning(appState: appState)

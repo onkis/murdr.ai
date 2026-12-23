@@ -2,6 +2,9 @@ import SwiftUI
 
 /// Sign-in: server and email, then the emailed code.
 ///
+/// The whole screen when nobody is signed in, or a sheet (`onClose` is set)
+/// for connecting to one more server.
+///
 /// The same two requests the web login page makes (`POST /auth/login`, then
 /// `POST /auth/enter-code`); see `LoginService`. In a dev server the code is
 /// printed in the server log instead of emailed.
@@ -16,13 +19,27 @@ struct LoginView: View {
     private enum Field: Hashable { case server, email, code }
 
     @State private var step: Step = .email
-    @State private var server = ServerURL.stored?.absoluteString ?? ""
-    @State private var email = ""
+    @State private var server: String
+    @State private var email: String
     @State private var code = ""
     @State private var isWorking = false
     @State private var errorMessage: String?
     @State private var infoMessage: String?
     @FocusState private var focus: Field?
+
+    /// Closes the sheet: cancelled, or signed in.
+    private let onClose: (() -> Void)?
+
+    /// Without a `server`, the field starts with the last one typed.
+    init(server: String? = nil, email: String? = nil, onClose: (() -> Void)? = nil) {
+        _server = State(initialValue: server ?? ServerURL.stored?.absoluteString ?? "")
+        _email = State(initialValue: email ?? "")
+        self.onClose = onClose
+    }
+
+    /// A code being checked may already have signed in, so it is too late to
+    /// cancel.
+    private var isSubmittingCode: Bool { isWorking && step != .email }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -37,6 +54,7 @@ struct LoginView: View {
             .ignoresSafeArea(.container, edges: .bottom)
             .animation(.easeInOut(duration: 0.2), value: focus)
         }
+        .interactiveDismissDisabled(isSubmittingCode)
     }
 
     private var hero: some View {
@@ -52,6 +70,13 @@ struct LoginView: View {
                     Text(".ai").foregroundStyle(Palette.teal)
                 }
                 .font(Typography.font(size: 24, weight: .bold))
+                if let onClose {
+                    Spacer()
+                    Button("Cancel", action: onClose)
+                        .font(Typography.font(size: 16, weight: .semibold))
+                        .foregroundStyle(Palette.accent)
+                        .disabled(isSubmittingCode)
+                }
             }
             .padding(.bottom, focus == nil ? 36 : 0)
 
@@ -101,7 +126,8 @@ struct LoginView: View {
     private var emailStep: some View {
         heading("Log in", "Enter your team's server and your email. We'll send you a code.")
 
-        if let notice = appState.auth.notice {
+        // On the sheet, the screen behind it already says so.
+        if onClose == nil, let notice = appState.auth.notice {
             message(notice, color: Palette.warningInk)
         }
 
@@ -175,7 +201,6 @@ struct LoginView: View {
         do {
             let resolved = try await appState.auth.requestCode(email: email, server: server)
             server = resolved.absoluteString
-            appState.auth.notice = nil
             code = ""
             step = .code(server: resolved)
             focus = .code
@@ -193,8 +218,10 @@ struct LoginView: View {
         defer { isWorking = false }
 
         do {
-            // Success flips `auth.phase`, which replaces this screen.
-            try await appState.auth.submitCode(code, server: server)
+            // Success makes this the active server. If nobody was signed in,
+            // that also replaces this screen.
+            try await appState.auth.submitCode(code, email: email, server: server)
+            onClose?()
         } catch {
             errorMessage = error.localizedDescription
         }

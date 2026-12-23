@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Who is signed in, to which server, and the way out.
+/// Who is signed in, to which servers, and the way out.
 struct AccountView: View {
     @Environment(AppState.self) private var appState
-    @State private var isSigningOut = false
 
     private var auth: AuthStore { appState.auth }
 
@@ -13,13 +12,14 @@ struct AccountView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     identityCard
                     detailsCard
+                    ServerListSection()
                     signOutButton
                 }
                 .padding(Metrics.screenPadding)
             }
             .background(Palette.canvas)
             .navigationTitle("Account")
-            .task { await auth.refreshProfile() }
+            .task(id: auth.serverURL) { await auth.refreshProfile() }
         }
     }
 
@@ -49,7 +49,7 @@ struct AccountView: View {
                     detailRow("Team", value: orgName)
                     Divider().overlay(Palette.hairline)
                 }
-                detailRow("Server", value: auth.serverURL?.host() ?? "—")
+                detailRow("Server", value: auth.serverURL.map(ServerURL.label) ?? "—")
                 if let role = roleLabel {
                     Divider().overlay(Palette.hairline)
                     detailRow("Role", value: role)
@@ -82,12 +82,17 @@ struct AccountView: View {
 
     private var signOutButton: some View {
         SecondaryButton(
-            title: isSigningOut ? "Signing out…" : "Sign out",
+            title: signOutTitle,
             systemImage: "rectangle.portrait.and.arrow.right"
         ) {
-            isSigningOut = true
-            Task { await auth.signOut() }
+            guard let server = auth.serverURL else { return }
+            Task { await auth.signOut(of: server) }
         }
-        .disabled(isSigningOut)
+    }
+
+    /// Names the server when there are several, so it is clear which one ends.
+    private var signOutTitle: String {
+        guard auth.servers.count > 1, let active = auth.active else { return "Sign out" }
+        return "Sign out of \(active.title)"
     }
 }

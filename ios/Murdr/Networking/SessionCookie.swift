@@ -4,7 +4,7 @@ import Foundation
 ///
 /// The value is opaque — the server encrypts it — and is good for 30 days. It
 /// is tied to the server that issued it so it is never sent anywhere else.
-struct SessionCookie: Equatable, Sendable {
+struct SessionCookie: Codable, Equatable, Sendable {
     static let name = "murdr_session"
     var value: String
     var expiresAt: Date?
@@ -35,34 +35,5 @@ struct SessionCookie: Equatable, Sendable {
             if let key = key as? String, let value = value as? String { fields[key] = value }
         }
         return from(headerFields: fields, server: server)
-    }
-}
-
-/// Keeps the session in the Keychain so a relaunch stays signed in.
-enum SessionCookieStore {
-    static func save(_ cookie: SessionCookie) {
-        KeychainStore.save(cookie.value, for: .sessionCookie)
-        KeychainStore.save(cookie.server.absoluteString, for: .sessionServer)
-        if let expiresAt = cookie.expiresAt {
-            KeychainStore.save(String(expiresAt.timeIntervalSince1970), for: .sessionExpiry)
-        } else {
-            KeychainStore.delete(.sessionExpiry)
-        }
-    }
-
-    static func load() -> SessionCookie? {
-        guard let value = KeychainStore.read(.sessionCookie), !value.isEmpty,
-              let server = KeychainStore.read(.sessionServer).flatMap(URL.init(string:))
-        else { return nil }
-        let expiresAt = KeychainStore.read(.sessionExpiry)
-            .flatMap(TimeInterval.init)
-            .map(Date.init(timeIntervalSince1970:))
-        return SessionCookie(value: value, expiresAt: expiresAt, server: server)
-    }
-
-    static func clear() {
-        KeychainStore.delete(.sessionCookie)
-        KeychainStore.delete(.sessionServer)
-        KeychainStore.delete(.sessionExpiry)
     }
 }

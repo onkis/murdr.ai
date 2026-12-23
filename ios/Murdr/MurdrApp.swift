@@ -4,6 +4,7 @@ import Observation
 @main
 struct MurdrApp: App {
     @State private var appState = AppState()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -12,7 +13,11 @@ struct MurdrApp: App {
                 case .restoring:
                     LaunchView()
                 case .signedOut:
-                    LoginView()
+                    // At most one server is saved here, and its session ended.
+                    let ended = appState.auth.servers.first
+                    LoginView(server: ended?.server.absoluteString, email: ended?.accountEmail)
+                case .choosingServer:
+                    ServerChooserView()
                 case .signedIn:
                     RootTabView()
                 }
@@ -22,6 +27,9 @@ struct MurdrApp: App {
             // Iridescent dark identity.
             .preferredColorScheme(.dark)
             .task { await appState.auth.restore() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { appState.auth.expireOutdated() }
+            }
         }
     }
 }
@@ -48,6 +56,4 @@ private struct LaunchView: View {
 @Observable
 final class AppState {
     let auth = AuthStore()
-
-    var client: APIClient { auth.client }
 }

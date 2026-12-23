@@ -24,4 +24,18 @@ final class ServerURLTests: XCTestCase {
         XCTAssertNil(ServerURL.normalize("   "))
         XCTAssertNil(ServerURL.normalize("ftp://bot.example.com"))
     }
+
+    func testSpellingsOfOneServerAreEqual() {
+        let expected = URL(string: "https://bot.example.com")
+        for raw in ["Bot.Example.com", "https://BOT.example.com:443/", "bot.example.com:443"] {
+            XCTAssertEqual(ServerURL.normalize(raw), expected, raw)
+        }
+        XCTAssertEqual(ServerURL.normalize("http://localhost:80"), URL(string: "http://localhost"))
+        XCTAssertEqual(ServerURL.normalize("https://bot.example.com:80")?.port, 80)
+    }
+
+    func testLabelKeepsUnusualPort() throws {
+        XCTAssertEqual(ServerURL.label(for: try XCTUnwrap(ServerURL.normalize("localhost:3000"))), "localhost:3000")
+        XCTAssertEqual(ServerURL.label(for: try XCTUnwrap(ServerURL.normalize("bot.example.com:443"))), "bot.example.com")
+    }
 }
