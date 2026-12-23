@@ -18,6 +18,11 @@ enum Typography {
         return .custom(familyName, size: size).weight(weight)
     }
 
+    /// Code. The system's monospaced face; no brand font is needed for it.
+    static func mono(size: CGFloat) -> Font {
+        .system(size: size, design: .monospaced)
+    }
+
     // Scale as used by the screens.
     static var screenTitle: Font { font(size: 24, weight: .bold) }        // "Agents", "People"
     static var cardTitle: Font { font(size: 17, weight: .semibold) }      // "Clarence", "New List"

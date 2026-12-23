@@ -248,7 +248,7 @@ private struct TurnView: View {
                 MessageRow(message: message)
             }
             if let liveText, !liveText.isEmpty {
-                AssistantBubble(text: liveText)
+                AssistantBubble(text: liveText, isLive: true)
             }
             if turn.isRunning {
                 RunningIndicator(label: isStopping ? "Stopping…" : turn.runningLabel)
@@ -292,14 +292,12 @@ private struct UserBubble: View {
 /// distinct from the activity and status lines around it.
 private struct AssistantBubble: View {
     let text: String
+    /// Still being written, so its text changes with every delta.
+    var isLive = false
 
     var body: some View {
         HStack {
-            Text(text.linkified)
-                .font(Typography.font(size: 17))
-                .foregroundStyle(Palette.ink)
-                .tint(Palette.accentLink)
-                .textSelection(.enabled)
+            MarkdownView(document: isLive ? MarkdownDocument(text) : MarkdownCache.document(for: text))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14))
@@ -424,7 +422,13 @@ private struct MessageRow: View {
 @Observable
 final class ChatViewModel {
     private var transcript = Transcript()
-    private var live: [String: LiveText] = [:]
+    /// Text of replies in progress, updated with every delta. The screen shows
+    /// `shownLive`, a copy that follows at most ten times a second: each change
+    /// parses the whole reply as Markdown again, and deltas come faster than
+    /// that is worth doing.
+    @ObservationIgnored private var live: [String: LiveText] = [:]
+    @ObservationIgnored private var showLiveTask: Task<Void, Never>?
+    private var shownLive: [String: String] = [:]
 
     private(set) var hasEarlier = false
     private(set) var isLoading = false
@@ -449,7 +453,7 @@ final class ChatViewModel {
     var hasRunningTurn: Bool { transcript.hasRunningTurn }
 
     func liveText(for turn: Turn) -> String? {
-        turn.isRunning ? live[turn.id]?.text : nil
+        turn.isRunning ? shownLive[turn.id] : nil
     }
 
     // MARK: - Loading
@@ -612,7 +616,24 @@ final class ChatViewModel {
             // Text for a turn that is not loaded is dropped: its row will come.
             guard transcript.hasTurn(delta.parentUserMessageId) else { return }
             live[delta.parentUserMessageId] = (live[delta.parentUserMessageId] ?? LiveText()).applying(delta)
+            showLiveSoon()
         }
+    }
+
+    private func showLiveSoon() {
+        guard showLiveTask == nil else { return }
+        showLiveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled else { return }
+            self?.showLiveNow()
+        }
+    }
+
+    private func showLiveNow() {
+        showLiveTask?.cancel()
+        showLiveTask = nil
+        let text = live.mapValues(\.text)
+        if text != shownLive { shownLive = text }
     }
 
     /// Drops a turn's live text once the stored row carrying the same text
@@ -623,7 +644,11 @@ final class ChatViewModel {
             live[parent] = live[parent]?.settled()
         } else if message.parentUserMessageId == nil, !message.isInProgress {
             live[message.id] = nil
+        } else {
+            return
         }
+        // At once, so the stored text and its live copy never show together.
+        showLiveNow()
     }
 
     // MARK: - Keeping a running turn current

@@ -38,6 +38,13 @@ enum Palette {
     static let successWash = Color(hex: 0x12332F)     // teal wash
     static let indigoInk = Color(hex: 0xCFC8FF)
     static let indigoWash = Color(hex: 0x2A2550)
+
+    // Code — the dark `--murdr-code-*` values in frontend/tailwind/core.css
+    static let codeComment = Color(hex: 0x7D8294)
+    static let codeKeyword = Color(hex: 0xB9B2FF)
+    static let codeString = Color(hex: 0x7FE0D6)
+    static let codeNumber = Color(hex: 0xF5B942)
+    static let codeKey = Color(hex: 0x82BEFF)
 }
 
 extension Color {

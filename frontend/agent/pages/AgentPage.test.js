@@ -4,7 +4,6 @@ import { reactive } from "vue"
 import AgentPage, {
 	ACTIVITY_DELAY_MS,
 	AGENT_NAME_SAVE_DEBOUNCE_MS,
-	FILE_PATH_RE,
 	activityLabelForTurn,
 	applyLiveDelta,
 	buildConversationItems,
@@ -13,11 +12,10 @@ import AgentPage, {
 	messageTimeLabel,
 	messageTimeTitle,
 	normalizeAgentTab,
-	resolvePath,
 	SUGGESTED_PROMPTS,
-	PROMPT_TYPE_INTERVAL_MS,
-	splitContentByPaths
+	PROMPT_TYPE_INTERVAL_MS
 } from "./AgentPage.vue"
+import { FILE_PATH_RE, resolvePath, splitContentByPaths } from "./messageSegments.js"
 import AgentThreadSidebar from "./AgentThreadSidebar.vue"
 import AttachmentTextarea from "./AttachmentTextarea.vue"
 import AgentMemoryTab from "./AgentMemoryTab.vue"

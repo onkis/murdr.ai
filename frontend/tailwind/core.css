@@ -34,6 +34,13 @@
   --murdr-logo-ai: 63 184 175;
   --murdr-scrim: 0 0 0;
   --murdr-scrim-alpha: 0.7;
+  --murdr-code-comment: 125 130 148;
+  --murdr-code-keyword: 185 178 255;
+  --murdr-code-string: 127 224 214;
+  --murdr-code-number: 245 185 66;
+  --murdr-code-title: 130 190 255;
+  --murdr-code-added: 127 224 214;
+  --murdr-code-removed: 248 113 113;
 }
 
 :root[data-theme="light"] {
@@ -65,6 +72,13 @@
   --murdr-logo-ai: 124 108 242;
   --murdr-scrim: 15 16 20;
   --murdr-scrim-alpha: 0.4;
+  --murdr-code-comment: 105 108 122;
+  --murdr-code-keyword: 91 74 216;
+  --murdr-code-string: 19 117 110;
+  --murdr-code-number: 154 91 6;
+  --murdr-code-title: 29 95 176;
+  --murdr-code-added: 19 117 110;
+  --murdr-code-removed: 198 40 40;
 }
 
 @layer base {
@@ -212,3 +226,183 @@
 .murdr-scrim {
   background-color: rgb(var(--murdr-scrim) / var(--murdr-scrim-alpha));
 }
+
+/* Agent replies (MessageMarkdown.vue). The HTML comes from markdown.js, so
+   Tailwind classes cannot be put on the elements. */
+.murdr-markdown {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+/* Each top-level block sits in its own div; the space goes between those. */
+.murdr-markdown > * + * {
+  margin-top: 0.75rem;
+}
+
+.murdr-markdown h1,
+.murdr-markdown h2,
+.murdr-markdown h3,
+.murdr-markdown h4,
+.murdr-markdown h5,
+.murdr-markdown h6 {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.murdr-markdown h1 { font-size: 1.25rem; }
+.murdr-markdown h2 { font-size: 1.125rem; }
+.murdr-markdown h3 { font-size: 1rem; }
+
+.murdr-markdown > * + * > h1,
+.murdr-markdown > * + * > h2,
+.murdr-markdown > * + * > h3 {
+  padding-top: 0.5rem;
+}
+
+.murdr-markdown strong { font-weight: 600; }
+
+.murdr-markdown ul,
+.murdr-markdown ol {
+  padding-left: 1.5rem;
+}
+
+.murdr-markdown ul { list-style: disc; }
+.murdr-markdown ol { list-style: decimal; }
+.murdr-markdown li + li { margin-top: 0.25rem; }
+.murdr-markdown li::marker { color: rgb(var(--murdr-muted)); }
+
+/* Blocks inside a list item or a quote. */
+.murdr-markdown li > * + *,
+.murdr-markdown li > ul,
+.murdr-markdown li > ol,
+.murdr-markdown li > div,
+.murdr-markdown blockquote > * + * {
+  margin-top: 0.375rem;
+}
+
+.murdr-markdown blockquote {
+  border-left: 3px solid rgb(var(--murdr-border-strong));
+  color: rgb(var(--murdr-muted));
+  padding-left: 0.75rem;
+}
+
+.murdr-markdown hr {
+  border-color: rgb(var(--murdr-border-strong));
+}
+
+.murdr-markdown a {
+  color: rgb(var(--murdr-lavender));
+  text-decoration: underline;
+}
+
+.murdr-markdown a:hover { color: rgb(var(--murdr-violet-bright)); }
+.murdr-markdown a.md-path { color: rgb(var(--murdr-teal-ink)); }
+.murdr-markdown a.md-path:hover { color: rgb(var(--murdr-teal)); }
+
+.murdr-markdown .md-path-icon {
+  display: inline-block;
+  height: 0.75rem;
+  margin-right: 0.25rem;
+  vertical-align: -0.0625rem;
+  width: 0.75rem;
+}
+
+.murdr-markdown code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+}
+
+.murdr-markdown :not(pre) > code {
+  background-color: rgb(var(--murdr-canvas));
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.3125rem;
+}
+
+.murdr-markdown .md-code {
+  background-color: rgb(var(--murdr-canvas));
+  border: 1px solid rgb(var(--murdr-border-strong));
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.murdr-markdown .md-code-head {
+  align-items: center;
+  border-bottom: 1px solid rgb(var(--murdr-border));
+  color: rgb(var(--murdr-muted));
+  display: flex;
+  font-size: 0.75rem;
+  justify-content: space-between;
+  padding: 0.25rem 0.75rem;
+}
+
+.murdr-markdown .md-code-head button:hover { color: rgb(var(--murdr-bone)); }
+
+.murdr-markdown pre {
+  line-height: 1.5;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  padding: 0.625rem 0.75rem;
+}
+
+.murdr-markdown .md-table,
+.murdr-markdown .md-math-block {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* Words stay whole in a table; it scrolls sideways instead. */
+.murdr-markdown table { overflow-wrap: normal; }
+
+.murdr-markdown th,
+.murdr-markdown td {
+  border: 1px solid rgb(var(--murdr-border-strong));
+  padding: 0.3125rem 0.625rem;
+  vertical-align: top;
+}
+
+.murdr-markdown th {
+  background-color: rgb(var(--murdr-canvas));
+  font-weight: 600;
+}
+
+.murdr-markdown th:not([style]) { text-align: left; }
+
+.murdr-markdown .hljs-comment,
+.murdr-markdown .hljs-quote,
+.murdr-markdown .hljs-meta {
+  color: rgb(var(--murdr-code-comment));
+}
+
+.murdr-markdown .hljs-keyword,
+.murdr-markdown .hljs-literal,
+.murdr-markdown .hljs-name,
+.murdr-markdown .hljs-selector-tag,
+.murdr-markdown .hljs-section {
+  color: rgb(var(--murdr-code-keyword));
+}
+
+.murdr-markdown .hljs-string,
+.murdr-markdown .hljs-regexp,
+.murdr-markdown .hljs-symbol {
+  color: rgb(var(--murdr-code-string));
+}
+
+.murdr-markdown .hljs-number,
+.murdr-markdown .hljs-variable,
+.murdr-markdown .hljs-template-variable,
+.murdr-markdown .hljs-type {
+  color: rgb(var(--murdr-code-number));
+}
+
+.murdr-markdown .hljs-title,
+.murdr-markdown .hljs-attr,
+.murdr-markdown .hljs-attribute,
+.murdr-markdown .hljs-built_in,
+.murdr-markdown .hljs-selector-class,
+.murdr-markdown .hljs-selector-id {
+  color: rgb(var(--murdr-code-title));
+}
+
+.murdr-markdown .hljs-addition { color: rgb(var(--murdr-code-added)); }
+.murdr-markdown .hljs-deletion { color: rgb(var(--murdr-code-removed)); }

@@ -12,26 +12,23 @@ extension Date {
     }
 }
 
-extension String {
+/// Creating a detector is slow, and a streaming reply is parsed for every delta.
+private let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
+extension AttributedString {
     /// Turns bare URLs into tappable links.
     ///
     /// Agent replies cite record URLs as plain text rather than markdown, so
     /// without this the sequence and person links in a transcript are dead
-    /// text. Markdown is parsed first for the cases that do use it.
-    var linkified: AttributedString {
-        var attributed = (try? AttributedString(
-            markdown: self,
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        )) ?? AttributedString(self)
+    /// text. Text that already has a link, and code, is left alone.
+    func linkingBareURLs() -> AttributedString {
+        let plain = String(characters)
+        // Every address has a dot; most paragraphs, list items and cells do
+        // not need the scan.
+        guard plain.contains("."), let linkDetector else { return self }
 
-        guard let detector = try? NSDataDetector(
-            types: NSTextCheckingResult.CheckingType.link.rawValue
-        ) else {
-            return attributed
-        }
-
-        let plain = String(attributed.characters)
-        let matches = detector.matches(
+        var attributed = self
+        let matches = linkDetector.matches(
             in: plain,
             range: NSRange(plain.startIndex..., in: plain)
         )
@@ -43,9 +40,10 @@ extension String {
                   let upper = AttributedString.Index(range.upperBound, within: attributed)
             else { continue }
 
-            // Skip anything markdown already linked, so an explicit target is
-            // never overwritten by the detector's guess.
-            if attributed[lower..<upper].runs.contains(where: { $0.link != nil }) { continue }
+            let isTaken = attributed[lower..<upper].runs.contains {
+                $0.link != nil || $0.inlinePresentationIntent?.contains(.code) == true
+            }
+            if isTaken { continue }
             attributed[lower..<upper].link = url
             attributed[lower..<upper].underlineStyle = .single
         }
